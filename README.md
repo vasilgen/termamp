@@ -76,7 +76,7 @@ Favorites, Recent, Played, Liked songs and settings are plain JSON files in `~/L
   equalizer = ["#3b4261", "#7aa2f7", "#bb9af7"]
   ```
 
-  The other colours are `text`, `dim`, `border`, `border_focus`, `selection`, `selection_dim`, `star`, `matched`, `warn`, `error`, `on_accent` and `peak`.
+  The other colours are `text`, `dim`, `border`, `border_focus`, `selection`, `selection_dim`, `star`, `matched`, `warn`, `error`, `on_accent` and `peak`. The built-in themes are files like this too, in [`crates/ui/assets/themes`](crates/ui/assets/themes); [`phosphor.toml`](crates/ui/assets/themes/phosphor.toml) says what each colour is for.
 - **Your own genres:** a `genres.toml` replaces the [built-in list](crates/core/src/genres.toml).
 
 ## How it works

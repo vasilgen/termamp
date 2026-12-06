@@ -1,0 +1,16 @@
+# Amber monochrome, like the other classic terminal. On the terminal's own
+# background, like Phosphor.
+name = "Amber"
+accent = "#ffb000"
+dim = "#aa8240"
+border = "#543c16"
+border_focus = "#c48614"
+selection = "#3e2a08"
+selection_dim = "#261c0c"
+star = "#ffe896"
+matched = "#fff0be"
+warn = "#ffd678"
+error = "#ff6850"
+on_accent = "#201200"
+equalizer = ["#6e4808", "#d28c00", "#ffbe28"]
+peak = "#ffe4aa"

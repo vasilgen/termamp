@@ -96,7 +96,7 @@ This crate builds the `termamp` command.
   - `hints.rs`: the keys at the bottom.
   - `popups.rs`: help, ffmpeg's popup, the menu that looks a song up, and the QR code for your phone.
 - `browse.rs`: the Finder-style columns: what each list holds (Favorites, a genre, a country, search results) and how it's sorted.
-- `theme.rs`: colours and themes, including your own TOML themes, and matching colours for terminals that only have 256.
+- `theme.rs`: colours and themes, and matching colours for terminals that only have 256. The built-in themes are TOML files in `crates/ui/assets/themes/`, read by the same code as your own: a theme's colours are laid over its base theme's, then checked.
 - `bigtext.rs`: the station's name in big letters.
 - `equalizer.rs`: the equalizer's styles and how its bars rise and fall.
 - `globe.rs`: the globe: projecting places onto it, turning it smoothly, and where it's day or night. The coastlines are a data file, `assets/coastline.txt`.
@@ -190,7 +190,7 @@ Tests live at the bottom of the file they test, in a `#[cfg(test)] mod tests` bl
 
 - **Change what a key does:** `State::on_key` in `state/keys.rs`.
 - **Change how something looks:** the matching `draw_…` function in `ui/`, and the colours in `theme.rs`.
-- **Add a theme:** a TOML file; the README shows the format.
+- **Add a theme:** a TOML file. Copy one from `crates/ui/assets/themes/` (`phosphor.toml` says what each colour is for). To build it in, add it to `BUILT_IN` in `theme.rs`.
 - **Change what gets saved:** `crates/app/src/files.rs`.
 - **Change how a station plays:** `crates/audio/src/engine.rs`.
 - **Change what's in a list:** `crates/ui/src/browse.rs`, and the station list in `crates/core/src/index.rs`.

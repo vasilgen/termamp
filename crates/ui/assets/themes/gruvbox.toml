@@ -1,0 +1,17 @@
+# Gruvbox dark (github.com/morhetz/gruvbox, MIT).
+name = "Gruvbox"
+background = "#282828"
+text = "#ebdbb2"
+accent = "#b8bb26"
+dim = "#928374"
+border = "#504945"
+border_focus = "#98971a"
+selection = "#3c3836"
+selection_dim = "#32302f"
+star = "#fabd2f"
+matched = "#fe8019"
+warn = "#fe8019"
+error = "#fb4934"
+on_accent = "#282828"
+equalizer = ["#689d6a", "#b8bb26", "#fabd2f"]
+peak = "#ebdbb2"

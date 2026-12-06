@@ -1,0 +1,17 @@
+# Catppuccin Mocha (catppuccin.com, MIT).
+name = "Catppuccin"
+background = "#1e1e2e"
+text = "#cdd6f4"
+accent = "#a6e3a1"
+dim = "#7f849c"
+border = "#45475a"
+border_focus = "#94e2d5"
+selection = "#313244"
+selection_dim = "#242436"
+star = "#f9e2af"
+matched = "#fab387"
+warn = "#fab387"
+error = "#f38ba8"
+on_accent = "#11111b"
+equalizer = ["#74c7ec", "#94e2d5", "#a6e3a1"]
+peak = "#f5e0dc"

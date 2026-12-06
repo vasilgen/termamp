@@ -1,0 +1,18 @@
+# Classic: a 90s desktop player. Green text on black, a blue selection, and
+# bars that go from green through yellow to red.
+name = "Classic"
+background = "#0e0e16"
+text = "#c8ccd6"
+accent = "#00e828"
+dim = "#808496"
+border = "#3e4054"
+border_focus = "#9698ac"
+selection = "#101c78"
+selection_dim = "#1c1e34"
+star = "#ffd600"
+matched = "#ffd600"
+warn = "#ffc800"
+error = "#ff4632"
+on_accent = "#000000"
+equalizer = ["#00aa1e", "#00e828", "#e6e600", "#f53c00"]
+peak = "#d2d4de"
