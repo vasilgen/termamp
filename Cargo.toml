@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/audio", "crates/tui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+
+# Versions live here once; member crates say `foo.workspace = true`.
+[workspace.dependencies]
+radio-core = { path = "crates/core" }
+radio-audio = { path = "crates/audio" }
+anyhow = "1.0.105"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+csv = "1.4.0"
+toml = "1.2.3"
+nucleo-matcher = "0.3.1"
+dirs = "7.0.0"
+# The equalizer's FFT.
+rustfft = "6.4.1"
+# Your local time and time zone.
+jiff = "1.1.0"
+# platform-verifier: check certificates like the OS does. Some stations send an incomplete
+# certificate chain that browsers and curl accept but the built-in root list rejects.
+ureq = { version = "3.5.2", features = ["json", "platform-verifier"] }
+# rodio only for speaker output; decoding is ours (symphonia or ffmpeg).
+rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
+ratatui = "0.30.2"
+unicode-width = "0.2.3"
+symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "aac", "ogg", "vorbis", "flac"] }
+# Downloading ffmpeg for people who don't have it: check the file, then unzip it.
+sha2 = "0.10.9"
+zip = { version = "9.7.3", default-features = false, features = ["deflate-flate2-zlib-rs"] }

@@ -1,0 +1,196 @@
+# Genres for the Genres column. Each one covers several radio-browser tags, because
+# the directory's tags are free text ("hip hop", "hiphop", "hip-hop", "rap", ...).
+# Tags are matched exactly, in lowercase. A station can be in several genres.
+# Edit freely: the app shows the genres in this order.
+
+[[genre]]
+name = "Pop"
+tags = ["pop", "pop music", "top 40", "top40", "charts", "hits", "top hits", "chr", "contemporary hit radio"]
+
+[[genre]]
+name = "Rock"
+tags = ["rock", "rock music", "hard rock", "pop rock", "rock 'n' roll", "rock and roll", "rock & roll"]
+
+[[genre]]
+name = "Classic Rock"
+tags = ["classic rock", "70s rock", "80s rock"]
+
+[[genre]]
+name = "Alternative & Indie"
+tags = ["alternative", "indie", "indie rock", "indie pop", "alternative rock", "alt rock"]
+
+[[genre]]
+name = "Metal"
+tags = ["metal", "heavy metal", "death metal", "black metal", "thrash metal", "power metal", "metalcore"]
+
+[[genre]]
+name = "Punk"
+tags = ["punk", "punk rock", "hardcore", "post-punk"]
+
+[[genre]]
+name = "Jazz"
+tags = ["jazz", "smooth jazz", "jazz fusion", "swing", "bebop", "nu jazz", "acid jazz"]
+
+[[genre]]
+name = "Blues"
+tags = ["blues", "blues rock", "rhythm and blues"]
+
+[[genre]]
+name = "Soul, R&B & Funk"
+tags = ["soul", "rnb", "r&b", "funk", "motown", "neo soul"]
+
+[[genre]]
+name = "Hip Hop"
+tags = ["hip hop", "hiphop", "hip-hop", "rap", "trap", "urban"]
+
+[[genre]]
+name = "Electronic"
+tags = ["electronic", "electronica", "edm", "electro", "electronic music"]
+
+[[genre]]
+name = "House"
+tags = ["house", "deep house", "tech house", "progressive house", "soulful house"]
+
+[[genre]]
+name = "Techno"
+tags = ["techno", "minimal techno", "minimal", "hard techno"]
+
+[[genre]]
+name = "Trance"
+tags = ["trance", "psytrance", "progressive trance", "goa", "uplifting trance", "vocal trance"]
+
+[[genre]]
+name = "Drum & Bass"
+tags = ["drum and bass", "drum & bass", "dnb", "drum n bass", "jungle", "breakbeat", "breaks", "dubstep"]
+
+[[genre]]
+name = "Dance"
+tags = ["dance", "eurodance", "dance music", "club", "clubbing"]
+
+[[genre]]
+name = "Disco"
+tags = ["disco", "italo disco", "italodisco", "nu disco"]
+
+[[genre]]
+name = "Ambient & Chill"
+tags = ["ambient", "chillout", "chill", "chill out", "lounge", "downtempo", "relax", "relaxing", "meditation", "new age"]
+
+[[genre]]
+name = "Lo-fi"
+tags = ["lofi", "lo-fi", "lo fi", "lofi hip hop"]
+
+[[genre]]
+name = "Classical"
+tags = ["classical", "classical music", "opera", "piano", "klassik", "baroque", "symphony", "orchestra", "musica clasica"]
+
+[[genre]]
+name = "Country"
+tags = ["country", "country music", "americana", "bluegrass", "western"]
+
+[[genre]]
+name = "Folk"
+tags = ["folk", "folk music", "folk rock", "singer-songwriter", "acoustic", "celtic", "irish"]
+
+[[genre]]
+name = "Reggae & Ska"
+tags = ["reggae", "dub", "dancehall", "ska", "roots reggae"]
+
+[[genre]]
+name = "Latin"
+tags = ["latin", "latino", "latin music", "salsa", "bachata", "merengue", "cumbia", "reggaeton", "tropical", "banda", "norteño", "grupera", "ranchera", "regional mexicano"]
+
+[[genre]]
+name = "Brazilian"
+tags = ["mpb", "bossa nova", "sertanejo", "samba", "forró", "pagode", "axé", "brazilian"]
+
+[[genre]]
+name = "World"
+tags = ["world", "world music", "ethnic", "afrobeat", "afrobeats", "african", "afro", "highlife"]
+
+[[genre]]
+name = "Asian Pop"
+tags = ["k-pop", "kpop", "j-pop", "jpop", "c-pop", "mandopop", "cantopop", "anime"]
+
+[[genre]]
+name = "Bollywood & Indian"
+tags = ["bollywood", "hindi", "indian", "filmi", "tamil", "punjabi", "desi"]
+
+[[genre]]
+name = "Arabic"
+tags = ["arabic", "arab", "khaleeji", "rai", "tarab"]
+
+[[genre]]
+name = "Schlager"
+tags = ["schlager", "volksmusik", "deutsche schlager", "blasmusik", "oberkrainer", "polka"]
+
+[[genre]]
+name = "Oldies"
+tags = ["oldies", "golden oldies", "50s", "60s", "retro", "nostalgia", "evergreen", "evergreens"]
+
+[[genre]]
+name = "70s"
+tags = ["70s", "70's", "1970s", "70er"]
+
+[[genre]]
+name = "80s"
+tags = ["80s", "80's", "1980s", "80er"]
+
+[[genre]]
+name = "90s"
+tags = ["90s", "90's", "1990s", "90er"]
+
+[[genre]]
+name = "2000s"
+tags = ["2000s", "00s", "2000er"]
+
+[[genre]]
+name = "Easy Listening"
+tags = ["easy listening", "adult contemporary", "soft rock", "soft adult contemporary"]
+
+[[genre]]
+name = "Instrumental"
+tags = ["instrumental"]
+
+[[genre]]
+name = "Soundtracks & Games"
+tags = ["soundtrack", "soundtracks", "film music", "movie soundtracks", "video game music", "game music", "filmmusik"]
+
+[[genre]]
+name = "Christian & Gospel"
+tags = ["christian", "gospel", "christian music", "worship", "praise", "ccm", "christian contemporary", "catholic"]
+
+[[genre]]
+name = "Religious"
+tags = ["religious", "religion", "bible", "church", "islamic", "quran", "islam"]
+
+[[genre]]
+name = "News"
+tags = ["news", "local news", "news talk", "information", "noticias", "nachrichten", "news radio"]
+
+[[genre]]
+name = "Talk & Culture"
+tags = ["talk", "talk radio", "culture", "entertainment", "entretenimiento", "discussion"]
+
+[[genre]]
+name = "Sports"
+tags = ["sports", "sport", "football", "soccer", "deportes", "futbol"]
+
+[[genre]]
+name = "Comedy"
+tags = ["comedy", "humor", "humour"]
+
+[[genre]]
+name = "Kids"
+tags = ["kids", "children", "children's music", "kinder"]
+
+[[genre]]
+name = "Christmas"
+tags = ["christmas", "christmas music", "xmas", "holiday", "weihnachten"]
+
+[[genre]]
+name = "Experimental"
+tags = ["experimental", "avantgarde", "avant-garde", "noise"]
+
+[[genre]]
+name = "College & Community"
+tags = ["college radio", "community radio", "university radio", "student radio"]

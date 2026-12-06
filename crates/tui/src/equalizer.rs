@@ -1,0 +1,119 @@
+//! The equalizer's motion: bars jump up with the music and fall back slowly, and
+//! small marks remember recent peaks for a moment. The levels come from
+//! [`radio_audio::spectrum`]; this part only animates them.
+
+use serde::{Deserialize, Serialize};
+
+/// How far a bar falls per second, as a share of its full height.
+const FALL: f32 = 1.6;
+/// How long a peak mark stays put before it starts to fall, in seconds.
+const PEAK_HOLD: f32 = 0.6;
+const PEAK_FALL: f32 = 0.5;
+
+/// Where the equalizer shows. `e` cycles through them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Style {
+    /// Small bars in the player bar.
+    #[default]
+    Bar,
+    /// A tall panel above the player bar.
+    Big,
+    Off,
+}
+
+impl Style {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Bar => Self::Big,
+            Self::Big => Self::Off,
+            Self::Off => Self::Bar,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Bar => "small",
+            Self::Big => "big",
+            Self::Off => "off",
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Meter {
+    levels: Vec<f32>,
+    peaks: Vec<f32>,
+    /// Seconds each peak mark stays before falling.
+    hold: Vec<f32>,
+}
+
+impl Meter {
+    /// Moves the bars towards new levels (0 to 1). `None`: no sound, so they fall.
+    /// `dt` is the seconds since the last call.
+    pub fn feed(&mut self, input: Option<&[f32]>, dt: f32) {
+        if let Some(input) = input
+            && input.len() != self.levels.len()
+        {
+            // A different number of bars: start again.
+            self.levels = vec![0.0; input.len()];
+            self.peaks = vec![0.0; input.len()];
+            self.hold = vec![0.0; input.len()];
+        }
+        for i in 0..self.levels.len() {
+            let target = input.map_or(0.0, |input| input[i]);
+            let level = &mut self.levels[i];
+            *level = if target >= *level { target } else { (*level - FALL * dt).max(target) };
+            if *level >= self.peaks[i] {
+                self.peaks[i] = *level;
+                self.hold[i] = PEAK_HOLD;
+            } else if self.hold[i] > 0.0 {
+                self.hold[i] -= dt;
+            } else {
+                self.peaks[i] = (self.peaks[i] - PEAK_FALL * dt).max(*level);
+            }
+        }
+    }
+
+    /// True once everything has fallen to the bottom.
+    pub fn is_still(&self) -> bool {
+        self.peaks.iter().all(|&peak| peak <= 0.001)
+    }
+
+    /// Each bar's level and peak, from 0 to 1. `count` bars: if the meter has a
+    /// different number (it's about to change), they come back empty.
+    pub fn bars(&self, count: usize) -> Vec<(f32, f32)> {
+        if self.levels.len() != count {
+            return vec![(0.0, 0.0); count];
+        }
+        self.levels.iter().copied().zip(self.peaks.iter().copied()).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bars_jump_up_and_fall_slowly() {
+        let mut meter = Meter::default();
+        meter.feed(Some(&[1.0, 0.5]), 0.03);
+        assert_eq!(meter.bars(2), [(1.0, 1.0), (0.5, 0.5)], "straight up");
+        meter.feed(Some(&[0.0, 0.0]), 0.1);
+        let bars = meter.bars(2);
+        assert!((bars[0].0 - 0.84).abs() < 1e-4, "falls 16% in 0.1 s: {bars:?}");
+        assert_eq!(bars[0].1, 1.0, "the peak mark stays for a moment");
+
+        for _ in 0..100 {
+            meter.feed(None, 0.05); // stopped
+        }
+        assert!(meter.is_still());
+        assert_eq!(meter.bars(3), [(0.0, 0.0); 3], "asked for a different count");
+    }
+
+    #[test]
+    fn styles_cycle() {
+        assert_eq!(Style::Bar.next().next().next(), Style::Bar);
+        assert_eq!(serde_json::to_string(&Style::Big).unwrap(), "\"big\"");
+    }
+}
