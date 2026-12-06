@@ -190,9 +190,12 @@ pub struct Theme {
     pub error: Color,
     pub on_accent: Color,
     pub peak: Color,
-    equalizer: Vec<Rgb>,
+    palette: Palette,
     depth: Depth,
 }
+
+/// How much of a colour shows through a popup; the rest is the background's.
+const SEEN_THROUGH: f32 = 0.4;
 
 impl Theme {
     pub fn new(palette: &Palette, depth: Depth) -> Self {
@@ -213,14 +216,47 @@ impl Theme {
             error: c(palette.error),
             on_accent: c(palette.on_accent),
             peak: c(palette.peak),
-            equalizer: palette.equalizer.clone(),
+            palette: palette.clone(),
             depth,
         }
     }
 
+    /// The colours behind a popup: most of the way to the background's, like a page
+    /// dimmed under a dialog. A terminal can't make things see-through, so this is how
+    /// it looks. The terminal's own colours can't be known: the themes that use them
+    /// are dark, so it takes black and a light grey.
+    pub fn faded(&self) -> Self {
+        let p = &self.palette;
+        let to = p.background.unwrap_or(Rgb(0, 0, 0));
+        let fade = |Rgb(r, g, b): Rgb| {
+            let mix =
+                |from: u8, to: u8| (f32::from(to) + (f32::from(from) - f32::from(to)) * SEEN_THROUGH).round() as u8;
+            Rgb(mix(r, to.0), mix(g, to.1), mix(b, to.2))
+        };
+        let faded = Palette {
+            name: p.name.clone(),
+            background: p.background,
+            text: Some(fade(p.text.unwrap_or(Rgb(204, 204, 204)))),
+            accent: fade(p.accent),
+            dim: fade(p.dim),
+            border: fade(p.border),
+            border_focus: fade(p.border_focus),
+            selection: fade(p.selection),
+            selection_dim: fade(p.selection_dim),
+            star: fade(p.star),
+            matched: fade(p.matched),
+            warn: fade(p.warn),
+            error: fade(p.error),
+            on_accent: fade(p.on_accent),
+            equalizer: p.equalizer.iter().copied().map(fade).collect(),
+            peak: fade(p.peak),
+        };
+        Self::new(&faded, self.depth)
+    }
+
     /// The equalizer's colour at `height`, from 0 (bottom) to 1 (top).
     pub fn equalizer(&self, height: f32) -> Color {
-        let stops = &self.equalizer;
+        let stops = &self.palette.equalizer;
         let position = height.clamp(0.0, 1.0) * (stops.len() - 1) as f32;
         let i = (position.floor() as usize).min(stops.len() - 2);
         let t = position - i as f32;

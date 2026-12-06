@@ -69,8 +69,8 @@ impl Paths {
         }
         let mut paths = Self::new(&data, &cache);
         paths.note = match brought {
-            Ok(true) => Some(format!("{OLD_FOLDER} is now termamp. Your favorites and settings came along.")),
-            Err(error) => Some(format!("Couldn't bring your favorites over from {OLD_FOLDER}: {error:#}")),
+            Ok(true) => Some(format!("{OLD_FOLDER} is now termamp. Your stations and settings came along.")),
+            Err(error) => Some(format!("Couldn't bring your stations over from {OLD_FOLDER}: {error:#}")),
             Ok(false) => None,
         };
         paths

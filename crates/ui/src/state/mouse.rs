@@ -19,7 +19,7 @@ impl State {
         let at = self.pointer?;
         let smallest =
             |areas: Vec<Rect>| areas.into_iter().filter(|area| area.contains(at)).min_by_key(|area| area.area());
-        if self.popup.is_some() || self.help || self.song_menu.is_some() || self.qr.is_some() {
+        if self.modal() {
             return smallest(self.hits.overlay_keys.iter().map(|&(area, _)| area).collect()).map(Hover::Button);
         }
         let clickable = (self.hits.keys.iter().map(|&(area, _)| area))
@@ -45,7 +45,7 @@ impl State {
     pub fn on_mouse(&mut self, mouse: MouseEvent, now: Instant) -> Vec<Command> {
         let at = Position::new(mouse.column, mouse.row);
         self.pointer = Some(at);
-        if self.popup.is_some() || self.help || self.song_menu.is_some() || self.qr.is_some() {
+        if self.modal() {
             if !matches!(mouse.kind, MouseEventKind::Down(_)) {
                 return Vec::new();
             }
@@ -56,6 +56,10 @@ impl State {
             let key = self.hits.overlay_keys.iter().find(|(area, _)| area.contains(at)).map(|&(_, code)| code);
             if self.popup.is_some() {
                 return key.map(|code| self.on_key(KeyEvent::from(code), now)).unwrap_or_default();
+            }
+            if self.intro {
+                // A click anywhere closes it, as a key does; its `?` opens the help.
+                return self.on_key(KeyEvent::from(key.unwrap_or(KeyCode::Esc)), now);
             }
             if self.song_menu.is_some() {
                 // A service does what it says; anywhere else closes the menu.
@@ -118,16 +122,13 @@ impl State {
             return vec![Command::SetVolume(self.volume), Command::SaveSettings];
         }
         if self.hits.equalizer.contains(at) {
-            // Small or big: a click never turns it off (e does) but does turn it on,
-            // and a double-click doesn't switch it there and back.
+            // The next style, off too, as e does; off, the note's a button that brings it
+            // back. A double-click doesn't switch it twice.
             if self.last_eq_click.is_some_and(|when| now.duration_since(when) <= DOUBLE_CLICK) {
                 return Vec::new();
             }
             self.last_eq_click = Some(now);
-            self.eq_style = match self.eq_style {
-                equalizer::Style::Bar => equalizer::Style::Big,
-                equalizer::Style::Big | equalizer::Style::Off => equalizer::Style::Bar,
-            };
+            self.eq_style = self.eq_style.next();
             self.say(format!("Equalizer: {}. Click it or press e to change.", self.eq_style.label()));
             return vec![Command::SaveSettings];
         }
@@ -175,9 +176,7 @@ impl State {
         }
         match station {
             Some(station) if at.x == area.x => self.toggle_favorite(station),
-            Some(station) if (was_current || double) && !self.is_playing(&station.stationuuid) => {
-                self.play_from(pane, row, station)
-            }
+            Some(station) if (was_current || double) && !self.is_playing(&station.stationuuid) => self.play(station),
             None if double => {
                 self.go_right();
                 Vec::new()
@@ -188,10 +187,8 @@ impl State {
 
     /// The buttons in the Now playing panel act on the station playing.
     pub(super) fn press(&mut self, button: Button) -> Vec<Command> {
-        match button {
-            Button::Play => return self.toggle(),
-            Button::PlayFavorite(number) => return self.play_favorite(number),
-            _ => {}
+        if button == Button::Play {
+            return self.toggle();
         }
         let Some(station) = self.now.as_ref().map(|now| now.station.clone()) else { return Vec::new() };
         match button {
@@ -200,7 +197,7 @@ impl State {
             Button::Previous => self.step(-1),
             Button::Next => self.step(1),
             Button::Tag(n) => station.tag_list().nth(n).map(|tag| self.search_tag(&tag)).unwrap_or_default(),
-            Button::Play | Button::PlayFavorite(_) => Vec::new(),
+            Button::Play => Vec::new(),
         }
     }
 }

@@ -14,14 +14,25 @@ pub(super) fn draw_hints(frame: &mut Frame, area: Rect, state: &mut State, t: &T
     let focused = state.focused();
     let keys: &[(&str, &str)] = if state.search_active {
         &[("type", "search"), ("#tag", "tags"), ("⏎", "done"), ("esc", "close"), ("↑↓", "move")]
+    } else if state.results.is_some() && state.pane() == Pane::Box(MINE) {
+        &[
+            ("⏎", "play"),
+            ("f", "add"),
+            ("s", "sort"),
+            ("esc", "clear"),
+            ("/", "search"),
+            ("space", "pause"),
+            ("?", "help"),
+            ("q", "quit"),
+        ]
     } else if focused.is_some_and(|column| column.source.is_favorites()) {
         &[
             ("⏎", "play"),
+            ("←→", "station"),
             ("f", "remove"),
             ("J/K", "reorder"),
             ("u", "undo"),
             ("space", "pause"),
-            ("n/p", "next"),
             ("/", "search"),
             ("?", "help"),
             ("q", "quit"),
@@ -30,6 +41,18 @@ pub(super) fn draw_hints(frame: &mut Frame, area: Rect, state: &mut State, t: &T
         &[
             ("⏎", "open the song"),
             ("L", "like"),
+            ("v", "liked only"),
+            ("tab", "next"),
+            ("esc", "back"),
+            ("space", "pause"),
+            ("?", "help"),
+            ("q", "quit"),
+        ]
+    } else if state.pane() == Pane::Box(RECENT) {
+        &[
+            ("⏎", "play"),
+            ("f", "add"),
+            ("s", "sort"),
             ("tab", "next"),
             ("esc", "back"),
             ("space", "pause"),
@@ -39,7 +62,8 @@ pub(super) fn draw_hints(frame: &mut Frame, area: Rect, state: &mut State, t: &T
     } else if focused.is_some_and(|column| column.source == Source::Similar) {
         &[
             ("⏎", "play"),
-            ("f", "favorite"),
+            ("f", "add"),
+            ("r", "refresh"),
             ("tab", "next"),
             ("esc", "back"),
             ("space", "pause"),
@@ -50,6 +74,7 @@ pub(super) fn draw_hints(frame: &mut Frame, area: Rect, state: &mut State, t: &T
         &[
             ("⏎", "open the song"),
             ("L", "unlike"),
+            ("v", "all played"),
             ("u", "undo"),
             ("space", "pause"),
             ("/", "search"),
@@ -59,17 +84,17 @@ pub(super) fn draw_hints(frame: &mut Frame, area: Rect, state: &mut State, t: &T
     } else if focused.is_some_and(Column::lists_stations) {
         &[
             ("⏎", "play"),
-            ("f", "favorite"),
+            ("f", "add"),
             ("←→", "columns"),
             ("s", "sort"),
             ("space", "pause"),
-            ("n/p", "next"),
+            ("n/p", "station"),
             ("/", "search"),
             ("?", "help"),
             ("q", "quit"),
         ]
     } else {
-        &[("↑↓", "move"), ("→", "open"), ("1-9", "favorites"), ("/", "search"), ("?", "help"), ("q", "quit")]
+        &[("↑↓", "move"), ("→", "open"), ("n/p", "station"), ("/", "search"), ("?", "help"), ("q", "quit")]
     };
     let room = width.saturating_sub(message_width + 2);
     let (line, spots) = key_hints(keys, room, INDENT, t);

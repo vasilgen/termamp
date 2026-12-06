@@ -1,5 +1,6 @@
-//! Popups over the screen: ffmpeg's, the menu that looks a song up, the QR code that
-//! takes a station to your phone, and help.
+//! Popups over the screen: ffmpeg's, the introduction on the first start, the menu that
+//! looks a song up, the QR code that takes a station to your phone, and help. Under a
+//! popup the rest is drawn faded (see [`Theme::faded`]).
 
 use qrcode::{EcLevel, QrCode};
 use termamp_app::share::session_link;
@@ -11,6 +12,9 @@ const QR_DARK: Color = Color::Indexed(16);
 const QR_LIGHT: Color = Color::Indexed(231);
 /// The white margin round the code, in squares: scanners need one.
 const QR_MARGIN: usize = 2;
+/// A popup's borders and padding, both sides: the lists' padding.
+const POPUP_EDGES: u16 = 2 + 2 * LIST_PADDING;
+
 /// The most stations in one code: more would never fit a terminal.
 const QR_MOST: usize = 20;
 
@@ -18,7 +22,7 @@ pub(super) fn popup_block(title: &str, t: &Theme) -> Block<'static> {
     let mut block = Block::bordered()
         .border_type(BorderType::Rounded)
         .border_style(Style::new().fg(t.accent))
-        .padding(Padding::horizontal(1))
+        .padding(Padding::horizontal(LIST_PADDING))
         .title(Line::from(format!(" {title} ").fg(t.accent).bold()));
     if let Some(background) = t.background {
         block = block.style(Style::new().bg(background).fg(t.text));
@@ -53,22 +57,85 @@ pub(super) fn draw_ffmpeg_popup(frame: &mut Frame, state: &mut State, t: &Theme)
     }
     lines.push(Line::default());
     keys.push(("esc", "close"));
-    // The keys on the last row, where they can be clicked.
-    let (hints, spots) = key_hints(&keys, usize::MAX, "", t);
-    // As wide as the longest line, if the screen is; long lines wrap on narrow screens.
+    draw_text_popup(frame, state, t, "ffmpeg needed", lines, &keys);
+}
+
+/// The introduction, on the first start: what termamp is, and the few keys to begin
+/// with. Any key closes it, or a click; `?` goes on to the help.
+pub(super) fn draw_intro(frame: &mut Frame, state: &mut State, t: &Theme) {
+    // `Keys` in backticks are in the accent colour.
+    let marked = |text: &str| {
+        let parts = text.split('`').enumerate();
+        Line::from(
+            parts
+                .map(
+                    |(i, part)| if i % 2 == 1 { part.to_string().fg(t.accent).bold() } else { part.to_string().into() },
+                )
+                .collect::<Vec<_>>(),
+        )
+    };
+    let step = |what: &str, how: &str| {
+        let mut line = marked(how);
+        line.spans.insert(0, format!("{what:<8}").bold());
+        line
+    };
+    let lines = vec![
+        Line::default(),
+        Line::from("Radio stations from all over the world, free, in your terminal.".fg(t.dim)),
+        Line::default(),
+        step("Find", "browse the Library with `↑↓` and `→`, or press `/` to search"),
+        step("Play", "`⏎`, or click a station twice"),
+        step("Keep", "`f` adds it to My stations, at the top"),
+        step("Switch", "`n` and `p` go through My stations, like a radio's buttons"),
+        step("Listen", "`space` pauses, `+` and `-` change the volume"),
+        Line::default(),
+        marked("The mouse works too: what lights up can be clicked."),
+        marked("`?` shows every key, any time."),
+        Line::default(),
+    ];
+    draw_text_popup(frame, state, t, "Welcome to termamp", lines, &[("⏎", "start listening"), ("?", "all the keys")]);
+}
+
+/// A popup of text with its keys on the last row, where they can be clicked. As wide as
+/// the longest line, if the window is; on a narrow one long lines wrap.
+fn draw_text_popup(
+    frame: &mut Frame,
+    state: &mut State,
+    t: &Theme,
+    title: &str,
+    lines: Vec<Line>,
+    keys: &[(&str, &str)],
+) {
+    let (hints, spots) = key_hints(keys, usize::MAX, "", t);
     let longest = lines.iter().chain([&hints]).map(Line::width).max().unwrap_or(0) as u16;
-    let width = (longest + 4).max(40).min(frame.area().width.saturating_sub(2)); // borders + padding
-    let inner_width = usize::from(width.saturating_sub(4)).max(1);
-    let text_height = lines.iter().map(|line| line.width().max(1).div_ceil(inner_width)).sum::<usize>() as u16;
+    let width = (longest + POPUP_EDGES).max(40).min(frame.area().width.saturating_sub(2));
+    let inner_width = usize::from(width.saturating_sub(POPUP_EDGES)).max(1);
+    let text_height = lines.iter().map(|line| wrapped_rows(line, inner_width)).sum::<usize>() as u16;
     let area = centered(frame.area(), width, text_height + 1 + 2);
     frame.render_widget(Clear, area);
-    let block = popup_block("ffmpeg needed", t);
+    let block = popup_block(title, t);
     let inner = block.inner(area);
     frame.render_widget(block, area);
     let [text, keys_row] = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).areas(inner);
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), text);
     frame.render_widget(Paragraph::new(hints), keys_row);
     clickable(&mut state.hits.overlay_keys, keys_row, spots);
+}
+
+/// The rows `line` takes, wrapped at spaces to `width` columns.
+fn wrapped_rows(line: &Line, width: usize) -> usize {
+    let text: String = line.spans.iter().map(|span| span.content.as_ref()).collect();
+    let (mut rows, mut used) = (1, 0);
+    for word in text.split(' ') {
+        let word = word.width();
+        if used > 0 && used + 1 + word > width {
+            rows += 1 + word.saturating_sub(1) / width;
+            used = word % width;
+        } else {
+            used += word + usize::from(used > 0);
+        }
+    }
+    rows
 }
 
 /// The menu `o` opens: the song, and where to look it up. Each service can be clicked.
@@ -81,7 +148,8 @@ pub(super) fn draw_song_menu(frame: &mut Frame, state: &mut State, t: &Theme) {
         .collect();
     let keys: Vec<(&str, &str)> = keys.iter().map(|(key, what)| (key.as_str(), *what)).collect();
     let (hints, spots) = key_hints(&keys, usize::MAX, "", t);
-    let width = (title.width().max(hints.width()) as u16 + 4).max(40).min(frame.area().width.saturating_sub(2));
+    let width =
+        (title.width().max(hints.width()) as u16 + POPUP_EDGES).max(40).min(frame.area().width.saturating_sub(2));
     let area = centered(frame.area(), width, 5);
     frame.render_widget(Clear, area);
     let block = popup_block("Look the song up on", t);
@@ -100,7 +168,7 @@ pub(super) fn draw_song_menu(frame: &mut Frame, state: &mut State, t: &Theme) {
 pub(super) fn draw_qr(frame: &mut Frame, state: &mut State, t: &Theme) {
     let Some(stations) = state.qr.clone() else { return };
     let (rows_free, columns_free) =
-        (frame.area().height.saturating_sub(2 + 5), frame.area().width.saturating_sub(2 + 4));
+        (frame.area().height.saturating_sub(2 + 5), frame.area().width.saturating_sub(2 + POPUP_EDGES));
     let mut count = stations.len().min(QR_MOST);
     let (link, code, size) = loop {
         let link = session_link(stations[..count].iter().map(|station| station.stationuuid.as_str()));
@@ -115,12 +183,12 @@ pub(super) fn draw_qr(frame: &mut Frame, state: &mut State, t: &Theme) {
     let code_rows = size.div_ceil(2) as u16;
     let name = match (stations.len(), count) {
         (1, _) => stations[0].display_name().to_string(),
-        (all, shown) if shown == all => format!("Your {all} favorites"),
-        (all, shown) => format!("Your first {shown} of {all} favorites: a bigger window fits more"),
+        (all, shown) if shown == all => format!("All {all} of My stations"),
+        (all, shown) => format!("The first {shown} of {all}: a bigger window fits more"),
     };
     let (hints, spots) = key_hints(&[("esc", "close")], usize::MAX, "", t);
     // Wide enough for one station's link, so it can be typed in; longer ones are cut short.
-    let width = (size.max(name.width()).max(link.width().min(60)) as u16 + 4).max(48);
+    let width = (size.max(name.width()).max(link.width().min(60)) as u16 + POPUP_EDGES).max(48);
     let area = centered(frame.area(), width, code_rows + 2 + 5);
     frame.render_widget(Clear, area);
     let block = popup_block("Listen on your phone", t);
@@ -169,11 +237,11 @@ pub(super) fn draw_help(frame: &mut Frame, state: &mut State, t: &Theme) {
         heading("Play"),
         key("⏎", "play the station".into()),
         key("space", "pause / play".into()),
-        key("n  p", "next, previous".into()),
+        key("n  p", "My stations: next, prev.".into()),
+        key("1 – 9", "play that one of yours".into()),
         key("+ −", "volume".into()),
-        key("1 – 9", "play favorite 1–9".into()),
         blank(),
-        heading("Favorites and songs"),
+        heading("My stations and songs"),
         key("f", "add / remove".into()),
         key("J K", "move down / up".into()),
         key("L", "like the song / unlike".into()),
@@ -185,7 +253,7 @@ pub(super) fn draw_help(frame: &mut Frame, state: &mut State, t: &Theme) {
         blank(),
         heading("Mouse"),
         note("click to select, again to play"),
-        note("☆ to favorite, ♡ to like the song"),
+        note("☆ to add to My stations, ♡ to like"),
         note("‹ in a list's title to go back"),
         note("a tag under the name: its stations"),
         note("click any key, here or at the bottom"),
@@ -195,12 +263,13 @@ pub(super) fn draw_help(frame: &mut Frame, state: &mut State, t: &Theme) {
         heading("Browse"),
         key("↑↓  j k", "move".into()),
         key("←→  h l", "columns".into()),
+        key("a y i d r", "go to a box: its letter".into()),
         key("PgUp PgDn", "a page".into()),
         key("g  G", "top, bottom".into()),
         key("s", format!("sort: {}", state.sort.label(&Source::Library))),
         key("b", format!("best stream only: {}", if state.best_streams { "on" } else { "off" })),
         key("/", "search, #tag by tag".into()),
-        key("tab", "the boxes under the lists".into()),
+        key("tab", "from box to box".into()),
         key("esc", "clear the search".into()),
         blank(),
         heading("Look"),
@@ -211,10 +280,10 @@ pub(super) fn draw_help(frame: &mut Frame, state: &mut State, t: &Theme) {
         key("?", "this help".into()),
         key("q", "quit".into()),
     ];
-    let count = state
-        .index
-        .as_ref()
-        .map_or_else(|| "Stations".to_string(), |index| format!("{} stations", thousands(index.len())));
+    let count = state.index.as_ref().map_or_else(
+        || "Stations".to_string(),
+        |index| format!("{} stations", thousands(index.count(state.streams()))),
+    );
     let ffmpeg = match &state.ffmpeg {
         Ffmpeg::Ready => "ffmpeg ✓".fg(t.dim),
         Ffmpeg::Downloading(percent) => format!("ffmpeg ↓ {percent}% (downloading)").fg(t.dim),
@@ -252,7 +321,7 @@ pub(super) fn draw_help(frame: &mut Frame, state: &mut State, t: &Theme) {
         lines.extend(right);
         lines.push(blank());
         lines.extend(footer.into_iter().map(|line| (line, "")));
-        let area = centered(screen, column_width + 4, lines.len() as u16 + 2);
+        let area = centered(screen, column_width + POPUP_EDGES, lines.len() as u16 + 2);
         frame.render_widget(Clear, area);
         let block = popup_block("termamp · keys", t);
         let inner = block.inner(area);
@@ -262,7 +331,7 @@ pub(super) fn draw_help(frame: &mut Frame, state: &mut State, t: &Theme) {
     }
     let left: Vec<HelpLine> = left.into_iter().chain(mouse).collect();
     let height = left.len().max(right.len()) as u16 + 1 + footer.len() as u16 + 2;
-    let area = centered(frame.area(), column_width * 2 + 4, height);
+    let area = centered(frame.area(), column_width * 2 + POPUP_EDGES, height);
     frame.render_widget(Clear, area);
     let block = popup_block("termamp · keys", t);
     let inner = block.inner(area);

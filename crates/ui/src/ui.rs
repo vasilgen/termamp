@@ -19,14 +19,15 @@
 //! │                                                                       ││    Milan, IT · 13:32 · 9° rain    │
 //! │                                                                       ││                                   │
 //! ╰───────────────────────────────────────────────────────────────────────╯╰───────────────────────────────────╯
-//!
-//!    / search 66,956 stations   #tag for tags
-//! ╭ Library ───────────╮╭ Favorites · 3 ───────────────────────────────────────────────────────────────────────╮
+//! ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+//! │  / search stations   #tag for tags                                                                       │
+//! ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+//! ╭ Library ───────────╮╭ My stations · 3 ─────────────────────────────────────────────────────────────────────╮
 //! │                    ││                                                                                      │
-//! │  ★ Favorites    3  ││▌ ★ 1 ▶ Onda Libera FM                                                   IT MP3 128   │
+//! │  ★ My stations  3  ││▌ ★ 1 ▶ Onda Libera FM                                                   IT MP3 128   │
 //! │  ◷ Recent      12  ││  ★ 2 Radio Paradise Main Mix                                            US AAC 320   │
 //! ╰────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────╯
-//!    ⏎ play   f remove   J/K reorder   …                                                ♥ Liked “Song Title”…
+//!    ⏎ play   ←→ station   f remove   J/K reorder   …                                                ♥ Liked “Song Title”…
 //! ```
 //!
 //! A six-column grid: the top two fifths of the window, the lists three. At the top
@@ -56,7 +57,9 @@ use crate::bigtext;
 use crate::browse::{Column, Entries, MenuItem, Section, Sort, Source};
 use crate::equalizer;
 use crate::globe::{self, MapStyle, Turn, View};
-use crate::state::{Button, Ffmpeg, IndexStatus, NowPlaying, PLAYED, Pane, Playback, SIMILAR, State, thousands};
+use crate::state::{
+    Button, Ffmpeg, IndexStatus, MINE, NowPlaying, PLAYED, Pane, Playback, RECENT, SIMILAR, State, thousands,
+};
 use crate::theme::Theme;
 
 mod hints;
@@ -89,17 +92,22 @@ const FORMAT_FROM: u16 = 44;
 /// Room inside the lists' borders on each side (the selection's accent bar takes the
 /// first column of it).
 const LIST_PADDING: u16 = 2;
-/// The search line and the key hints start where the lists' text does.
+/// The key hints start where the lists' text does.
 const INDENT: &str = "   ";
-/// From this many rows the window is roomy: a blank row between the top and the
-/// search line, and one at the top of each list.
+/// From this many rows the search is a box like the lists (its borders and a line);
+/// in a shorter window, a line, to leave the player room for its buttons.
+const SEARCH_BOX_FROM: u16 = 20;
+/// From this many rows the window is roomy: a blank row at the top of each list.
 const ROOMY_FROM: u16 = 32;
-/// Narrower than this, the map goes under the player instead of beside it.
-const SIDE_BY_SIDE_FROM: u16 = 80;
+/// From this many columns the top is one row of boxes: the player, My stations and the
+/// globe. In a narrower window they stack (see [`Top`]).
+const TOP_ROW_FROM: u16 = 120;
+/// A player narrower than this puts the volume on a row of its own, under the buttons.
+const PLAYER_NARROW: u16 = 52;
+/// In a narrow window, the most rows the player takes: all its parts, a row apart.
+const PLAYER_MOST: u16 = 19;
 /// The least map worth drawing, in rows.
 const MAP_ROWS_MIN: u16 = 5;
-/// Favorites on the welcome screen show this much of their names.
-const CHIP_NAME: usize = 20;
 /// The volume bar's cells (each 5%), and the fewest it's drawn with.
 const VOLUME_BAR: u16 = 20;
 const VOLUME_MIN: u16 = 8;
@@ -107,17 +115,15 @@ const VOLUME_MIN: u16 = 8;
 const BUTTONS_WIDTH: u16 = 4 + 1 + 10 + 1 + 4;
 /// The lists keep at least this many rows (borders included).
 const LISTS_KEEP: u16 = 8;
-/// From this many rows the boxes under the lists show (the songs played, and stations
-/// like the one playing), in a fifth of the window. In a shorter window they're left
-/// out, and the top and the lists share the window evenly.
-const UNDER_FROM: u16 = 36;
-/// From this many columns both boxes show, side by side; in a narrower window only the
-/// songs played.
-const UNDER_BOTH_FROM: u16 = 72;
-/// The equalizer, across the player's width. Small: bars a column wide side by side,
-/// two rows tall. Big: bars two columns wide, a column apart, four rows tall.
-const EQ_SMALL_ROWS: u16 = 2;
-const EQ_BIG_ROWS: u16 = 4;
+/// From this many rows a wide window has a middle row (Recent, Played, More like this),
+/// as tall as the main row and the lists. In a shorter window it's left out, and the main
+/// row and the lists share the window evenly.
+const MIDDLE_FROM: u16 = 36;
+/// The equalizer, across the player's width, this tall in every style.
+const EQ_ROWS: u16 = 4;
+/// The main row's boxes (the player, the search, My stations, the globe) have thicker
+/// borders, so the row stands out from the two under it.
+const MAIN_BORDER: BorderType = BorderType::Thick;
 const EQ_MAX_BARS: usize = 128;
 /// Song titles too long for the panel scroll by, after a pause.
 const MARQUEE_SPEED: f64 = 5.0;
@@ -126,42 +132,38 @@ const MARQUEE_GAP: &str = "     ";
 
 pub fn draw(frame: &mut Frame, state: &mut State) {
     state.hits = Default::default();
+    // Under a popup, the rest is faded.
     let t = state.theme.clone();
+    let under = if state.modal() { t.faded() } else { t.clone() };
     let area = frame.area();
-    if t.background.is_some() || t.text != Color::Reset {
-        let mut style = Style::new().fg(t.text);
-        if let Some(background) = t.background {
+    if under.background.is_some() || under.text != Color::Reset {
+        let mut style = Style::new().fg(under.text);
+        if let Some(background) = under.background {
             style = style.bg(background);
         }
         frame.render_widget(Block::new().style(style), area);
     }
-    let under = if area.height >= UNDER_FROM { (area.height + 2) / 5 } else { 0 };
-    let top = Top::plan(state, area, under);
-    let [header, boxes, _, search, body, under_area, hints] = Layout::vertical([
+    let top = Top::plan(state, area);
+    let [header, boxes, mine, middle, body, hints] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(top.height),
-        Constraint::Length(u16::from(area.height >= ROOMY_FROM)),
-        Constraint::Length(1),
+        Constraint::Length(top.mine),
+        Constraint::Length(top.middle),
         Constraint::Fill(1),
-        Constraint::Length(under),
         Constraint::Length(1),
     ])
     .areas(area);
-    let shown: &[usize] = match (under > 0, area.width >= UNDER_BOTH_FROM) {
-        (false, _) => &[],
-        (true, false) => &[PLAYED],
-        (true, true) => &[PLAYED, SIMILAR],
-    };
-    state.keep_focus_on_screen(shown);
+    state.keep_focus_on_screen(if top.middle > 0 { &[MINE, RECENT, PLAYED, SIMILAR] } else { &[MINE] });
 
-    draw_header(frame, header, state, &t);
-    draw_top(frame, boxes, state, &t, &top);
-    draw_search(frame, search, state, &t);
-    draw_lists(frame, body, state, &t);
-    draw_under(frame, under_area, state, &t, shown);
-    draw_hints(frame, hints, state, &t);
+    draw_header(frame, header, state, &under);
+    draw_top(frame, boxes, mine, state, &under, &top);
+    draw_middle(frame, middle, state, &under);
+    draw_lists(frame, body, state, &under);
+    draw_hints(frame, hints, state, &under);
     if state.popup.is_some() {
         draw_ffmpeg_popup(frame, state, &t);
+    } else if state.intro {
+        draw_intro(frame, state, &t);
     } else if state.song_menu.is_some() {
         draw_song_menu(frame, state, &t);
     } else if state.qr.is_some() {
@@ -195,6 +197,11 @@ fn draw_hover(frame: &mut Frame, state: &State, t: &Theme) {
         Some(Hover::Faint(area)) => buffer.set_style(area.intersection(buffer.area), Style::new().bg(t.selection_dim)),
         None => {}
     }
+}
+
+/// The rows the search takes in a window this tall.
+fn search_rows(height: u16) -> u16 {
+    if height >= SEARCH_BOX_FROM { 3 } else { 1 }
 }
 
 fn spinner(state: &State) -> &'static str {
@@ -245,9 +252,9 @@ fn truncate(line: Line<'static>, width: usize) -> Line<'static> {
 
 /// The part of `text` to show in `width` columns: all of it if it fits, otherwise a
 /// window that scrolls along `elapsed` after the title appeared, round and round.
-fn marquee(text: &str, width: usize, elapsed: Duration) -> String {
+fn marquee(text: &str, width: usize, elapsed: Duration) -> (String, usize) {
     if text.width() <= width {
-        return text.to_string();
+        return (text.to_string(), 0);
     }
     let chars: Vec<char> = text.chars().chain(MARQUEE_GAP.chars()).collect();
     let moved = elapsed.saturating_sub(MARQUEE_PAUSE).as_secs_f64() * MARQUEE_SPEED;
@@ -262,7 +269,7 @@ fn marquee(text: &str, width: usize, elapsed: Duration) -> String {
         used += ch_width;
         out.push(ch);
     }
-    out
+    (out, start)
 }
 
 /// The app's name on the left; your clock on the right.

@@ -18,7 +18,7 @@ use termamp_core::Station;
 use termamp_core::index::{Index, Location, StationRef, Streams};
 
 use crate::bigtext;
-use crate::browse::{Column, Context, Entries, Section, Sort, Source};
+use crate::browse::{Column, Context, Section, Sort, Source};
 use crate::equalizer::{self, Meter};
 use crate::globe::{MapStyle, Turn};
 use crate::settings::Settings;
@@ -37,13 +37,15 @@ pub const ONLINE_SEARCH_DELAY: Duration = Duration::from_millis(400);
 pub const LOCAL_SEARCH_DELAY: Duration = Duration::from_millis(120);
 pub const MIN_SEARCH_CHARS: usize = 2;
 
-/// The boxes under the lists, by their place in [`State::boxes`]: the songs played, and
-/// stations like the one playing.
+/// The boxes, by their place in [`State::boxes`]: under the lists the songs played and
+/// stations like the one playing; at the top, beside or under the player, My stations.
 pub const PLAYED: usize = 0;
 pub const SIMILAR: usize = 1;
+pub const MINE: usize = 2;
+pub const RECENT: usize = 3;
 
-/// Where a column is on screen: in the lists (its position in [`State::view`]), or in
-/// one of the boxes under them ([`PLAYED`], [`SIMILAR`]). Keys act on one at a time.
+/// Where a column is on screen: in the lists (its position in [`State::view`]), or one
+/// of the boxes ([`PLAYED`], [`SIMILAR`], [`MINE`]). Keys act on one at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pane {
     List(usize),
@@ -188,27 +190,16 @@ pub enum Button {
     /// pause: it stops, and plays again from what's on air now.) Before anything plays,
     /// the station played last.
     Play,
-    /// Add it to favorites or remove it.
+    /// Add it to My stations or remove it.
     Favorite,
     /// Like the song playing, or unlike it.
     Like,
-    /// Favorite number n (from 0), on the welcome screen.
-    PlayFavorite(usize),
-    /// The station before or after it in the list it was played from.
+    /// The station before or after it in My stations.
     Previous,
     Next,
     /// The station's tag number n (from 0), under its name: lists the stations with
     /// it, as searching `#tag` does.
     Tag(usize),
-}
-
-/// The list a station was played from, as it was then: Next and Previous go through
-/// it (a snapshot, so Recent reordering itself as you play doesn't get in the way).
-#[derive(Debug, Clone)]
-pub struct Queue {
-    source: Source,
-    stations: Vec<StationRef>,
-    at: usize,
 }
 
 impl Hits {
@@ -246,6 +237,11 @@ pub struct State {
     pub boxes: Vec<Column>,
     /// The box keys act on, if they act on one (Tab goes there) instead of the lists.
     box_focus: Option<usize>,
+    /// Whether the middle row (Recent, Played, More like this) is on screen: without
+    /// it, as in a narrow or short window, Recent goes back in the Library.
+    middle_row: bool,
+    /// The introduction, open on the first start until a key or a click closes it.
+    pub intro: bool,
     /// Search results, shown instead of the columns while there's a search.
     pub results: Option<Column>,
     /// Online results in their natural order, for re-sorting.
@@ -260,8 +256,6 @@ pub struct State {
     pub list_error: Option<String>,
 
     pub now: Option<NowPlaying>,
-    /// Where the station playing was played from, for Next and Previous.
-    pub queue: Option<Queue>,
     pub volume: f32,
     pub ffmpeg: Ffmpeg,
     pub popup: Option<FfmpegPopup>,
@@ -319,6 +313,8 @@ impl State {
             columns: Vec::new(),
             boxes: Vec::new(),
             box_focus: None,
+            middle_row: true,
+            intro: false,
             focus: 0,
             results: None,
             online_results: Vec::new(),
@@ -330,7 +326,6 @@ impl State {
             loading: false,
             list_error: None,
             now: None,
-            queue: None,
             volume,
             ffmpeg: if ffmpeg_found { Ffmpeg::Ready } else { Ffmpeg::Missing("not installed".into()) },
             popup: None,
@@ -375,6 +370,7 @@ impl State {
         self.title_style = settings.title;
         self.map_style = settings.map;
         self.best_streams = settings.best_streams;
+        self.intro = !settings.welcomed;
         if let Some(volume) = settings.volume {
             self.volume = volume.clamp(0.0, 1.0);
         }
@@ -394,21 +390,36 @@ impl State {
             volume: Some(self.volume),
             best_streams: self.best_streams,
             map: self.map_style,
+            welcomed: !self.intro,
         }
     }
 
-    /// Opens on Favorites when there are some (it's what you come back for), otherwise
-    /// on the top list, which loads online while the station list downloads.
+    /// Whether a popup is open: keys and clicks go to it, and the rest is faded.
+    pub fn modal(&self) -> bool {
+        self.popup.is_some() || self.intro || self.help || self.song_menu.is_some() || self.qr.is_some()
+    }
+
+    /// Opens on My stations (it's what you come back for); the lists below on Top
+    /// stations, which load online while the station list downloads. With no stations
+    /// of your own yet, the lists have the keys.
     pub fn start(&mut self) -> Vec<Command> {
-        let section = if self.library.favorites.is_empty() { Section::Top } else { Section::Favorites };
         let library = self.new_column(Source::Library);
         self.columns = vec![library];
-        self.boxes = vec![self.new_column(Source::Played), self.new_column(Source::Similar)];
-        let row = Section::ALL.iter().position(|&s| s == section).unwrap_or(0);
+        let (mine, recent) = (Source::Section(Section::Favorites), Source::Section(Section::Recent));
+        self.boxes = vec![
+            self.new_column(Source::Played),
+            self.new_column(Source::Similar),
+            self.new_column(mine),
+            self.new_column(recent),
+        ];
+        let row = Section::ALL.iter().position(|&s| s == Section::Top).unwrap_or(0);
         self.select(0, row);
         self.focus = 1;
         if !self.columns[1].is_empty() {
             self.select(1, 0);
+        }
+        if !self.library.favorites.is_empty() {
+            self.focus_pane(Pane::Box(MINE));
         }
         let mut commands = Vec::new();
         if self.index.is_none() {

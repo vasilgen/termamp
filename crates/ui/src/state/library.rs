@@ -11,10 +11,10 @@ impl State {
             self.say(if number <= 9 {
                 format!("★ Added “{name}”. Press {number} to play it from anywhere.")
             } else {
-                format!("★ Added “{name}” to favorites.")
+                format!("★ Added “{name}” to My stations.")
             });
         } else {
-            self.say(format!("Removed “{name}” from favorites. Press u to undo."));
+            self.say(format!("Removed “{name}” from My stations. Press u to undo."));
         }
         self.refresh_where(|source| matches!(source, Source::Library) || source.is_favorites());
         vec![Command::SaveFavorites]
@@ -30,7 +30,7 @@ impl State {
                 return vec![Command::SaveLiked];
             }
             Undone::Favorite(station) => {
-                self.say(format!("★ “{}” is back in favorites.", station.display_name()));
+                self.say(format!("★ “{}” is back in My stations.", station.display_name()));
                 self.refresh_where(|source| matches!(source, Source::Library) || source.is_favorites());
                 return vec![Command::SaveFavorites];
             }
@@ -42,7 +42,7 @@ impl State {
     pub(super) fn move_favorite(&mut self, by: isize) -> Vec<Command> {
         let in_favorites = self.focused().is_some_and(|column| column.source.is_favorites());
         if !in_favorites || self.sort != Sort::Natural {
-            self.say("Reorder in Favorites, sorted by your order (s).".into());
+            self.say("Reorder in My stations, sorted by your order (s).".into());
             return Vec::new();
         }
         let Some(row) = self.focused().and_then(Column::selected) else { return Vec::new() };
@@ -53,18 +53,19 @@ impl State {
         vec![Command::SaveFavorites]
     }
 
+    /// Plays station `number` (from 0) of My stations; their box's cursor follows.
     pub(super) fn play_favorite(&mut self, number: usize) -> Vec<Command> {
-        match self.library.favorites.get(number).cloned() {
-            Some(station) => {
-                let stations = self.library.favorites.clone();
-                self.queue = Some(Queue { source: Source::Section(Section::Favorites), stations, at: number });
-                self.play(station)
-            }
-            None => {
-                self.say(format!("No favorite #{} yet. Press f on a station to add it.", number + 1));
-                Vec::new()
-            }
+        let Some(station) = self.library.favorites.get(number).cloned() else {
+            self.say(format!("There's no station {} in My stations yet. Press f on a station to add it.", number + 1));
+            return Vec::new();
+        };
+        if let Some(column) = self.boxes.get(MINE)
+            && let Some(row) = (0..column.len())
+                .find(|&row| column.station_at(row).is_some_and(|s| s.stationuuid == station.stationuuid))
+        {
+            self.select_in(Pane::Box(MINE), row);
         }
+        self.play(station)
     }
 
     pub(super) fn cycle_sort(&mut self) {
@@ -138,7 +139,7 @@ impl State {
         let title = song.title.clone();
         self.library.like(Song { at: self.now_unix, ..song });
         self.say(format!(
-            "♥ Liked “{title}”. Find it in Liked songs; o looks it up on Spotify, YouTube or Apple Music."
+            "♥ Liked “{title}”. v shows only the songs you liked; o looks it up on Spotify, YouTube or Apple Music."
         ));
         self.refresh_liked();
         vec![Command::SaveLiked]

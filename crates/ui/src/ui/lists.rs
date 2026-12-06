@@ -3,22 +3,30 @@
 
 use super::*;
 
+/// The search, in a box like the lists' (its border lights up while you type); in a
+/// short window, a line without one.
 pub(super) fn draw_search(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme) {
     state.hits.search = area;
-    let left = if state.search_active {
-        Line::from(vec![INDENT.into(), "/ ".fg(t.accent).bold(), state.search_text.clone().into(), "▏".fg(t.accent)])
-    } else if state.search_text.is_empty() {
-        Line::from(vec![
-            INDENT.into(),
-            "/".fg(t.accent),
-            " search stations   ".fg(t.dim),
-            "#tag".fg(t.accent),
-            " for tags".fg(t.dim),
-        ])
+    let area = if area.height >= 3 {
+        let block = Block::bordered()
+            .border_type(MAIN_BORDER)
+            .border_style(Style::new().fg(if state.search_active { t.border_focus } else { t.border }))
+            .padding(Padding::horizontal(LIST_PADDING));
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+        inner
     } else {
-        let x = area.x + (INDENT.len() + 2 + state.search_text.width() + 3) as u16;
-        clickable(&mut state.hits.keys, area, vec![(x - area.x, 10, KeyCode::Esc)]);
-        Line::from(vec![INDENT.into(), "/ ".fg(t.dim), state.search_text.clone().into(), "   esc clears".fg(t.dim)])
+        let indent = (INDENT.len() as u16).min(area.width);
+        Rect { x: area.x + indent, width: area.width - indent, ..area }
+    };
+    let left = if state.search_active {
+        Line::from(vec!["/ ".fg(t.accent).bold(), state.search_text.clone().into(), "▏".fg(t.accent)])
+    } else if state.search_text.is_empty() {
+        Line::from(vec!["/".fg(t.accent), " search stations   ".fg(t.dim), "#tag".fg(t.accent), " for tags".fg(t.dim)])
+    } else {
+        let x = (2 + state.search_text.width() + 3) as u16;
+        clickable(&mut state.hits.keys, area, vec![(x, 10, KeyCode::Esc)]);
+        Line::from(vec!["/ ".fg(t.dim), state.search_text.clone().into(), "   esc clears".fg(t.dim)])
     };
     let right = if state.loading && state.results.is_some() {
         Line::from(vec![spinner(state).fg(t.accent), " searching".fg(t.dim)])
@@ -70,17 +78,17 @@ pub(super) fn draw_lists(frame: &mut Frame, lists: Rect, state: &mut State, t: &
     }
 }
 
-/// The boxes under the lists that are `shown`: the songs played on the left, and
-/// stations like the one playing on the right, half the width each. They work like
-/// the lists: Tab goes there.
-pub(super) fn draw_under(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme, shown: &[usize]) {
-    if shown.is_empty() {
+/// The middle row, under the main one and over the lists: the stations played lately,
+/// the songs played, and stations like the one playing, a third of the width each. They
+/// work like the lists: Tab goes there. None in a narrow or short window.
+pub(super) fn draw_middle(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme) {
+    if area.height == 0 {
         return;
     }
-    let areas = Layout::horizontal(vec![Constraint::Fill(1); shown.len()]).split(area);
-    for (&i, &box_area) in shown.iter().zip(areas.iter()) {
-        draw_column(frame, box_area, state, t, Pane::Box(i), None);
-    }
+    let [recent, played, similar] = Layout::horizontal([Constraint::Fill(1); 3]).areas(area);
+    draw_column(frame, recent, state, t, Pane::Box(RECENT), None);
+    draw_column(frame, played, state, t, Pane::Box(PLAYED), None);
+    draw_column(frame, similar, state, t, Pane::Box(SIMILAR), None);
 }
 
 /// `"Genres › Jazz › "`: the titles of the columns scrolled out of view on the left,
@@ -130,21 +138,49 @@ pub(super) fn draw_column(
         }
     }
     targets.push((column.title.width(), pane));
-    title.push(column.title.clone().fg(if focused { t.accent } else { t.dim }).bold());
+    // The letter that gives this box the keys, underlined.
+    let style = Style::new().fg(if focused { t.accent } else { t.dim }).bold();
+    let name = column.title.clone();
+    match column.source.key().and_then(|key| name.find(key).map(|at| (at, key.len_utf8()))) {
+        Some((at, len)) => title.extend([
+            Span::styled(name[..at].to_string(), style),
+            Span::styled(name[at..at + len].to_string(), style.underlined()),
+            Span::styled(name[at + len..].to_string(), style),
+        ]),
+        None => title.push(Span::styled(name, style)),
+    }
     if column.source != Source::Library && !column.is_empty() {
         title.push(format!(" · {}", thousands(column.len())).fg(t.dim));
     }
+    // The sort and "best streams" only when they fit: a title mustn't run into the corner.
+    let mut notes = Vec::new();
     if column.lists_stations() && state.sort != Sort::Natural {
-        title.push(format!(" · {}", state.sort.label(&column.source)).fg(t.dim));
+        notes.push(format!(" · {}", state.sort.label(&column.source)).fg(t.dim));
     }
     let own_list = matches!(column.source, Source::Section(Section::Favorites | Section::Recent));
     if column.lists_stations() && state.streams() != Streams::All && !own_list {
-        title.push(" · best streams".fg(t.dim));
+        notes.push(" · best streams".fg(t.dim));
+    }
+    let room = usize::from(area.width).saturating_sub(4);
+    let tick_width = if pane == Pane::Box(PLAYED) { 1 + "[ ] liked only".len() } else { 0 };
+    for note in notes {
+        if Line::from(title.clone()).width() + note.width() + tick_width <= room {
+            title.push(note);
+        }
+    }
+    // The Played box's tick, a button (v): only the songs you liked.
+    let mut tick = None;
+    if pane == Pane::Box(PLAYED) {
+        let on = column.source.is_liked();
+        tick = Some((Line::from(title.clone()).width() as u16 + 1, "[ ] liked only".len() as u16));
+        title.push(" ".into());
+        title.push(if on { "[x]".fg(t.accent) } else { "[ ]".fg(t.dim) });
+        title.push(" liked only".fg(if on { t.accent } else { t.dim }));
     }
     title.push(" ".into());
     let top = u16::from(area.height >= ROOMY_FROM / 2);
     let block = Block::bordered()
-        .border_type(BorderType::Rounded)
+        .border_type(if pane == Pane::Box(MINE) { MAIN_BORDER } else { BorderType::Rounded })
         .border_style(Style::new().fg(if focused { t.border_focus } else { t.border }))
         .padding(Padding::new(LIST_PADDING, LIST_PADDING, top, 0))
         .title(Line::from(title));
@@ -158,6 +194,9 @@ pub(super) fn draw_column(
             state.hits.titles.push((part, target));
         }
         x += width as u16;
+    }
+    if let Some((x, width)) = tick {
+        clickable(&mut state.hits.keys, title_row, vec![(x, width, KeyCode::Char('v'))]);
     }
     let Some(column) = state.column(pane) else { return };
 
@@ -263,8 +302,7 @@ pub(super) fn menu_rows(
             let current = highlight == Some(first + i);
             let mut label = Vec::new();
             if !item.icon.is_empty() {
-                let color = if item.icon == Section::Favorites.icon() { t.star } else { t.dim };
-                label.push(item.icon.fg(color));
+                label.push(item.icon.fg(t.dim));
                 label.push(" ".into());
             }
             label.push(if current { item.label.clone().fg(t.accent).bold() } else { item.label.clone().into() });

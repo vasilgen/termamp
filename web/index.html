@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
-<!-- termamp's home page. Plain HTML, no script; the look is in style.css. -->
+<!-- termamp's home page. Plain HTML, no script; the look is in style.css, like the app's. -->
 </head>
 <body>
 <main>
@@ -23,6 +23,10 @@
   </header>
 
   <section class="hero">
+<pre class="banner" aria-hidden="true">▀▀█▀▀ █▀▀▀▀ █▀▀▀▄ █▄ ▄█ ▄▀▀▀▄ █▄ ▄█ █▀▀▀▄
+  █   █▄▄▄  █▄▄▄▀ █ █ █ █▄▄▄█ █ █ █ █▄▄▄▀
+  █   █     █ ▀▄  █   █ █   █ █   █ █
+  ▀   ▀▀▀▀▀ ▀   ▀ ▀   ▀ ▀   ▀ ▀   ▀ ▀</pre>
     <h1>Internet radio in your terminal</h1>
     <p class="lead">About 60,000 stations from around the world, by genre and country. A Winamp-style player with a live equalizer, and a globe that turns to each station. Free and open source.</p>
     <div class="actions">
@@ -31,29 +35,29 @@
     </div>
   </section>
 
-  <section class="part" aria-labelledby="features">
+  <section class="box part" aria-labelledby="features">
     <h2 id="features">What it does</h2>
     <ul>
-      <li><strong>Favorites first.</strong> Star a station with <kbd>f</kbd>, and play your first nine with <kbd>1</kbd>–<kbd>9</kbd>.</li>
+      <li><strong>Your stations first.</strong> Add a station to My stations with <kbd>f</kbd>. <kbd>n</kbd> and <kbd>p</kbd> go through them from anywhere, like a radio's tuning buttons.</li>
       <li><strong>Browse or search.</strong> Genres and countries in columns, or search by name, typos forgiven.</li>
       <li><strong>Now playing.</strong> The station's name in big letters, the song, a live equalizer, and a globe with the station's town, time and weather.</li>
-      <li><strong>Songs you've heard.</strong> Every song, newest first. Like one and look it up in Spotify, YouTube or Apple Music.</li>
+      <li><strong>Songs you've heard.</strong> Every song, newest first, or only the ones you liked. Look one up in Spotify, YouTube or Apple Music.</li>
       <li><strong>Your way.</strong> Six themes or your own, the keyboard or the mouse, any window size.</li>
       <li><strong>Plays nearly everything.</strong> MP3 and AAC in pure Rust, the rest through ffmpeg, which termamp fetches when a station needs it.</li>
     </ul>
   </section>
 
-  <section class="part" aria-labelledby="phone">
+  <section class="box part" aria-labelledby="phone">
     <h2 id="phone">Take your stations to your phone</h2>
     <ol>
-      <li>In termamp, press <kbd>c</kbd> on a station. In Favorites, <kbd>c</kbd> takes all of them.</li>
+      <li>In termamp, press <kbd>c</kbd> on a station. In My stations, <kbd>c</kbd> takes all of them.</li>
       <li>Scan the code with your phone's camera.</li>
       <li>They play right here, on termamp.com, with play, pause, previous and next, on the lock screen too.</li>
     </ol>
-    <p class="note">No app, no account, nothing stored: the stations travel inside the link.</p>
+    <p class="weak">No app, no account, nothing stored: the stations travel inside the link.</p>
   </section>
 
-  <section class="part" aria-labelledby="install">
+  <section class="box part" aria-labelledby="install">
     <h2 id="install">Install</h2>
     <p>An early version: it runs on macOS, built from source with <a href="https://rustup.rs">Rust</a> 1.88 or newer. Builds for Linux and Windows are on the way.</p>
 <pre><code>git clone https://github.com/vasilgen/termamp-rust

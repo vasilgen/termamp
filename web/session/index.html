@@ -16,38 +16,37 @@
   radio-browser IDs, 16 bytes each in base64url (see crates/app/src/share.rs). Browsers
   never send that part to the server, so this page is the same file for everyone and
   nothing is stored anywhere. It looks the stations up on radio-browser.info and plays
-  them here, in the phone's browser. Its look is in ../style.css, shared with the home page.
+  them here, in the phone's browser. It looks like termamp in a terminal; the look is in
+  ../style.css, shared with the home page.
   Icons: Feather (https://feathericons.com), MIT licence.
 -->
 </head>
 <body>
 <main>
-  <header class="top"><a class="brand" href="../">◉ termamp</a><span>on your phone</span></header>
+  <header class="top"><a class="brand" href="../">◉ termamp</a><span class="end">on your phone</span></header>
 
-  <section id="now" hidden aria-label="Now playing">
-    <div class="station">
-      <span class="logo" id="now-logo"></span>
-      <div>
-        <h1 id="now-name"></h1>
-        <span class="details" id="now-details"></span>
-      </div>
-    </div>
-    <p id="now-status"><span id="now-state" role="status"></span> <span id="now-time" aria-hidden="true"></span></p>
+  <section id="now" class="box" hidden aria-label="Now playing">
+    <h1 id="now-name"></h1>
+    <p class="about"><span id="now-tags"></span><span id="now-details"></span></p>
+    <div class="eq" id="eq" aria-hidden="true"></div>
     <div class="controls">
       <button class="skip" id="previous" aria-label="Previous station">
         <svg viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
       </button>
-      <button id="toggle" aria-label="Play">
-        <svg viewBox="0 0 24 24" id="toggle-icon"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      <button id="toggle">
+        <svg viewBox="0 0 24 24" id="toggle-icon" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span id="toggle-label">Play</span>
       </button>
       <button class="skip" id="next" aria-label="Next station">
         <svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
       </button>
+      <span id="now-time" aria-hidden="true"></span><span id="now-state" role="status"></span>
     </div>
+    <p id="now-note" role="status"></p>
   </section>
 
-  <section id="stations" hidden>
-    <h2 id="count"></h2>
+  <section id="stations" class="box" hidden aria-labelledby="stations-title">
+    <h2 id="stations-title">Stations <span class="count" id="count"></span></h2>
     <ol id="list"></ol>
   </section>
 
@@ -106,22 +105,13 @@ async function lookUp(ids) {
 }
 
 const nameOf = (station) => station.name.trim() || "Unnamed station";
+/** `BG · MP3 · 320 kbps`, in the player; `BG MP3 320` in the list, as termamp has them. */
 const detailsOf = (station) =>
   [station.countrycode, station.codec, station.bitrate ? `${station.bitrate} kbps` : ""].filter(Boolean).join(" · ");
-
-/** The station's logo, or its initials when it has none (or it doesn't load). */
-function logo(station, into) {
-  const initials = () => {
-    into.replaceChildren(nameOf(station).split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase());
-  };
-  initials();
-  if (!station.favicon.startsWith("https://")) return;
-  const image = new Image();
-  image.alt = "";
-  image.referrerPolicy = "no-referrer";
-  image.onload = () => into.replaceChildren(image);
-  image.src = station.favicon;
-}
+const shortOf = (station) => [station.countrycode, station.codec, station.bitrate || ""].filter(Boolean).join(" ");
+const tagsOf = (station) => station.tags.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 4).join(" · ");
+// ▶ as text, not the iPhone's emoji.
+const MARK = "\u25B6\uFE0E ";
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -132,15 +122,12 @@ function element(tag, className, text) {
 
 /** The list of stations, made once; showNow marks the one playing. */
 function showList() {
-  $("count").textContent = stations.length === 1 ? "1 station" : `${stations.length} stations`;
+  $("count").textContent = `· ${stations.length}`;
   $("list").replaceChildren(...stations.map((station, i) => {
     const button = document.createElement("button");
-    const icon = element("span", "logo", "");
-    logo(station, icon);
-    const text = document.createElement("span");
-    text.append(element("span", "name", nameOf(station)), element("span", "details", detailsOf(station)));
-    text.append(element("span", "playing", ""));
-    button.append(icon, text);
+    const name = element("span", "name", "");
+    name.append(element("span", "mark", ""), nameOf(station));
+    button.append(element("span", "num", String(i + 1)), name, element("span", "short", shortOf(station)));
     button.addEventListener("click", () => (i === current && !audio.paused ? stop() : play(i)));
     const row = document.createElement("li");
     row.append(button);
@@ -158,34 +145,43 @@ function showNow() {
   if (shown !== current) {
     shown = current;
     $("now-name").textContent = nameOf(station);
+    $("now-tags").textContent = tagsOf(station);
     $("now-details").textContent = detailsOf(station);
-    logo(station, $("now-logo"));
   }
   const playing = !audio.paused;
   $("toggle-icon").innerHTML = playing ? PAUSE : PLAY;
-  $("toggle").setAttribute("aria-label", playing ? "Pause" : "Play");
+  $("toggle-label").textContent = playing ? "Pause" : "Play";
   document.title = `${playing ? "▶ " : ""}${nameOf(station)} · termamp`;
   [...$("list").querySelectorAll("button")].forEach((button, i) => {
     button.setAttribute("aria-current", String(i === current));
-    button.querySelector(".playing").textContent = i === current && playing ? " · Playing" : "";
+    button.querySelector(".mark").textContent = i === current && playing ? MARK : "";
   });
 }
 
-/** Says what's happening, under the station's name: a problem stands out, with a link
- *  to the stream when opening it directly might work. */
-function say(text, problem = false, link = "") {
-  const state = $("now-state");
-  state.className = problem ? "problem" : "";
-  state.replaceChildren(problem ? `⚠ ${text}` : text);
+/** After the buttons, what's happening: connecting, buffering, paused. While it plays,
+ *  how long it has, instead (see tick). */
+function state(text) {
+  $("now-state").textContent = text;
   $("now-time").textContent = "";
+}
+
+/** A note under the buttons: a problem stands out, with a link to the stream when
+ *  opening it directly might work. */
+function say(text, problem = false, link = "") {
+  const note = $("now-note");
+  note.className = problem ? "problem" : "";
+  note.replaceChildren(problem ? `⚠ ${text}` : text);
   if (/^https?:\/\//i.test(link)) {
     const open = element("a", "", "Open the stream directly");
     open.href = link;
     open.target = "_blank";
     open.rel = "noopener";
-    state.append(" ", open);
+    note.append(" ", open);
   }
 }
+
+/** The equalizer moves only while the sound is on. */
+const sounding = (on) => $("now").classList.toggle("playing", on);
 
 /** Plays station number i, from the start: live radio can't resume where it paused. */
 function play(i) {
@@ -205,7 +201,9 @@ function play(i) {
   audio.dataset.plain = plain ? "yes" : "";
   audio.src = plain ? `https:${url.slice(5)}` : url;
   startedAt = 0;
-  say("Connecting…");
+  sounding(false);
+  state("connecting…");
+  say("");
   audio.play().catch(() => {}); // problems arrive as the "error" event
   fetch(`${server}/json/url/${station.stationuuid}`).catch(() => {}); // radio-browser counts plays
   setMediaSession(station);
@@ -228,30 +226,37 @@ function toggle() {
 audio.addEventListener("playing", () => {
   startedAt ||= Date.now();
   showNow();
-  say("● Live");
+  state("");
+  sounding(true);
   tick();
 });
-audio.addEventListener("waiting", () => say("Buffering…"));
+audio.addEventListener("waiting", () => {
+  sounding(false);
+  state("buffering…");
+});
 audio.addEventListener("pause", () => {
+  sounding(false);
   showNow();
-  if (audio.getAttribute("src") === null) say("Paused");
+  if (audio.getAttribute("src") === null) state("paused");
 });
 audio.addEventListener("error", () => {
   if (audio.getAttribute("src") === null) return; // stopped on purpose
   const url = audio.dataset.original;
+  sounding(false);
+  state("");
   showNow();
   if (audio.dataset.plain) say("This station only streams over plain http, which secure pages can't play.", true, url);
   else say("This station isn't playing right now. Try the next one.", true, url);
 });
 
-/** How long it has played, beside "Live". Not read out by screen readers every second. */
+/** How long it has played, after the buttons, as termamp shows it: `01:51`, `1:02:33`.
+ *  Not read out by screen readers every second. */
 function tick() {
-  if (audio.paused || !startedAt || $("now-state").textContent !== "● Live") return;
+  if (audio.paused || !startedAt || !$("now").classList.contains("playing")) return;
   const seconds = Math.floor((Date.now() - startedAt) / 1000);
-  const time = seconds >= 3600
-    ? `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}`
-    : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  $("now-time").textContent = `· ${time}`;
+  const two = (n) => String(n).padStart(2, "0");
+  const minutes = `${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}`;
+  $("now-time").textContent = seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${minutes}` : minutes;
 }
 setInterval(tick, 1000);
 
@@ -266,7 +271,18 @@ function setMediaSession(station) {
   });
 }
 if ("mediaSession" in navigator) {
-  const actions = { play: toggle, pause: stop, stop, previoustrack: () => play(current - 1), nexttrack: () => play(current + 1) };
+  // Live radio can't skip 10 seconds. Saying so (null) matters: without it, an iPhone's
+  // lock screen shows ±10 s buttons instead of previous and next.
+  const actions = {
+    play: toggle,
+    pause: stop,
+    stop,
+    previoustrack: () => play(current - 1),
+    nexttrack: () => play(current + 1),
+    seekbackward: null,
+    seekforward: null,
+    seekto: null,
+  };
   for (const [action, run] of Object.entries(actions)) {
     try {
       navigator.mediaSession.setActionHandler(action, run);
@@ -282,8 +298,8 @@ $("next").addEventListener("click", () => play(current + 1));
 document.addEventListener("keydown", (event) => {
   if (event.target !== document.body) return; // a focused button handles its own keys
   if (event.key === " ") toggle();
-  else if (event.key === "ArrowLeft") play(current - 1);
-  else if (event.key === "ArrowRight") play(current + 1);
+  else if (event.key === "ArrowLeft" || event.key === "p") play(current - 1);
+  else if (event.key === "ArrowRight" || event.key === "n") play(current + 1);
   else return;
   event.preventDefault();
 });
@@ -301,7 +317,7 @@ async function start() {
   $("stations").hidden = true;
   const ids = idsFrom(location.hash);
   if (!ids.length) {
-    message("No stations in this link.", "In termamp, press c on a station or in your favorites, then scan the code with your phone's camera.");
+    message("No stations in this link.", "In termamp, press c on a station or in My stations, then scan the code with your phone's camera.");
     return;
   }
   message("Looking up the stations…");
@@ -317,9 +333,11 @@ async function start() {
   }
   message();
   $("stations").hidden = false;
+  $("eq").replaceChildren(...Array.from({ length: 24 }, () => document.createElement("span")));
   showList();
   current = 0;
   showNow();
+  state("");
   say(stations.length === 1 ? "Press play to listen." : "Press play, or pick a station.");
 }
 

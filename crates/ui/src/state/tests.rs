@@ -64,31 +64,105 @@ pub fn play_command(commands: &[Command]) -> Option<&str> {
     })
 }
 
+/// What the screen tells the state after drawing: which boxes are on it.
+fn all_boxes_shown(state: &mut State) {
+    state.hits.columns = [MINE, PLAYED, SIMILAR].map(|i| (Default::default(), Pane::Box(i))).to_vec();
+}
+
 #[test]
-fn next_and_previous_go_through_the_list_it_was_played_from() {
+fn n_and_p_go_through_my_stations_from_anywhere() {
     let mut state = loaded();
     state.on_index(sample_index());
+    all_boxes_shown(&mut state);
     let now = Instant::now();
-    assert!(state.on_key(key(KeyCode::Char('n')), now).is_empty(), "nothing played yet");
-    let names_in_top: Vec<String> = names(state.focused().unwrap());
-    assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some(names_in_top[0].as_str()));
-    assert_eq!(play_command(&state.on_key(key(KeyCode::Char('n')), now)), Some(names_in_top[1].as_str()));
-    assert_eq!(state.selected_station().map(|s| s.name.clone()), Some(names_in_top[1].clone()), "the cursor follows");
-    state.on_key(key(KeyCode::Char('p')), now);
-    let last = names_in_top.last().unwrap().as_str();
-    assert_eq!(
-        play_command(&state.on_key(key(KeyCode::Char('p')), now)),
-        Some(last),
-        "round from the start to the end"
-    );
+    assert!(state.on_key(key(KeyCode::Char('n')), now).is_empty(), "none of yours yet");
+    assert!(state.message.as_ref().unwrap().0.contains("with f"));
+    let top: Vec<String> = names(state.focused().unwrap());
+    state.on_key(key(KeyCode::Char('f')), now); // the first two of Top stations
+    state.on_key(key(KeyCode::Down), now);
+    state.on_key(key(KeyCode::Char('f')), now);
+    state.on_key(key(KeyCode::Down), now);
+    let play = |state: &mut State, ch| play_command(&state.on_key(key(KeyCode::Char(ch)), now)).map(str::to_string);
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some(top[2].as_str()), "not one of yours");
+    assert_eq!(play(&mut state, 'p'), Some(top[1].clone()), "from one that isn't: p plays the last");
+    assert_eq!(play(&mut state, 'n'), Some(top[0].clone()), "round from the end to the start");
+    assert_eq!(play(&mut state, 'n'), Some(top[1].clone()));
+    assert_eq!(state.selected_station().map(|s| s.name.clone()), Some(top[2].clone()), "the lists' cursor stays");
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some(top[2].as_str()));
+    assert_eq!(play(&mut state, 'n'), Some(top[0].clone()), "from one that isn't: n plays the first");
 
-    // From favorites (1–9): through the favorites, whatever list is open.
-    state.on_key(key(KeyCode::Char('f')), now); // the last of the list
-    state.on_key(key(KeyCode::Home), now);
-    state.on_key(key(KeyCode::Char('f')), now); // the first
-    assert_eq!(play_command(&state.on_key(key(KeyCode::Char('1')), now)), Some(last));
-    assert_eq!(play_command(&state.on_key(key(KeyCode::Char('n')), now)), Some(names_in_top[0].as_str()));
-    assert_eq!(play_command(&state.on_key(key(KeyCode::Char('n')), now)), Some(last), "round again");
+    // My stations' cursor follows.
+    state.on_key(key(KeyCode::Char('y')), now);
+    assert_eq!(state.pane(), Pane::Box(MINE));
+    assert_eq!(play(&mut state, 'n'), Some(top[1].clone()));
+    assert_eq!(state.selected_station().map(|s| s.name.clone()), Some(top[1].clone()), "the cursor follows");
+    assert_eq!(play(&mut state, '1'), Some(top[0].clone()));
+    assert_eq!(state.selected_station().map(|s| s.name.clone()), Some(top[0].clone()), "and for 1–9");
+
+    // In My stations, ← and → do the same; elsewhere they move between columns.
+    let arrow = |state: &mut State, code| play_command(&state.on_key(key(code), now)).map(str::to_string);
+    assert_eq!(arrow(&mut state, KeyCode::Right), Some(top[1].clone()));
+    assert_eq!(arrow(&mut state, KeyCode::Left), Some(top[0].clone()));
+    state.on_key(key(KeyCode::Char('a')), now);
+    assert_eq!(arrow(&mut state, KeyCode::Right), None, "a column, not a station");
+}
+
+#[test]
+fn letters_give_the_boxes_the_keys() {
+    let mut state = State::new(0.6, true, vec![station("x"), station("y")], Vec::new());
+    state.start();
+    all_boxes_shown(&mut state);
+    let now = Instant::now();
+    for (letter, source) in [
+        ('a', Source::Library),
+        ('d', Source::Played),
+        ('r', Source::Similar),
+        ('y', Source::Section(Section::Favorites)),
+    ] {
+        assert_eq!(source.key(), Some(letter), "the letter underlined in its title");
+        state.on_key(key(KeyCode::Char(letter)), now);
+        assert_eq!(state.focused().unwrap().source, source, "{letter}");
+    }
+    assert_eq!(state.selected_station().unwrap().name, "x", "My stations, as on start");
+
+    // A search's results show in My stations' box, which has the keys; esc clears it,
+    // and My stations is back.
+    state.on_index(sample_index());
+    state.on_key(key(KeyCode::Char('/')), now);
+    "jazz".chars().for_each(|ch| _ = state.on_key(key(KeyCode::Char(ch)), now));
+    state.on_key(key(KeyCode::Enter), now);
+    assert_eq!(state.pane(), Pane::Box(MINE));
+    assert_eq!(names(state.focused().unwrap()), ["Berlin Jazz", "Tokyo Jazz"]);
+    state.on_key(key(KeyCode::Char('a')), now);
+    assert_eq!(state.focused().unwrap().source, Source::Library, "the lists stay as they were");
+    state.on_key(key(KeyCode::Esc), now);
+    assert!(state.results.is_none() && state.search_text.is_empty());
+    assert_eq!(names(state.column(Pane::Box(MINE)).unwrap()), ["x", "y"]);
+}
+
+#[test]
+fn more_like_this_stays_while_you_try_its_stations() {
+    let mut state = State::new(0.6, true, Vec::new(), Vec::new());
+    state.start();
+    state.on_index(sample_index());
+    all_boxes_shown(&mut state);
+    let now = Instant::now();
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some("Berlin Jazz"), "the first of Top stations");
+    let like_berlin = state.boxes[SIMILAR].title.clone();
+    assert_eq!(names(&state.boxes[SIMILAR])[0], "Tokyo Jazz");
+    state.on_key(key(KeyCode::Char('r')), now);
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some("Tokyo Jazz"));
+    assert_eq!(state.boxes[SIMILAR].title, like_berlin, "it stays while you're in it");
+    state.on_key(key(KeyCode::Char('r')), now);
+    assert_eq!(state.boxes[SIMILAR].title, "More like Tokyo Jazz", "r again: like the one playing");
+    assert_eq!(state.pane(), Pane::Box(SIMILAR));
+
+    // Played from anywhere else, it follows.
+    state.on_key(key(KeyCode::Char('a')), now);
+    state.on_key(key(KeyCode::Right), now);
+    state.on_key(key(KeyCode::Down), now);
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some("Kamakura Wave"));
+    assert_eq!(state.boxes[SIMILAR].title, "More like Kamakura Wave");
 }
 
 #[test]
@@ -103,12 +177,16 @@ fn plays_the_selected_station() {
 }
 
 #[test]
-fn starts_on_favorites_when_there_are_some() {
+fn starts_on_my_stations_when_there_are_some() {
     let mut state = State::new(0.6, true, vec![station("fav")], Vec::new());
     state.start();
-    assert_eq!(state.focus(), 1);
-    assert_eq!(state.columns[1].source, Source::Section(Section::Favorites));
+    assert_eq!(state.pane(), Pane::Box(MINE));
     assert_eq!(state.selected_station().unwrap().name, "fav");
+    assert_eq!(state.columns[1].source, Source::Section(Section::Top), "the lists below: nothing played yet");
+    let mut state = State::new(0.6, true, vec![station("fav")], vec![station("played")]);
+    state.start();
+    assert_eq!(state.columns[1].source, Source::Section(Section::Top), "Recent has a box of its own");
+    assert_eq!(state.boxes[RECENT].len(), 1);
 }
 
 #[test]
@@ -117,8 +195,7 @@ fn adds_removes_and_restores_favorites() {
     let now = Instant::now();
     assert_eq!(state.on_key(key(KeyCode::Char('f')), now), vec![Command::SaveFavorites]);
     assert!(state.is_favorite("a"));
-    let Entries::Menu(library) = &state.columns[0].entries else { panic!() };
-    assert_eq!(library[0].count, Some(1), "the Library count follows");
+    assert_eq!(names(&state.boxes[MINE]), ["a"], "My stations' box follows");
 
     state.on_key(key(KeyCode::Char('f')), now);
     assert!(!state.is_favorite("a"));
@@ -135,12 +212,12 @@ fn reorders_favorites() {
     state.start();
     let now = Instant::now();
     assert_eq!(state.on_key(key(KeyCode::Char('J')), now), vec![Command::SaveFavorites]);
-    assert_eq!(names(&state.columns[1]), ["y", "x", "z"]);
+    assert_eq!(names(&state.boxes[MINE]), ["y", "x", "z"]);
     assert_eq!(state.selected_station().unwrap().name, "x", "the cursor moves with it");
     state.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT), now);
-    assert_eq!(names(&state.columns[1]), ["y", "z", "x"]);
+    assert_eq!(names(&state.boxes[MINE]), ["y", "z", "x"]);
     state.on_key(key(KeyCode::Char('J')), now);
-    assert_eq!(names(&state.columns[1]), ["y", "z", "x"], "already last");
+    assert_eq!(names(&state.boxes[MINE]), ["y", "z", "x"], "already last");
 }
 
 #[test]
@@ -148,35 +225,35 @@ fn browses_countries_then_genres() {
     let mut state = loaded();
     state.on_index(sample_index());
     let now = Instant::now();
-    state.on_key(key(KeyCode::Left), now); // into Library, on Top stations
+    state.on_key(key(KeyCode::Char('a')), now); // into Library, on Top stations
     state.on_key(key(KeyCode::Up), now); // Countries, just above Top stations
     assert_eq!(names(&state.columns[1]), ["France", "Germany", "Japan"]);
-    state.on_key(key(KeyCode::Right), now);
+    state.on_key(key(KeyCode::Enter), now);
     state.on_key(key(KeyCode::End), now); // Japan
     assert_eq!(names(&state.columns[2]), ["All stations", "Jazz", "Ambient & Chill"]);
-    state.on_key(key(KeyCode::Right), now);
+    state.on_key(key(KeyCode::Char('l')), now);
     state.on_key(key(KeyCode::Down), now); // Jazz
     assert_eq!(state.columns[3].title, "Jazz · Japan");
     assert_eq!(names(&state.columns[3]), ["Tokyo Jazz"]);
-    state.on_key(key(KeyCode::Right), now);
+    state.on_key(key(KeyCode::Char('l')), now);
     assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some("Tokyo Jazz"));
 
     // Moving up a column replaces what's to its right.
-    state.on_key(key(KeyCode::Left), now);
-    state.on_key(key(KeyCode::Left), now);
+    state.on_key(key(KeyCode::Char('h')), now);
+    state.on_key(key(KeyCode::Char('h')), now);
     state.on_key(key(KeyCode::Up), now); // Germany
     assert_eq!(state.columns.len(), 3);
     assert_eq!(names(&state.columns[2]), ["All stations", "Jazz"]);
 
     // Genres → Jazz → the countries that have jazz → their stations.
-    state.on_key(key(KeyCode::Left), now);
+    state.on_key(key(KeyCode::Char('h')), now);
     state.on_key(key(KeyCode::Up), now); // Genres, just above Countries
-    state.on_key(key(KeyCode::Right), now);
+    state.on_key(key(KeyCode::Char('l')), now);
     assert_eq!(names(&state.columns[1]), ["Pop", "Jazz", "Ambient & Chill"]);
     state.on_key(key(KeyCode::Down), now); // Jazz
     assert_eq!(state.columns[2].title, "Jazz by country");
     assert_eq!(names(&state.columns[2]), ["All countries", "Germany", "Japan"]);
-    state.on_key(key(KeyCode::Right), now);
+    state.on_key(key(KeyCode::Char('l')), now);
     assert_eq!(names(&state.columns[3]), ["Berlin Jazz", "Tokyo Jazz"]);
 }
 
@@ -315,6 +392,7 @@ fn remembers_theme_equalizer_and_volume() {
         theme: Some("gruvbox".into()),
         equalizer: equalizer::Style::Big,
         volume: Some(0.3),
+        welcomed: true,
         ..Settings::default()
     };
     state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
@@ -327,7 +405,7 @@ fn remembers_theme_equalizer_and_volume() {
     let saved = state.settings();
     assert_eq!(
         (saved.theme.as_deref(), saved.equalizer, saved.volume),
-        (Some("Phosphor"), equalizer::Style::Off, Some(0.3))
+        (Some("Phosphor"), equalizer::Style::Led, Some(0.3))
     );
 
     let unknown = Settings { theme: Some("gone".into()), ..Settings::default() };
@@ -363,7 +441,8 @@ fn the_equalizer_runs_only_while_needed() {
     state.message = None;
     assert!(!state.is_animating(), "nothing moves: no redrawing");
     state.on_key(key(KeyCode::Enter), now);
-    state.on_key(key(KeyCode::Char('e')), now); // big
+    state.on_key(key(KeyCode::Char('e')), now); // wide
+    state.on_key(key(KeyCode::Char('e')), now); // led
     state.on_key(key(KeyCode::Char('e')), now); // off
     assert!(!state.wants_spectrum());
 }
@@ -454,8 +533,7 @@ fn likes_songs_and_looks_them_up() {
     let song = &state.library.liked[0];
     assert_eq!((song.title.as_str(), song.station.as_str(), song.at), ("Air - La femme d'argent", "a", 1_764_849_600));
     assert!(state.is_liked("air - la femme d'argent"));
-    let library = names(&state.columns[0]);
-    assert!(library.contains(&"Liked songs".to_string()), "{library:?}");
+    assert_eq!(names(&state.boxes[PLAYED]), ["Air - La femme d'argent"], "in the songs played");
 
     // o asks where to look it up; each service's key looks it up there, without the
     // dash; other keys wait; esc closes the menu.
@@ -477,14 +555,12 @@ fn likes_songs_and_looks_them_up() {
     assert_eq!(state.on_key(key(KeyCode::Char('u')), now), vec![Command::SaveLiked]);
     assert_eq!(state.library.liked.len(), 1);
 
-    // In Liked songs: Enter looks the one under the cursor up, L unlikes it.
+    // Played, ticked "liked only" (v): Enter looks the one under the cursor up, L
+    // unlikes it.
     state.on_engine(Event::Title("Massive Attack - Teardrop".into()));
     state.on_key(key(KeyCode::Char('L')), now);
-    state.on_key(key(KeyCode::Esc), now); // leave the search results
-    state.focus = 0;
-    let liked = Section::ALL.iter().position(|s| *s == Section::Liked).unwrap();
-    state.select(0, liked);
-    state.on_key(key(KeyCode::Right), now);
+    state.hits.columns = vec![(Default::default(), Pane::Box(PLAYED))];
+    state.on_key(key(KeyCode::Char('v')), now);
     assert!(state.focused().unwrap().source.is_liked());
     assert_eq!(
         names(state.focused().unwrap()),

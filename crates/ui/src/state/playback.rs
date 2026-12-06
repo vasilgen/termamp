@@ -4,46 +4,23 @@
 use super::*;
 
 impl State {
-    /// Plays the station in row `row` of a column, remembering that list for Next and
-    /// Previous.
-    pub(super) fn play_from(&mut self, pane: Pane, row: usize, station: StationRef) -> Vec<Command> {
-        self.queue = self.column(pane).and_then(|column| match &column.entries {
-            Entries::Stations(stations) => {
-                Some(Queue { source: column.source.clone(), stations: stations.clone(), at: row })
-            }
-            Entries::Menu(_) | Entries::Songs(_) => None,
-        });
-        self.play(station)
-    }
-
-    /// The next (`by` 1) or previous (−1) station in the list the one playing came
-    /// from, round from the end to the start. The list's cursor follows, if it's open.
+    /// n p (and the player's buttons): the previous (`by` −1) or next (1) of My stations,
+    /// round from the end to the start, wherever you are. From a station that
+    /// isn't one of them, → starts at the first and ← at the last.
     pub(super) fn step(&mut self, by: isize) -> Vec<Command> {
-        let Some(queue) = &mut self.queue else {
-            self.say("Play a station from a list first; then n and p go through that list.".into());
+        let count = self.library.favorites.len();
+        if count == 0 {
+            self.say("Add stations to My stations with f; then n and p go through them.".into());
             return Vec::new();
+        }
+        let playing = self.now.as_ref().map(|now| now.station.stationuuid.clone());
+        let at = self.library.favorites.iter().position(|station| Some(&station.stationuuid) == playing.as_ref());
+        let next = match at {
+            Some(at) => (at as isize + by).rem_euclid(count as isize) as usize,
+            None if by > 0 => 0,
+            None => count - 1,
         };
-        let count = queue.stations.len();
-        if count < 2 {
-            self.say("It's the only station in that list.".into());
-            return Vec::new();
-        }
-        queue.at = (queue.at as isize + by).rem_euclid(count as isize) as usize;
-        let (station, source) = (queue.stations[queue.at].clone(), queue.source.clone());
-        let lists = (0..self.view().len()).map(Pane::List);
-        let pane = lists
-            .chain([Pane::Box(SIMILAR)])
-            .find(|&pane| self.column(pane).is_some_and(|column| column.source == source));
-        if let Some(pane) = pane
-            && let Some(column) = self.column(pane)
-        {
-            let row = (0..column.len())
-                .find(|&row| column.station_at(row).is_some_and(|s| s.stationuuid == station.stationuuid));
-            if let Some(row) = row {
-                self.select_in(pane, row);
-            }
-        }
-        self.play(station)
+        self.play_favorite(next)
     }
 
     pub(super) fn play(&mut self, station: StationRef) -> Vec<Command> {
@@ -58,11 +35,14 @@ impl State {
             paused: None,
         });
         self.library.played_station(&station);
-        // Leave the Recent column alone while you're in it, or rows jump under the cursor.
-        let in_recent = self.focused().is_some_and(|c| c.source == Source::Section(Section::Recent));
+        // Leave Recent and More like this alone while you're in them, or rows jump under
+        // the cursor: you can try the stations like one, one after another. `r` in More
+        // like this brings stations like the one playing.
+        let in_focus = self.focused().map(|column| column.source.clone());
         self.refresh_where(|source| {
-            matches!(source, Source::Library | Source::Similar)
-                || (!in_recent && *source == Source::Section(Section::Recent))
+            *source == Source::Library
+                || (in_focus.as_ref() != Some(source)
+                    && matches!(source, Source::Similar | Source::Section(Section::Recent)))
         });
         vec![Command::Play(station), Command::SaveRecent]
     }

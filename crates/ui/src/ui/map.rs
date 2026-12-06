@@ -20,7 +20,16 @@ pub(super) fn panel_padding(width: u16) -> u16 {
 /// region, and its country's code), the time there and the weather; before anything
 /// plays, your city. In at most `room` columns: the weather's words go first, then the
 /// weather, the time and the town. `…` while the weather is on its way.
-pub(super) fn place_line(state: &State, t: &Theme, room: usize) -> Option<Line<'static>> {
+/// Which part of where the station is: all of it on one line, or the place and the time
+/// and weather apart, for two.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Caption {
+    Both,
+    Place,
+    Weather,
+}
+
+pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption) -> Option<Line<'static>> {
     let (name, code, location) = match &state.now {
         Some(now) => (
             state.playing_place_name(),
@@ -59,14 +68,18 @@ pub(super) fn place_line(state: &State, t: &Theme, room: usize) -> Option<Line<'
             None => {}
         }
     }
-    let variants = [
-        [place(true), time.clone(), weather],
-        [place(true), time.clone(), degrees],
-        [place(true), time.clone(), None],
-        [place(false), time, None],
-        [place(true), None, None],
-        [place(false), None, None],
-    ];
+    let variants = match caption {
+        Caption::Both => vec![
+            [place(true), time.clone(), weather],
+            [place(true), time.clone(), degrees],
+            [place(true), time.clone(), None],
+            [place(false), time, None],
+            [place(true), None, None],
+            [place(false), None, None],
+        ],
+        Caption::Place => vec![[place(true), None, None], [place(false), None, None]],
+        Caption::Weather => vec![[None, time.clone(), weather], [None, time.clone(), degrees], [None, time, None]],
+    };
     variants
         .into_iter()
         .map(|parts| {
@@ -86,18 +99,25 @@ pub(super) fn place_line(state: &State, t: &Theme, room: usize) -> Option<Line<'
 /// there and the weather.
 pub(super) fn draw_map_box(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme) {
     let block = Block::bordered()
-        .border_type(BorderType::Rounded)
+        .border_type(MAIN_BORDER)
         .border_style(Style::new().fg(t.border))
-        .padding(Padding::horizontal(1));
+        .padding(Padding::horizontal(2));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     let aspect = GLOBE_ASPECT;
     if state.map_style == MapStyle::Off || inner.height < 2 {
         return;
     }
-    // The caption's row, a blank row above it, and a row above and below everything,
-    // as room allows.
-    let room = inner.height - 1;
+    // Under the globe, where the station is, and on the next row the time and weather
+    // there; a blank row above them, and a row above and below everything, as room allows.
+    // The words may go a column into the globe's padding.
+    let words = Rect { x: area.x + 2, width: area.width.saturating_sub(4), ..inner };
+    let caption: Vec<Line> = [Caption::Place, Caption::Weather]
+        .into_iter()
+        .filter_map(|part| place_line(state, t, usize::from(words.width), part))
+        .collect();
+    let text = caption.len() as u16;
+    let room = inner.height.saturating_sub(text);
     let gap = u16::from(room > MAP_ROWS_MIN);
     let pads = if room >= MAP_ROWS_MIN + gap + 2 { 2 } else { 0 };
     let rows = (room - gap).saturating_sub(pads).min(inner.width / aspect);
@@ -105,14 +125,19 @@ pub(super) fn draw_map_box(frame: &mut Frame, area: Rect, state: &mut State, t: 
         return;
     }
     let width = rows * aspect;
-    let y = inner.y + (inner.height - (rows + gap + 1)) / 2;
+    let y = inner.y + (inner.height - (rows + gap + text)) / 2;
     let map = Rect { x: inner.x + (inner.width - width) / 2, y, width, height: rows };
     draw_map(frame, map, state, t);
-    let Some(caption) = place_line(state, t, usize::from(inner.width)) else { return };
-    let width = caption.width() as u16;
-    let at =
-        Rect { x: inner.x + (inner.width - width) / 2, y: map.bottom() + gap, width, height: 1 }.intersection(inner);
-    frame.render_widget(Paragraph::new(caption), at);
+    for (i, line) in caption.into_iter().enumerate() {
+        let width = line.width() as u16;
+        let at = Rect {
+            x: words.x + words.width.saturating_sub(width) / 2,
+            y: map.bottom() + gap + i as u16,
+            width,
+            height: 1,
+        };
+        frame.render_widget(Paragraph::new(line), at.intersection(words));
+    }
 }
 
 /// The globe in its box.

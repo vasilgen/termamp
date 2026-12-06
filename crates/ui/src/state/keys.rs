@@ -12,6 +12,12 @@ impl State {
         if self.popup.is_some() {
             return self.on_popup_key(key);
         }
+        if self.intro {
+            // Any key closes it; `?` goes on to the help.
+            self.intro = false;
+            self.help = key.code == KeyCode::Char('?');
+            return vec![Command::SaveSettings];
+        }
         if self.song_menu.is_some() {
             return self.on_song_menu_key(key);
         }
@@ -35,11 +41,14 @@ impl State {
             KeyCode::Char('/') => self.search_active = true,
             KeyCode::Tab => self.cycle_pane(1),
             KeyCode::BackTab => self.cycle_pane(-1),
-            KeyCode::Esc if self.box_focus.is_some() => self.box_focus = None,
             KeyCode::Esc if self.results.is_some() || !self.search_text.is_empty() => {
                 self.search_text.clear();
                 return self.text_changed(now);
             }
+            KeyCode::Esc if self.box_focus.is_some() => self.box_focus = None,
+            // In My stations, ← → change station, like a radio's tuning buttons.
+            KeyCode::Right if self.pane() == Pane::Box(MINE) && self.results.is_none() => return self.step(1),
+            KeyCode::Left if self.pane() == Pane::Box(MINE) && self.results.is_none() => return self.step(-1),
             KeyCode::Enter => return self.enter(),
             KeyCode::Right | KeyCode::Char('l') => self.go_right(),
             KeyCode::Left | KeyCode::Char('h') | KeyCode::Backspace => self.go_left(),
@@ -68,6 +77,13 @@ impl State {
             KeyCode::Char('m') => return self.toggle_globe(),
             KeyCode::Char('n' | '>') => return self.step(1),
             KeyCode::Char('p' | '<') => return self.step(-1),
+            // The letters underlined in the boxes' titles (see `Source::key`).
+            KeyCode::Char('a') => self.jump(Source::Library),
+            KeyCode::Char('y') => self.jump(Source::Section(Section::Favorites)),
+            KeyCode::Char('d') => self.jump(Source::Played),
+            KeyCode::Char('i') => self.jump(Source::Section(Section::Recent)),
+            KeyCode::Char('r') => self.jump(Source::Similar),
+            KeyCode::Char('v') => self.toggle_liked_only(),
             code => self.move_cursor(code),
         }
         Vec::new()
@@ -78,10 +94,7 @@ impl State {
             return self.open_song_menu();
         }
         match self.selected_station().cloned() {
-            Some(station) => {
-                let (pane, row) = (self.pane(), self.focused().and_then(Column::selected).unwrap_or(0));
-                self.play_from(pane, row, station)
-            }
+            Some(station) => self.play(station),
             None => {
                 self.go_right();
                 Vec::new()

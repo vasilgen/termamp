@@ -70,8 +70,8 @@ The first three know nothing about the screen: they never use ratatui. That keep
 
 ### `crates/app`: everything but the screen
 
-- `files.rs`: where your files are (`Paths`), and reading and writing them: favorites, Recent, liked songs, the songs played, settings, and caches.
-- `library.rs`: your `Library`: favorites in your order, the stations played lately, liked songs and the songs you've heard. It keeps the lists right (no duplicates, limits, undo) but doesn't save them itself.
+- `files.rs`: where your files are (`Paths`), and reading and writing them: My stations, Recent, liked songs, the songs played, settings, and caches.
+- `library.rs`: your `Library`: My stations in your order, the stations played lately, liked songs and the songs you've heard. It keeps the lists right (no duplicates, limits, undo) but doesn't save them itself.
 - `places.rs`: `Places`: where you are, the weather there and where the station is, and the station's town. It decides what to fetch and when (weather stays fresh for 15 minutes; OpenStreetMap gets at most one request a second), and keeps the answers.
 - `jobs.rs`: `Jobs` runs slow work on threads: searches, downloading the station list and ffmpeg, the weather, towns, opening a song in Spotify or YouTube. `Job` is the work to do; `Done` is what comes back.
 - `config.rs`: `config.toml`, the settings you write by hand (your city, units, 12- or 24-hour clock).
@@ -84,23 +84,23 @@ This crate builds the `termamp` command.
 - `main.rs`: reads the command-line options, opens the audio output and the terminal, and starts the `App`.
 - `app.rs`: `App`, which runs everything (see [The main loop](#the-main-loop)).
 - `state.rs`: `State`, everything the screen shows, and the `Command`s it returns. How keys, clicks and events change it is split by area in `state/`:
-  - `view.rs`: the columns, the boxes under them and moving around them.
-  - `keys.rs` and `mouse.rs`: what each key and click does.
-  - `library.rs`: favorites and liked songs, as you see them.
+  - `view.rs`: the columns, the boxes and moving around them. While you search, My stations' box shows the results instead (`column()` hands out the results for that box). Recent has a box of its own; when it isn't on screen (a narrow or short window), it goes back in the Library.
+  - `keys.rs` and `mouse.rs`: what each key and click does. While a popup is open (`State::modal`), keys and clicks go to it. The introduction opens on the first start, until the `welcomed` setting is saved.
+  - `library.rs`: My stations and liked songs, as you see them. Liked songs are the Played box with "liked only" ticked (`v`). (In the code and in the file `favorites.json` they're still "favorites": the name on screen changed, the data didn't.)
   - `search.rs`: searching, and the station list as it loads.
-  - `playback.rs`: playing, Next and Previous, the volume, ffmpeg.
+  - `playback.rs`: playing; `n` and `p` (and the player's buttons, and ← → in My stations), which go through My stations wherever you are, like a radio's tuning buttons; the volume; ffmpeg.
 - `ui.rs`: draws the screen from the `State`: the layout, the header and what's under the pointer. The rest is split by screen area in `ui/`:
-  - `player.rs` and `playing.rs`: the player's box, and what's playing in it, row by row.
-  - `map.rs`: the globe's box.
-  - `lists.rs`: the search line, the columns and the boxes under them.
+  - `player.rs` and `playing.rs`: the top of the screen (the player, the search over My stations, the globe), and what's playing in the player, row by row: the name and its tags at the top, the buttons at the bottom with how long it has played after them.
+  - `map.rs`: the globe's box, with where the station is and its time and weather on two lines under the globe.
+  - `lists.rs`: the search box, the columns and the boxes. A box's title underlines the letter that jumps to it (Libr**a**ry, M**y** stations, Recent stat**i**ons, Playe**d**, Mo**r**e like this).
   - `hints.rs`: the keys at the bottom.
-  - `popups.rs`: help, ffmpeg's popup, the menu that looks a song up, and the QR code for your phone.
-- `browse.rs`: the Finder-style columns: what each list holds (Favorites, a genre, a country, search results) and how it's sorted.
+  - `popups.rs`: the introduction, help, ffmpeg's popup, the menu that looks a song up, and the QR code for your phone. Behind a popup the screen is drawn in faded colours (`Theme::faded`): a terminal can't make things see-through, so the colours go most of the way to the background's.
+- `browse.rs`: the Finder-style columns: what each list holds (My stations, a genre, a country, search results) and how it's sorted.
 - `theme.rs`: colours and themes, and matching colours for terminals that only have 256. The built-in themes are TOML files in `crates/ui/assets/themes/`, read by the same code as your own: a theme's colours are laid over its base theme's, then checked.
-- `bigtext.rs`: the station's name in big letters.
-- `equalizer.rs`: the equalizer's styles and how its bars rise and fall.
+- `bigtext.rs`: the station's name in big letters, in three styles, all four rows tall: blocks, dots, and slim dots.
+- `equalizer.rs`: the equalizer's styles (thin bars, wide bars, LED segments, off) and how its bars rise and fall.
 - `globe.rs`: the globe: projecting places onto it, turning it smoothly, and where it's day or night. The coastlines are a data file, `assets/coastline.txt`.
-- `settings.rs`: what the app remembers between runs (theme, equalizer, volume…).
+- `settings.rs`: what the app remembers between runs (theme, equalizer, volume…, and whether you've seen the introduction).
 
 ## How a key press becomes sound
 
@@ -131,13 +131,13 @@ Why do it this way? Because `State` does no input or output, a test can press ke
 
 ## Drawing the screen
 
-ratatui redraws the whole screen each frame, from scratch, as text cells with colours. termamp's `ui::draw` works out the layout from the window's size (a wide window puts the globe beside the player; a narrow or short one shows fewer boxes), then draws each part.
+ratatui redraws the whole screen each frame, from scratch, as text cells with colours. termamp's `ui::draw` works out the layout from the window's size, then draws each part. A wide window has three rows of the same height under the header. The main row, with thick borders: the player (three sixths), the search over My stations (two) and the globe (one). The middle row: Recent stations, Played and More like this, a third each. Then the Library's columns. A narrow one stacks the player, the search and My stations, and the columns; a short one shows fewer boxes.
 
 While drawing, it also records where the clickable things ended up (`Hits`: buttons, list rows, keys in the hint line). When you click, `State` looks the position up in `Hits` to know what you clicked.
 
 ## The website and the phone page
 
-Press `c` and termamp shows a QR code. Scanning it opens a small player on the phone: the station's name and logo, play and pause, previous and next, and controls on the lock screen. In Favorites, `c` takes all your favorites (as many as fit the window).
+Press `c` and termamp shows a QR code. Scanning it opens a small player on the phone that looks like termamp: the station's name and tags, an equalizer that moves while it plays, play and pause, previous and next with how long it has played after them, the list of stations, and controls on the lock screen. (A browser can't measure the sound of a stream from another site, so the phone's equalizer only shows that the sound is on.) In My stations, `c` takes all of them (as many as fit the window).
 
 There's no server of ours behind it, and nothing is stored. Here's how:
 
@@ -147,15 +147,16 @@ There's no server of ours behind it, and nothing is stored. Here's how:
 
 Some limits come with the browser:
 
-- A secure (https) page can't play a plain `http://` stream. The page tries the stream over https and, if that fails, offers to open it directly.
+- A secure (https) page can't play a plain `http://` stream. The page tries the stream over https and, if that fails, offers to open it directly. (It often fails because the station's https certificate is made out to another name: the stream works over https only at that other address, which the directory doesn't list.)
+- The lock screen shows previous and next only because the page tells it live radio can't skip 10 seconds back or forward. Without that, an iPhone shows ±10 s buttons instead.
 - HLS streams play only where the browser supports HLS (Safari does).
-- The link holds the stations as they were when you scanned it. Add a favorite later, and scan again.
+- The link holds the stations as they were when you scanned it. Add a station later, and scan again.
 
 The whole website is the `web/` folder:
 
 - `index.html`: the home page, termamp.com. Plain HTML, no script.
 - `session/index.html`: the phone player, termamp.com/session. HTML with its script inside.
-- `style.css`: the look both pages share, in the colours of termamp's Phosphor theme.
+- `style.css`: the look both pages share, like termamp's: one monospace font, boxes with their title in the top border, and the colours of the Phosphor theme.
 - `favicon.svg`: the icon in the browser tab.
 
 There's no framework and no build step: what's in the folder is what's published. On every push to `main` that changes `web/`, GitHub Actions publishes it on GitHub Pages (`.github/workflows/pages.yml`).
@@ -166,11 +167,11 @@ To try the site on your computer, serve the folder with `python3 -m http.server 
 
 `Paths::locate()` in `crates/app/src/files.rs` decides where files go:
 
-- **Data** (favorites, Recent, liked songs, settings, `config.toml`, your themes): `~/Library/Application Support/termamp/` on macOS, `~/.local/share/termamp/` on Linux.
+- **Data** (My stations, Recent, liked songs, settings, `config.toml`, your themes): `~/Library/Application Support/termamp/` on macOS, `~/.local/share/termamp/` on Linux.
 - **Caches** (the station list, your city's coordinates, town names): `~/Library/Caches/termamp/` or `~/.cache/termamp/`.
 - `TERMAMP_HOME=/some/folder` puts everything in one folder, handy for testing.
 
-The files are JSON, readable and editable. If your favorites or another of your lists is damaged, it's set aside (renamed) rather than overwritten, so nothing is lost. Damaged settings or caches just start over.
+The files are JSON, readable and editable. If My stations or another of your lists is damaged, it's set aside (renamed) rather than overwritten, so nothing is lost. Damaged settings or caches just start over.
 
 ## Running, testing and checking
 

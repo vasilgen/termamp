@@ -2,15 +2,15 @@
 //!
 //! ```text
 //! Library      → Countries     → Japan           → Jazz · Japan
-//!   ★ Favorites    Germany        All stations      ★ Tokyo Jazz
-//!   ◷ Recent       Japan     ›    Jazz         ›      Kamakura Wave
-//!   ♥ Liked songs
+//!   ♫ Genres       Germany        All stations      ★ Tokyo Jazz
+//!   ⚑ Countries    Japan     ›    Jazz         ›      Kamakura Wave
 //!   ▲ Top          ...            ...                ...
-//!   ⚑ Countries
-//!   ♫ Genres     → Genres        → Jazz
-//!   # All tags       Jazz    ›      All countries
-//!                                   Japan        ›   (stations)
+//!   # All tags
+//!   ◷ Recent
 //! ```
+//!
+//! My stations, the songs played (or only the ones you liked) and More like this are
+//! columns too, in boxes of their own.
 //!
 //! A column remembers its [`Source`], so it can be rebuilt when the station list
 //! arrives, favorites change or the sort order changes.
@@ -42,12 +42,13 @@ pub enum Section {
 
 impl Section {
     /// In the Library's order: yours first, then the ways to browse.
-    pub const ALL: [Section; 7] =
-        [Self::Favorites, Self::Recent, Self::Liked, Self::Genres, Self::Countries, Self::Top, Self::Tags];
+    /// The Library's sections. My stations, Recent and Liked songs aren't: they have
+    /// boxes of their own (Liked songs is the Played box, ticked "liked only").
+    pub const ALL: [Section; 4] = [Self::Genres, Self::Countries, Self::Top, Self::Tags];
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Favorites => "Favorites",
+            Self::Favorites => "My stations",
             Self::Recent => "Recent",
             Self::Liked => "Liked songs",
             Self::Top => "Top stations",
@@ -91,6 +92,18 @@ pub enum Source {
 }
 
 impl Source {
+    /// The letter that gives this box the keys, underlined in its title.
+    pub fn key(&self) -> Option<char> {
+        match self {
+            Self::Library => Some('a'),
+            Self::Section(Section::Favorites) => Some('y'),
+            Self::Played | Self::Section(Section::Liked) => Some('d'),
+            Self::Section(Section::Recent) => Some('i'),
+            Self::Similar => Some('r'),
+            _ => None,
+        }
+    }
+
     pub fn is_favorites(&self) -> bool {
         *self == Source::Section(Section::Favorites)
     }
@@ -175,6 +188,8 @@ pub struct Context<'a> {
     pub sort: Sort,
     /// Every stream, or the best of each station. Favorites and Recent list everything.
     pub streams: Streams,
+    /// The middle row is on screen, with Recent: otherwise the Library lists it last.
+    pub middle_row: bool,
     /// Shown in columns that need the station list while it's on its way.
     pub waiting: &'a str,
 }
@@ -289,14 +304,14 @@ fn build(source: &Source, context: &Context) -> (String, Entries, String) {
     let (title, (entries, empty)) = match source {
         Source::Library => ("Library".to_string(), (Entries::Menu(library(context)), String::new())),
         Source::Section(Section::Favorites) => (
-            "Favorites".to_string(),
+            "My stations".to_string(),
             (
                 stations(context.favorites.to_vec()),
-                "No favorites yet. Select a station and press f to add it.".to_string(),
+                "Nothing here yet. Press / to search, or browse the Library (↑↓ move, → open, ⏎ play). Press f on a station to keep it here.".to_string(),
             ),
         ),
         Source::Section(Section::Recent) => {
-            ("Recent".to_string(), (stations(context.recent.to_vec()), "Stations you play show up here.".to_string()))
+            ("Recent stations".to_string(), (stations(context.recent.to_vec()), "Stations you play show up here.".to_string()))
         }
         Source::Section(Section::Liked) => (
             "Liked songs".to_string(),
@@ -434,13 +449,13 @@ fn library(context: &Context) -> Vec<MenuItem> {
     let index = context.index;
     Section::ALL
         .into_iter()
+        .chain((!context.middle_row).then_some(Section::Recent))
         .map(|section| MenuItem {
             icon: section.icon(),
             label: section.label().to_string(),
             count: match section {
-                Section::Favorites => Some(context.favorites.len()),
+                Section::Favorites | Section::Liked => None,
                 Section::Recent => Some(context.recent.len()),
-                Section::Liked => Some(context.liked.len()),
                 Section::Top => match index {
                     Some(index) => Some(index.count(context.streams).min(TOP_COUNT)),
                     None => (!context.api_top.is_empty()).then_some(context.api_top.len()),

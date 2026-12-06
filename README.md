@@ -8,17 +8,19 @@ Internet radio in your terminal. About 60,000 stations from [radio-browser.info]
 
 ## Features
 
-- **Favorites first:** star any station with `f`; `1`–`9` play your first nine from anywhere.
+- **Your stations first:** add any station to My stations with `f`. `n` and `p` go through them from anywhere, like a radio's tuning buttons (in My stations, `←` `→` too), and `1`–`9` play your first nine. termamp opens on them, beside the player.
 - **Browse by genre and country** in Finder-style columns, in either order, with complete lists and counts.
-- **Instant search** by name, typos forgiven, or `#jazz` for a tag.
+- **Instant search** by name, typos forgiven, or `#jazz` for a tag. The results show in My stations' box until you clear the search.
 - **One entry per station,** with its best stream.
-- **Now playing, Winamp-style:** the name in big letters, the song, a live equalizer, and a globe with the station's town, local time and weather.
-- **Played and Liked songs:** every song you've heard, newest first. Like one with ♡, and look it up in Spotify, YouTube or Apple Music.
-- **Take it with you:** press `c` for a QR code. Scan it with your phone's camera and the station plays on your phone, at [termamp.com](https://termamp.com), with play, pause, previous and next. In Favorites, `c` takes all your favorites. No account and nothing stored: the stations travel inside the link.
-- **More like this:** stations that share the playing station's genres and tags.
+- **Now playing, Winamp-style:** the name in big letters (three styles), the artist and song, a live equalizer (three styles), how long it has played, and a globe with the station's town, local time and weather.
+- **Recent stations, played songs, more like this,** side by side under the player.
+- **Played songs:** every song you've heard, newest first, or tick "liked only". Like one with ♡, and look it up in Spotify, YouTube or Apple Music.
+- **Take it with you:** press `c` for a QR code. Scan it with your phone's camera and the station plays on your phone, at [termamp.com](https://termamp.com), with play, pause, previous and next. In My stations, `c` takes all of them. No account and nothing stored: the stations travel inside the link.
+- **More like this:** stations that share the playing station's genres and tags. The list stays while you try them; `r` brings a new one.
 - **The mouse for everything:** whatever can be clicked lights up under the pointer.
 - **Themes:** Phosphor, Amber, Classic, Paper, Catppuccin and Gruvbox, or your own.
 - **Fits any window:** wide, narrow or short; smaller windows show fewer boxes.
+- **A short introduction** on the first start, with the few keys you need.
 - **Plays nearly everything:** MP3 and AAC in pure Rust; AAC+, HLS, Opus and the rest through ffmpeg. If ffmpeg isn't installed, termamp downloads a checked copy the first time a station needs it.
 
 ## Install
@@ -42,16 +44,19 @@ Options:
 
 | Key                   | Action                                   |
 | --------------------- | ---------------------------------------- |
-| ↑ ↓ ← → or h j k l    | Move                                     |
+| ↑ ↓ or j k            | Move                                     |
 | Enter                 | Play the station, or open the entry      |
+| ← → or h l, Backspace | Columns: forward, back                   |
+| n p                   | Next or previous of My stations (in My stations, ← → too) |
 | Space                 | Pause or play                            |
-| n p                   | Next or previous station                 |
 | /                     | Search; `#jazz` searches tags            |
-| f                     | Add to or remove from favorites          |
-| 1 – 9                 | Play favorite 1 to 9                     |
+| f                     | Add to or remove from My stations        |
+| 1 – 9                 | Play one of your first nine              |
+| a y i d r             | To the Library, My stations, Recent, Played, More like this (the underlined letters) |
 | L, o                  | Like the song; look it up                |
-| c                     | QR code: the station (in Favorites, all of them) on your phone |
-| Tab                   | To Played and More like this             |
+| v                     | Played: only the songs you liked, or all |
+| c                     | QR code: the station (in My stations, all of them) on your phone |
+| Tab                   | From box to box, top to bottom           |
 | s, b                  | Sort; only the best stream of each station |
 | + −                   | Volume                                   |
 | e, T, t               | Equalizer, name style, theme             |
@@ -63,7 +68,7 @@ Every key hint on screen is also a button.
 
 ## Your files
 
-Favorites, Recent, Played, Liked songs and settings are plain JSON files in `~/Library/Application Support/termamp/` on macOS and `~/.local/share/termamp/` on Linux. The station list is cached in `~/Library/Caches/termamp/` or `~/.cache/termamp/`.
+My stations (`favorites.json`), Recent, Played, Liked songs and settings are plain JSON files in `~/Library/Application Support/termamp/` on macOS and `~/.local/share/termamp/` on Linux. The station list is cached in `~/Library/Caches/termamp/` or `~/.cache/termamp/`.
 
 - **`config.toml`**, written with comments on the first start: your city, °C or °F, a 24- or 12-hour clock, and whether to fetch the weather.
 - **Your own themes:** a `.toml` file in the `themes` folder, starting from a built-in theme and changing any colours you list:
@@ -83,7 +88,7 @@ Favorites, Recent, Played, Liked songs and settings are plain JSON files in `~/L
 
 - **`crates/core`:** the radio-browser client and a local copy of the whole station directory (about 38 MB, downloaded in the background on the first start and refreshed weekly), so every list is complete and search is instant. Also genres, song titles, weather and towns.
 - **`crates/audio`:** plays a stream with symphonia or ffmpeg, through rodio, and feeds the equalizer.
-- **`crates/app`:** everything but the screen: your favorites and songs, settings, the weather and towns, and the work done in the background.
+- **`crates/app`:** everything but the screen: your stations and songs, settings, the weather and towns, and the work done in the background.
 - **`crates/ui`:** the terminal app: what's on screen, and how keys and clicks change it.
 - **`web/`:** the website, [termamp.com](https://termamp.com): the home page, and the player phones open from the QR codes. Static files, published on GitHub Pages.
 

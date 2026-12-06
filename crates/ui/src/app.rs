@@ -51,7 +51,7 @@ pub struct App {
 impl App {
     pub fn new(mut engine: Engine, paths: Paths, depth: Depth) -> Self {
         let mut problems: Vec<String> = paths.note.iter().cloned().collect();
-        let favorites: Vec<Station> = load(&paths.favorites, "favorites", &mut problems);
+        let favorites: Vec<Station> = load(&paths.favorites, "stations", &mut problems);
         let recent: Vec<Station> = load(&paths.recent, "recently played list", &mut problems);
         let liked: Vec<Song> = load(&paths.liked, "liked songs", &mut problems);
         // Only a list of what played: if it can't be read, start a new one.
@@ -255,7 +255,7 @@ impl App {
                     Ok(())
                 }
                 Command::SaveFavorites => files::save_stations(&self.paths.favorites, &library.favorites)
-                    .map_err(|error| format!("Couldn't save favorites: {error:#}")),
+                    .map_err(|error| format!("Couldn't save My stations: {error:#}")),
                 Command::SaveRecent => files::save_stations(&self.paths.recent, &library.recent)
                     .map_err(|error| format!("Couldn't save the recently played list: {error:#}")),
                 Command::SaveLiked => files::save_json(&self.paths.liked, &library.liked)

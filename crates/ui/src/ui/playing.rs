@@ -46,7 +46,22 @@ pub(super) fn draw_big_name(frame: &mut Frame, area: Rect, state: &mut State, t:
 
 /// `its · tags` under the name, as many as fit. A click on a tag lists the stations
 /// with it.
-pub(super) fn draw_tags(frame: &mut Frame, row: Rect, state: &mut State, t: &Theme) {
+/// The station's tags under its name, each a button that lists the stations with it.
+/// With `with_place` (there's no globe), where the station is, its time and weather on
+/// the right.
+pub(super) fn draw_tags(frame: &mut Frame, row: Rect, state: &mut State, t: &Theme, with_place: bool) {
+    if state.now.is_none() {
+        return;
+    }
+    let mut row = row;
+    // The place has what the first tag leaves, half the row at least; with no tags, all of it.
+    let first = state.now.as_ref().and_then(|now| now.station.tag_list().next()).map(|tag| tag.width() as u16);
+    let room = first.map_or(row.width, |first| row.width.saturating_sub(first + 3).max(row.width / 2));
+    if let Some(place) = with_place.then(|| place_line(state, t, usize::from(room), Caption::Both)).flatten() {
+        let width = place.width() as u16;
+        frame.render_widget(Paragraph::new(place), Rect { x: row.right() - width, width, ..row });
+        row.width = row.width.saturating_sub(width + 3);
+    }
     let Some(now) = &state.now else { return };
     let mut spans = Vec::new();
     let mut tags = Vec::new();
@@ -80,35 +95,22 @@ pub(super) fn draw_star(frame: &mut Frame, at: Rect, state: &mut State, t: &Them
     state.hits.buttons.push((at, Button::Favorite));
 }
 
-/// `▶ LIVE  01:51`: what's happening and how long it has played, like a classic
-/// player's display. With `with_place` (there's no map), where the station is, the time
-/// there and the weather on the right.
-pub(super) fn draw_live(frame: &mut Frame, row: Rect, state: &State, t: &Theme, with_place: bool) {
-    let Some(now) = &state.now else { return };
-    let mut spans: Vec<Span<'static>> = match &now.playback {
-        Playback::Playing => vec!["▶ ".fg(t.accent), "LIVE".fg(t.accent).bold()],
-        Playback::Connecting => vec![spinner(state).fg(t.accent), " Connecting".fg(t.dim)],
-        Playback::Buffering => vec![spinner(state).fg(t.accent), " Buffering".fg(t.dim)],
-        Playback::Reconnecting { attempt, of } => {
-            vec![spinner(state).fg(t.accent), format!(" Reconnecting ({attempt}/{of})").fg(t.dim)]
+/// After the buttons: how long it has played (dim while paused: the button says Play),
+/// or what's happening, like a classic player's display.
+fn status(state: &State, t: &Theme) -> Line<'static> {
+    let Some(now) = &state.now else { return Line::default() };
+    let busy = |what: String| Line::from(vec![spinner(state).fg(t.accent), format!(" {what}").fg(t.dim)]);
+    match &now.playback {
+        Playback::Connecting => busy("connecting".into()),
+        Playback::Buffering => busy("buffering".into()),
+        Playback::Reconnecting { attempt, of } => busy(format!("retry {attempt}/{of}")),
+        Playback::Failed(error) => Line::from(vec!["✗ ".fg(t.error), error.clone().fg(t.error)]),
+        Playback::Playing | Playback::Stopped => {
+            let Some(elapsed) = now.elapsed(Instant::now()) else { return Line::default() };
+            let time = elapsed_label(elapsed);
+            Line::from(if now.playback == Playback::Playing { time.fg(t.text).bold() } else { time.fg(t.dim) })
         }
-        Playback::Stopped => vec!["❚❚ Paused".fg(t.dim)],
-        Playback::Failed(error) => vec!["✗ ".fg(t.error), error.clone().fg(t.error)],
-    };
-    let shows_time = !matches!(now.playback, Playback::Connecting | Playback::Failed(_));
-    if shows_time && let Some(elapsed) = now.elapsed(Instant::now()) {
-        let time = elapsed_label(elapsed);
-        spans.push("  ".into());
-        spans.push(if now.playback == Playback::Playing { time.fg(t.text).bold() } else { time.fg(t.dim) });
     }
-    let left = Line::from(spans);
-    let room = usize::from(row.width).saturating_sub(left.width() + 4);
-    if let Some(place) = with_place.then(|| place_line(state, t, room)).flatten() {
-        let width = place.width() as u16;
-        frame.render_widget(Paragraph::new(place), Rect { x: row.right() - width, width, ..row });
-    }
-    let width = row.width.min(left.width() as u16);
-    frame.render_widget(Paragraph::new(truncate(left, usize::from(row.width))), Rect { width, ..row });
 }
 
 /// `01:51`, or `1:02:33` after an hour.
@@ -129,10 +131,13 @@ pub(super) fn draw_song(frame: &mut Frame, row: Rect, state: &mut State, t: &The
     let mut heart = None;
     if let Some(title) = now.title.as_ref().filter(|_| now.playback == Playback::Playing) {
         // "♪ " before the title, "  ♡" after it.
-        let song = marquee(title, room.saturating_sub(5), now.title_since.elapsed());
+        let (song, start) = marquee(title, room.saturating_sub(5), now.title_since.elapsed());
         let mark = if state.is_liked(title) { "♥".fg(t.star) } else { "♡".fg(t.dim) };
         let heart_x = row.x + 2 + song.width() as u16 + 2;
-        let line = Line::from(vec!["♪ ".fg(t.accent), song.fg(t.text), "  ".into(), mark]);
+        let mut spans = vec!["♪ ".fg(t.accent)];
+        spans.extend(song_spans(title, &song, start, t));
+        spans.extend(["  ".into(), mark]);
+        let line = Line::from(spans);
         frame.render_widget(Paragraph::new(line), Rect { width: room as u16, ..row });
         if heart_x < row.x + room as u16 {
             heart = Some(Rect { x: heart_x, width: 1, ..row });
@@ -147,16 +152,48 @@ pub(super) fn draw_song(frame: &mut Frame, row: Rect, state: &mut State, t: &The
     }
 }
 
+/// The song in colour, bold: `Artist - Title`, the artist in the accent colour, the dash
+/// dim, the title in the text colour; with no dash, all of it in the accent colour.
+/// `shown` is the part that fits, from character `start` on (see `marquee`).
+pub(super) fn song_spans(title: &str, shown: &str, start: usize, t: &Theme) -> Vec<Span<'static>> {
+    let length = title.chars().count();
+    let dash =
+        [" - ", " – ", " — "].iter().filter_map(|dash| title.find(dash)).min().map(|at| title[..at].chars().count());
+    let artist = Style::new().fg(t.accent).bold();
+    let style_at = |i: usize| match dash {
+        _ if i >= length => Style::new(), // the gap before it comes round again
+        Some(at) if i < at => artist,
+        Some(at) if i < at + 3 => Style::new().fg(t.dim),
+        Some(_) => Style::new().fg(t.text).bold(),
+        None => artist,
+    };
+    let cycle = length + MARQUEE_GAP.chars().count();
+    let mut spans = Vec::new();
+    let mut run = String::new();
+    let mut style = Style::new();
+    for (j, ch) in shown.chars().enumerate() {
+        let here = style_at((start + j) % cycle);
+        if here != style && !run.is_empty() {
+            spans.push(Span::styled(std::mem::take(&mut run), style));
+        }
+        style = here;
+        run.push(ch);
+    }
+    spans.push(Span::styled(run, style));
+    spans
+}
+
 /// Previous, Pause (or Play) and Next, the main one in the middle; the volume, a line
 /// that fills up, on the right. Before anything plays: Play, for the station you played
 /// last.
 pub(super) fn draw_controls(frame: &mut Frame, row: Rect, state: &mut State, t: &Theme, with_volume: bool) {
-    let bar = row.right().saturating_sub(row.x + BUTTONS_WIDTH + 4 + VOLUME_LABEL).min(VOLUME_BAR);
+    // The buttons, a space, the status, two spaces, the volume.
+    let bar = row.right().saturating_sub(row.x + BUTTONS_WIDTH + 2 + STATUS_ROOM + 2 + VOLUME_LABEL).min(VOLUME_BAR);
     let mut left_end = row.right();
     if with_volume && bar >= VOLUME_MIN {
         let start = row.right() - (VOLUME_LABEL + bar);
         draw_volume_bar(frame, Rect { x: start, width: VOLUME_LABEL + bar, ..row }, state, t);
-        left_end = start.saturating_sub(4);
+        left_end = start.saturating_sub(2);
     }
 
     let secondary = Style::new().fg(t.text).bg(t.selection);
@@ -184,17 +221,22 @@ pub(super) fn draw_controls(frame: &mut Frame, row: Rect, state: &mut State, t: 
         state.hits.buttons.push((area, button));
         x += width + 1;
     }
-    // Which station Play plays, before anything has.
-    if state.now.is_none()
-        && let Some(last) = state.library.recent.first()
-    {
-        let x = x + 1;
-        let room = usize::from(left_end.saturating_sub(x));
-        let name = truncate(Line::from(last.display_name().to_string().fg(t.dim)), room);
-        let width = name.width() as u16;
-        frame.render_widget(Paragraph::new(name), Rect { x, width, ..row });
-    }
+    // How long it has played, or what's happening; before anything has, which station
+    // Play plays.
+    let after = match (&state.now, state.library.recent.first()) {
+        (Some(_), _) => status(state, t),
+        (None, Some(last)) => Line::from(last.display_name().to_string().fg(t.dim)),
+        (None, None) => return,
+    };
+    let x = x + 1;
+    let after = truncate(after, usize::from(left_end.saturating_sub(x)));
+    let width = after.width() as u16;
+    frame.render_widget(Paragraph::new(after), Rect { x, width, ..row });
 }
+
+/// The columns kept after the buttons for how long it has played, or what's happening:
+/// `⠋ connecting`.
+const STATUS_ROOM: u16 = 12;
 
 /// The columns `vol ` and ` 100%` take around the volume's line.
 pub(super) const VOLUME_LABEL: u16 = 4 + 5;
@@ -251,10 +293,10 @@ pub(super) fn draw_bars(
     t: &Theme,
     bar: u16,
     gap: u16,
-    most: usize,
+    segments: bool,
 ) -> Rect {
     let rows = usize::from(area.height);
-    let count = usize::from((area.width + gap) / (bar + gap)).min(most);
+    let count = usize::from((area.width + gap) / (bar + gap)).min(EQ_MAX_BARS);
     if rows == 0 || count < 4 {
         return Rect::default();
     }
@@ -271,7 +313,18 @@ pub(super) fn draw_bars(
         for row in 0..rows {
             let fill = top.saturating_sub(row * 8).min(8);
             let peak_here = peak > top + 2 && peak > row * 8 && peak <= (row + 1) * 8;
-            let (symbol, color) = if fill > 0 {
+            let (symbol, color) = if segments {
+                // A segment, a sliver of gap above it: lit from half full; unlit, still
+                // there, dim, as on a hi-fi.
+                let color = if fill >= 4 {
+                    t.equalizer((row as f32 + 0.5) / rows as f32)
+                } else if peak_here {
+                    t.peak
+                } else {
+                    t.border
+                };
+                ("▆", color)
+            } else if fill > 0 {
                 (BLOCKS[fill], t.equalizer((row as f32 + 0.5) / rows as f32))
             } else if peak_here {
                 (if peak - row * 8 >= 5 { "▔" } else { "▁" }, t.peak)

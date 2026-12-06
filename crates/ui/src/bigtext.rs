@@ -1,15 +1,16 @@
 //! Big letters for the station's name, like the title display of a classic player. A
-//! terminal can't change its font size, so each letter comes from a tiny pixel font
-//! and is drawn with characters that show a few dots each. There are four styles, and
-//! `T` (or a click on the name) goes to the next:
+//! terminal can't change its font size, so each letter comes from a pixel font, seven
+//! dots tall and mostly five wide, drawn with characters that show a few dots each.
+//! There are three styles, all four rows tall, and `T` (or a click on the name) goes to
+//! the next:
 //!
-//! - **pixel:** a small font, five dots tall and mostly three wide, in half blocks
-//!   (`▀ ▄ █`): each character on screen shows two dots, one above the other. 3 rows.
-//! - **large:** a bigger font, seven dots tall and mostly five wide, like an LCD, in
-//!   half blocks too. 4 rows, and fewer letters fit.
-//! - **dots:** that bigger font in braille (`⣏⣉⠆`): each character shows two dots
-//!   across and four down, like an LED sign. 2 rows.
-//! - **plain:** the name in normal letters (drawn by the player, not here).
+//! - **large:** half blocks (`▀ ▄ █`): each character shows two dots, one above the
+//!   other, like an LCD.
+//! - **dots:** braille (`⣏⣉⠆`), each dot a dot apart from the next, like an LED sign.
+//! - **slim:** braille too, each dot two tall and none apart: narrower letters, so
+//!   longer names fit.
+//!
+//! A name the font can't draw, or with no room for a letter, is in normal letters.
 //!
 //! Capitals only, like the displays it copies, and accents are left off: "Café" is
 //! `CAFE`. A name with letters the fonts haven't (Cyrillic, Japanese…) is in normal
@@ -21,29 +22,28 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Style {
+    /// Styles there were before (a smaller font, and plain letters) read as this one.
     #[default]
-    Pixel,
+    #[serde(alias = "pixel", alias = "plain")]
     Large,
     Dots,
-    Plain,
+    Slim,
 }
 
 impl Style {
     pub fn next(self) -> Self {
         match self {
-            Self::Pixel => Self::Large,
             Self::Large => Self::Dots,
-            Self::Dots => Self::Plain,
-            Self::Plain => Self::Pixel,
+            Self::Dots => Self::Slim,
+            Self::Slim => Self::Large,
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Pixel => "pixel",
             Self::Large => "large",
             Self::Dots => "dots",
-            Self::Plain => "plain",
+            Self::Slim => "slim",
         }
     }
 }
@@ -51,90 +51,13 @@ impl Style {
 /// A character's rows of dots, top first, `#` for a dot.
 type Glyph = Vec<&'static str>;
 
-type Small = [&'static str; 5];
 type Large = [&'static str; 7];
 
 /// A gap between words.
-const SMALL_SPACE: Small = ["..", "..", "..", "..", ".."];
 const LARGE_SPACE: Large = ["...", "...", "...", "...", "...", "...", "..."];
 
 /// What ends a name cut short.
-const SMALL_ELLIPSIS: Small = [".....", ".....", ".....", ".....", "#.#.#"];
 const LARGE_ELLIPSIS: Large = [".....", ".....", ".....", ".....", ".....", ".....", "#.#.#"];
-
-/// The small font: five rows of dots. M, N and W are wider, so they don't look alike.
-#[rustfmt::skip]
-fn small(ch: char) -> Option<Small> {
-    Some(match ch {
-        'A' => [".#.", "#.#", "###", "#.#", "#.#"],
-        'B' => ["##.", "#.#", "##.", "#.#", "##."],
-        'C' => [".##", "#..", "#..", "#..", ".##"],
-        'D' => ["##.", "#.#", "#.#", "#.#", "##."],
-        'E' => ["###", "#..", "##.", "#..", "###"],
-        'F' => ["###", "#..", "##.", "#..", "#.."],
-        'G' => [".##", "#..", "#.#", "#.#", ".##"],
-        'H' => ["#.#", "#.#", "###", "#.#", "#.#"],
-        'I' => ["###", ".#.", ".#.", ".#.", "###"],
-        'J' => ["..#", "..#", "..#", "#.#", ".#."],
-        'K' => ["#.#", "#.#", "##.", "#.#", "#.#"],
-        'L' => ["#..", "#..", "#..", "#..", "###"],
-        'M' => ["#...#", "##.##", "#.#.#", "#...#", "#...#"],
-        'N' => ["#..#", "##.#", "#.##", "#..#", "#..#"],
-        'O' => [".#.", "#.#", "#.#", "#.#", ".#."],
-        'P' => ["##.", "#.#", "##.", "#..", "#.."],
-        'Q' => [".#.", "#.#", "#.#", "##.", ".##"],
-        'R' => ["##.", "#.#", "##.", "#.#", "#.#"],
-        'S' => [".##", "#..", ".#.", "..#", "##."],
-        'T' => ["###", ".#.", ".#.", ".#.", ".#."],
-        'U' => ["#.#", "#.#", "#.#", "#.#", "###"],
-        'V' => ["#.#", "#.#", "#.#", "#.#", ".#."],
-        'W' => ["#...#", "#...#", "#.#.#", "##.##", "#...#"],
-        'X' => ["#.#", "#.#", ".#.", "#.#", "#.#"],
-        'Y' => ["#.#", "#.#", ".#.", ".#.", ".#."],
-        'Z' => ["###", "..#", ".#.", "#..", "###"],
-        '0' => ["###", "#.#", "#.#", "#.#", "###"],
-        '1' => [".#.", "##.", ".#.", ".#.", "###"],
-        '2' => ["##.", "..#", ".#.", "#..", "###"],
-        '3' => ["##.", "..#", ".#.", "..#", "##."],
-        '4' => ["#.#", "#.#", "###", "..#", "..#"],
-        '5' => ["###", "#..", "##.", "..#", "##."],
-        '6' => [".##", "#..", "##.", "#.#", ".#."],
-        '7' => ["###", "..#", ".#.", ".#.", ".#."],
-        '8' => [".#.", "#.#", ".#.", "#.#", ".#."],
-        '9' => [".#.", "#.#", ".##", "..#", "##."],
-        '.' => [".", ".", ".", ".", "#"],
-        ',' => ["..", "..", "..", ".#", "#."],
-        ':' => [".", "#", ".", "#", "."],
-        ';' => ["..", ".#", "..", ".#", "#."],
-        '!' => ["#", "#", "#", ".", "#"],
-        '?' => ["##.", "..#", ".#.", "...", ".#."],
-        '\'' | '’' | '`' => ["#", "#", ".", ".", "."],
-        '"' | '“' | '”' => ["#.#", "#.#", "...", "...", "..."],
-        '-' | '–' | '—' => ["...", "...", "###", "...", "..."],
-        '_' => ["...", "...", "...", "...", "###"],
-        '+' => ["...", ".#.", "###", ".#.", "..."],
-        '=' => ["...", "###", "...", "###", "..."],
-        '&' => [".#.", "#.#", ".#.", "#.#", ".##"],
-        '/' => ["..#", "..#", ".#.", "#..", "#.."],
-        '\\' => ["#..", "#..", ".#.", "..#", "..#"],
-        '(' => [".#", "#.", "#.", "#.", ".#"],
-        ')' => ["#.", ".#", ".#", ".#", "#."],
-        '[' => ["##", "#.", "#.", "#.", "##"],
-        ']' => ["##", ".#", ".#", ".#", "##"],
-        '#' => ["#.#", "###", "#.#", "###", "#.#"],
-        '@' => [".##", "#.#", "###", "#..", ".##"],
-        '*' => ["...", "#.#", ".#.", "#.#", "..."],
-        '%' => ["#.#", "..#", ".#.", "#..", "#.#"],
-        '$' => [".##", "##.", ".#.", ".##", "##."],
-        '|' => ["#", "#", "#", "#", "#"],
-        '<' => ["..#", ".#.", "#..", ".#.", "..#"],
-        '>' => ["#..", ".#.", "..#", ".#.", "#.."],
-        '°' => ["###", "#.#", "###", "...", "..."],
-        '…' => SMALL_ELLIPSIS,
-        ' ' => SMALL_SPACE,
-        _ => return None,
-    })
-}
 
 /// The large font: seven rows of dots, like the characters of an LCD. I, 1 and the
 /// marks are narrower.
@@ -250,13 +173,11 @@ fn width(letters: &[Glyph]) -> usize {
 /// with "…" when it doesn't fit. None in the plain style, if it has a letter the font
 /// hasn't, or if there's no room for a letter and the "…".
 pub fn render(text: &str, room: u16, style: Style) -> Option<Vec<String>> {
-    let (font, space, ellipsis): (fn(char) -> Option<Glyph>, Glyph, Glyph) = match style {
-        Style::Pixel => (|ch| small(ch).map(Vec::from), SMALL_SPACE.into(), SMALL_ELLIPSIS.into()),
-        Style::Large | Style::Dots => (|ch| large(ch).map(Vec::from), LARGE_SPACE.into(), LARGE_ELLIPSIS.into()),
-        Style::Plain => return None,
-    };
-    // Braille shows two dots across in a character, half blocks one.
-    let columns = |dots: usize| if style == Style::Dots { dots.div_ceil(2) } else { dots };
+    let font = |ch| large(ch).map(Vec::from);
+    let (space, ellipsis): (Glyph, Glyph) = (LARGE_SPACE.into(), LARGE_ELLIPSIS.into());
+    // A character shows one dot across in half blocks, and in braille a dot and the
+    // space after it; slim braille shows two.
+    let columns = |dots: usize| if style == Style::Slim { dots.div_ceil(2) } else { dots };
     let room = usize::from(room);
     let mut letters: Vec<Glyph> = text.trim().chars().map(|ch| glyph(ch, font, &space)).collect::<Option<_>>()?;
     if columns(width(&letters)) > room {
@@ -272,7 +193,24 @@ pub fn render(text: &str, room: u16, style: Style) -> Option<Vec<String>> {
         letters.push(ellipsis);
     }
     let dots = bitmap(&letters);
-    Some(if style == Style::Dots { braille(&dots) } else { half_blocks(&dots) })
+    Some(match style {
+        Style::Large => half_blocks(&dots),
+        Style::Dots => braille(&stretch(&dots, true)),
+        Style::Slim => braille(&stretch(&dots, false)),
+    })
+}
+
+/// Each dot two tall, for braille: with `apart`, a dot and a space under it and after it,
+/// like an LED sign's; without, the dot twice, one above the other.
+fn stretch(dots: &[Vec<bool>], apart: bool) -> Vec<Vec<bool>> {
+    dots.iter()
+        .flat_map(|row| {
+            let across: Vec<bool> =
+                if apart { row.iter().flat_map(|&dot| [dot, false]).collect() } else { row.clone() };
+            let under = if apart { vec![false; across.len()] } else { across.clone() };
+            [across, under]
+        })
+        .collect()
 }
 
 /// The letters side by side, a column apart: true for a dot.
@@ -340,59 +278,61 @@ mod tests {
             let even = |rows: &[&str]| {
                 rows.iter().all(|row| row.len() == rows[0].len() && row.chars().all(|c| c == '#' || c == '.'))
             };
-            assert!(even(&small(ch).unwrap()), "small {ch}");
             assert!(even(&large(ch).unwrap()), "large {ch}");
         }
     }
 
     #[test]
     fn draws_each_style() {
-        for style in [Style::Pixel, Style::Large, Style::Dots] {
+        let mut widths = Vec::new();
+        for style in [Style::Large, Style::Dots, Style::Slim] {
             let rows = render("Radio Paradise 24", 200, style).unwrap();
             println!("{}\n", rows.join("\n"));
-            let height = match style {
-                Style::Pixel => 3,
-                Style::Large => 4,
-                _ => 2,
-            };
-            assert_eq!(rows.len(), height, "{style:?}");
+            assert_eq!(rows.len(), 4, "{style:?}: the same height, all of them");
             assert!(rows.iter().all(|row| row.chars().count() == rows[0].chars().count()), "{style:?}: even rows");
+            widths.push(rows[0].chars().count());
         }
-        assert_eq!(render("RTL", 200, Style::Dots).unwrap(), ["⣏⣉⠆⠉⡏⠁⡇⠀⠀", "⠇⠑⠄⠀⠇⠀⠧⠤⠄"], "two dots across a character");
-        assert_eq!(render("RTL", 200, Style::Plain), None, "plain is the player's");
+        assert!(widths[0] == widths[1] && widths[2] < widths[0], "slim is narrower: {widths:?}");
+        let dots = render("RTL", 200, Style::Dots).unwrap();
+        assert!(dots.iter().all(|row| !row.contains(['⠉', '⠛', '⣿'])), "never two dots side by side: {dots:?}");
         let cut = render("Radio Paradise", 30, Style::Dots).unwrap();
-        assert!(cut[0].chars().count() <= 30 && cut[1].ends_with('⠄'), "cut short with …: {cut:?}");
+        assert!(cut[0].chars().count() <= 30, "cut short with …: {cut:?}");
     }
 
     #[test]
     fn draws_big_letters() {
-        let jazz = render("Jazz FM", 100, Style::Pixel).unwrap();
+        let jazz = render("Jazz FM", 100, Style::Large).unwrap();
         println!("{}", jazz.join("\n"));
         assert_eq!(
             jazz,
-            ["  █ ▄▀▄ ▀▀█ ▀▀█    █▀▀ █▄ ▄█", "▄ █ █▀█ ▄▀  ▄▀     █▀  █ ▀ █", " ▀  ▀ ▀ ▀▀▀ ▀▀▀    ▀   ▀   ▀"]
+            [
+                "  ▀█▀ ▄▀▀▀▄ ▀▀▀▀█ ▀▀▀▀█     █▀▀▀▀ █▄ ▄█",
+                "   █  █▄▄▄█   ▄▀    ▄▀      █▄▄▄  █ █ █",
+                "▄  █  █   █ ▄▀    ▄▀        █     █   █",
+                " ▀▀   ▀   ▀ ▀▀▀▀▀ ▀▀▀▀▀     ▀     ▀   ▀"
+            ]
         );
         assert_eq!(
-            render("Café Ölé", 100, Style::Pixel),
-            render("CAFE OLE", 100, Style::Pixel),
+            render("Café Ölé", 100, Style::Large),
+            render("CAFE OLE", 100, Style::Large),
             "capitals, no accents"
         );
-        assert_eq!(render("Радио", 100, Style::Pixel), None, "no Cyrillic");
+        assert_eq!(render("Радио", 100, Style::Large), None, "no Cyrillic");
         assert_eq!(
-            render("Jazz ★ FM", 100, Style::Pixel),
-            render("Jazz   FM", 100, Style::Pixel),
+            render("Jazz ★ FM", 100, Style::Large),
+            render("Jazz   FM", 100, Style::Large),
             "other symbols are spaces"
         );
     }
 
     #[test]
     fn cuts_long_names_short() {
-        let full = render("Christmas FM Non-stop!", 200, Style::Pixel).unwrap();
-        let cut = render("Christmas FM Non-stop!", 40, Style::Pixel).unwrap();
+        let full = render("Christmas FM Non-stop!", 200, Style::Large).unwrap();
+        let cut = render("Christmas FM Non-stop!", 40, Style::Large).unwrap();
         println!("{}", cut.join("\n"));
         assert!(full[0].chars().count() > 40 && cut[0].chars().count() <= 40);
-        assert!(cut[2].ends_with("▀ ▀ ▀"), "the …");
-        assert_eq!(cut, render("Christmas FM…", 40, Style::Pixel).unwrap(), "no space before the …");
-        assert_eq!(render("Christmas", 4, Style::Pixel), None, "no room for a letter and the …");
+        assert!(cut[3].ends_with("▀ ▀ ▀"), "the …");
+        assert_eq!(cut, render("Christmas FM…", 40, Style::Large).unwrap(), "no space before the …");
+        assert_eq!(render("Christmas", 4, Style::Large), None, "no room for a letter and the …");
     }
 }

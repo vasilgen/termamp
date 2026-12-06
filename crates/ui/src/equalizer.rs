@@ -14,11 +14,13 @@ const PEAK_FALL: f32 = 0.5;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Style {
-    /// Small bars in the player bar.
+    /// Thin bars, side by side.
     #[default]
     Bar,
-    /// A tall panel above the player bar.
+    /// Bars two columns wide, a column apart.
     Big,
+    /// Like `Big`, in lit segments, like a hi-fi's level meter.
+    Led,
     Off,
 }
 
@@ -26,15 +28,17 @@ impl Style {
     pub fn next(self) -> Self {
         match self {
             Self::Bar => Self::Big,
-            Self::Big => Self::Off,
+            Self::Big => Self::Led,
+            Self::Led => Self::Off,
             Self::Off => Self::Bar,
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Bar => "small",
-            Self::Big => "big",
+            Self::Bar => "thin",
+            Self::Big => "wide",
+            Self::Led => "led",
             Self::Off => "off",
         }
     }
@@ -113,7 +117,7 @@ mod tests {
 
     #[test]
     fn styles_cycle() {
-        assert_eq!(Style::Bar.next().next().next(), Style::Bar);
+        assert_eq!(Style::Bar.next().next().next().next(), Style::Bar);
         assert_eq!(serde_json::to_string(&Style::Big).unwrap(), "\"big\"");
     }
 }

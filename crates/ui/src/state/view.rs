@@ -1,28 +1,25 @@
-//! What's on screen (the columns, the boxes under them, the search results) and
-//! moving around them.
+//! What's on screen (the columns, the boxes, the search results in My stations' box)
+//! and moving around them.
 
 use super::*;
 
+/// The middle row's boxes, left to right.
+const MIDDLE_ROW: [usize; 3] = [RECENT, PLAYED, SIMILAR];
+
 impl State {
-    /// The columns on screen: the search results, or the Finder columns.
+    /// The Finder columns.
     pub fn view(&self) -> &[Column] {
-        match &self.results {
-            Some(results) => std::slice::from_ref(results),
-            None => &self.columns,
-        }
+        &self.columns
     }
 
     pub fn view_mut(&mut self) -> &mut [Column] {
-        match &mut self.results {
-            Some(results) => std::slice::from_mut(results),
-            None => &mut self.columns,
-        }
+        &mut self.columns
     }
 
     /// The list column in focus, as a position in [`State::view`] (whether keys act on
-    /// it, or on a box under the lists).
+    /// it, or on a box).
     pub fn focus(&self) -> usize {
-        if self.results.is_some() { 0 } else { self.focus }
+        self.focus
     }
 
     /// Where keys act: a list column, or a box under the lists.
@@ -33,16 +30,19 @@ impl State {
         }
     }
 
+    /// A column on screen. My stations' box shows the search results while there are any.
     pub fn column(&self, pane: Pane) -> Option<&Column> {
         match pane {
-            Pane::List(col) => self.view().get(col),
+            Pane::List(col) => self.columns.get(col),
+            Pane::Box(MINE) if self.results.is_some() => self.results.as_ref(),
             Pane::Box(i) => self.boxes.get(i),
         }
     }
 
     pub fn column_mut(&mut self, pane: Pane) -> Option<&mut Column> {
         match pane {
-            Pane::List(col) => self.view_mut().get_mut(col),
+            Pane::List(col) => self.columns.get_mut(col),
+            Pane::Box(MINE) if self.results.is_some() => self.results.as_mut(),
             Pane::Box(i) => self.boxes.get_mut(i),
         }
     }
@@ -137,6 +137,7 @@ impl State {
             api_top: &self.api_top,
             sort: self.sort,
             streams: self.streams(),
+            middle_row: self.middle_row,
             waiting,
         }
     }
@@ -197,9 +198,7 @@ impl State {
             return;
         }
         column.table.select(Some(row));
-        if self.results.is_none() {
-            self.open_next(col);
-        }
+        self.open_next(col);
     }
 
     /// Replaces the columns after `col` with what its selected entry opens.
@@ -215,20 +214,52 @@ impl State {
     pub(super) fn select_in(&mut self, pane: Pane, row: usize) {
         match pane {
             Pane::List(col) => self.select(col, row),
-            Pane::Box(i) => {
-                if let Some(column) = self.boxes.get_mut(i).filter(|column| row < column.len()) {
+            Pane::Box(_) => {
+                if let Some(column) = self.column_mut(pane).filter(|column| row < column.len()) {
                     column.table.select(Some(row));
                 }
             }
         }
     }
 
-    /// The boxes under the lists that are on screen, from [`crate::ui`] before it draws:
-    /// keys stay off a box that isn't (in a short or narrow window).
+    /// The boxes that are on screen, from [`crate::ui`] before it draws: keys stay off a
+    /// box that isn't (in a short or narrow window), and with no middle row Recent goes
+    /// back in the Library.
     pub fn keep_focus_on_screen(&mut self, shown: &[usize]) {
         if self.box_focus.is_some_and(|i| !shown.contains(&i)) {
             self.box_focus = None;
         }
+        let middle_row = shown.contains(&RECENT);
+        if middle_row != self.middle_row {
+            self.middle_row = middle_row;
+            self.refresh_where(|source| *source == Source::Library);
+        }
+    }
+
+    /// The letter in a box's title (`a` Library, `y` My stations, `i` Recent, `d`
+    /// Played, `r` More like this): gives that box the keys. `r` in More like this brings stations like
+    /// the one playing.
+    pub(super) fn jump(&mut self, source: Source) {
+        let boxed = match source {
+            Source::Played => PLAYED,
+            Source::Similar => SIMILAR,
+            Source::Section(Section::Favorites) => MINE,
+            Source::Section(Section::Recent) => RECENT,
+            _ => return self.focus_pane(Pane::List(0)),
+        };
+        if boxed == RECENT && !self.middle_row {
+            // In the Library, last.
+            self.select(0, Section::ALL.len());
+            return self.focus_pane(Pane::List(1));
+        }
+        if !self.hits.shows(Pane::Box(boxed)) {
+            return self.say("That box shows in a bigger window.".into());
+        }
+        if self.pane() == Pane::Box(SIMILAR) && boxed == SIMILAR {
+            self.refresh_where(|source| *source == Source::Similar);
+            self.boxes[SIMILAR].table.select(None);
+        }
+        self.focus_pane(Pane::Box(boxed));
     }
 
     /// Gives a list column or a box the keys.
@@ -240,7 +271,7 @@ impl State {
             }
             Pane::Box(i) => {
                 self.box_focus = Some(i);
-                if let Some(column) = self.boxes.get_mut(i)
+                if let Some(column) = self.column_mut(pane)
                     && column.selected().is_none()
                     && !column.is_empty()
                 {
@@ -253,8 +284,10 @@ impl State {
     /// Tab (`by` 1) or Shift-Tab (−1): from the lists to the boxes under them and back,
     /// the ones on screen.
     pub(super) fn cycle_pane(&mut self, by: isize) {
-        let mut panes = vec![Pane::List(self.focus())];
-        panes.extend([Pane::Box(PLAYED), Pane::Box(SIMILAR)].into_iter().filter(|&pane| self.hits.shows(pane)));
+        // Top to bottom: My stations, the middle row's boxes, the lists.
+        let mut panes = vec![Pane::Box(MINE)];
+        panes.extend(MIDDLE_ROW.map(Pane::Box).into_iter().filter(|&pane| self.hits.shows(pane)));
+        panes.push(Pane::List(self.focus()));
         let at = panes.iter().position(|&pane| pane == self.pane()).unwrap_or(0);
         let next = panes[(at as isize + by).rem_euclid(panes.len() as isize) as usize];
         self.focus_pane(next);
@@ -283,15 +316,11 @@ impl State {
         }
     }
 
-    /// Into the next column (Finder's →). Under the lists: to the box on the right.
+    /// → in the lists: into the next column (Finder's →). In the middle row: to the box
+    /// on the right. In My stations, nothing (keys.rs gives ← → stations there).
     pub(super) fn go_right(&mut self) {
-        if self.box_focus.is_some() {
-            if self.hits.shows(Pane::Box(SIMILAR)) {
-                self.focus_pane(Pane::Box(SIMILAR));
-            }
-            return;
-        }
-        if self.results.is_some() {
+        if let Some(i) = self.box_focus {
+            self.next_in_row(i, 1);
             return;
         }
         if self.columns[self.focus].selected().is_none() {
@@ -306,18 +335,35 @@ impl State {
     }
 
     pub(super) fn go_left(&mut self) {
-        if self.box_focus.is_some() {
-            self.focus_pane(Pane::Box(PLAYED));
+        if let Some(i) = self.box_focus {
+            self.next_in_row(i, -1);
             return;
         }
-        if self.results.is_none() {
-            self.focus = self.focus.saturating_sub(1);
+        self.focus = self.focus.saturating_sub(1);
+    }
+
+    /// From box `i` in the middle row to the one `by` to its right (or left), if shown.
+    fn next_in_row(&mut self, i: usize, by: isize) {
+        let at = MIDDLE_ROW.iter().position(|&b| b == i);
+        let next = at.and_then(|at| at.checked_add_signed(by)).and_then(|at| MIDDLE_ROW.get(at));
+        if let Some(&next) = next.filter(|&&next| self.hits.shows(Pane::Box(next))) {
+            self.focus_pane(Pane::Box(next));
         }
     }
 
     pub(super) fn focus_column(&mut self, col: usize) {
-        if self.results.is_none() && col < self.columns.len() {
+        if col < self.columns.len() {
             self.focus = col;
+        }
+    }
+
+    /// `v` (or the tick in its title): the songs played, or only the ones you liked.
+    pub(super) fn toggle_liked_only(&mut self) {
+        let liked = Source::Section(Section::Liked);
+        let source = if self.boxes[PLAYED].source == liked { Source::Played } else { liked };
+        self.boxes[PLAYED] = self.new_column(source);
+        if self.hits.shows(Pane::Box(PLAYED)) {
+            self.focus_pane(Pane::Box(PLAYED));
         }
     }
 }
