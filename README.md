@@ -20,7 +20,7 @@ Internet radio in your terminal. About 60,000 stations from [radio-browser.info]
 - **The mouse for everything:** whatever can be clicked lights up under the pointer.
 - **Themes:** Phosphor, Amber, Classic, Paper, Catppuccin and Gruvbox, or your own.
 - **Fits any window:** wide, narrow or short; smaller windows show fewer boxes.
-- **A short introduction** on the first start, with the few keys you need.
+- **A short introduction** on the first start (and after each update), with the few keys you need.
 - **Plays nearly everything:** MP3 and AAC in pure Rust; AAC+, HLS, Opus and the rest through ffmpeg. If ffmpeg isn't installed, termamp downloads a checked copy the first time a station needs it.
 
 ## Install

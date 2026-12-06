@@ -18,6 +18,9 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Every style is this many rows tall.
+pub const ROWS: usize = 4;
+
 /// How the station's name is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

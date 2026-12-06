@@ -85,7 +85,7 @@ This crate builds the `termamp` command.
 - `app.rs`: `App`, which runs everything (see [The main loop](#the-main-loop)).
 - `state.rs`: `State`, everything the screen shows, and the `Command`s it returns. How keys, clicks and events change it is split by area in `state/`:
   - `view.rs`: the columns, the boxes and moving around them. While you search, My stations' box shows the results instead (`column()` hands out the results for that box). Recent has a box of its own; when it isn't on screen (a narrow or short window), it goes back in the Library.
-  - `keys.rs` and `mouse.rs`: what each key and click does. While a popup is open (`State::modal`), keys and clicks go to it. The introduction opens on the first start, until the `welcomed` setting is saved.
+  - `keys.rs` and `mouse.rs`: what each key and click does. While a popup is open (`State::modal`), keys and clicks go to it. The introduction opens once in each build: `app::build_stamp` names the build by when the program file was written, and the `intro` setting keeps the one whose introduction you closed.
   - `library.rs`: My stations and liked songs, as you see them. Liked songs are the Played box with "liked only" ticked (`v`). (In the code and in the file `favorites.json` they're still "favorites": the name on screen changed, the data didn't.)
   - `search.rs`: searching, and the station list as it loads.
   - `playback.rs`: playing; `n` and `p` (and the player's buttons, and ← → in My stations), which go through My stations wherever you are, like a radio's tuning buttons; the volume; ffmpeg.
@@ -100,7 +100,7 @@ This crate builds the `termamp` command.
 - `bigtext.rs`: the station's name in big letters, in three styles, all four rows tall: blocks, dots, and slim dots.
 - `equalizer.rs`: the equalizer's styles (thin bars, wide bars, LED segments, off) and how its bars rise and fall.
 - `globe.rs`: the globe: projecting places onto it, turning it smoothly, and where it's day or night. The coastlines are a data file, `assets/coastline.txt`.
-- `settings.rs`: what the app remembers between runs (theme, equalizer, volume…, and whether you've seen the introduction).
+- `settings.rs`: what the app remembers between runs (theme, equalizer, volume…, and the build whose introduction you've seen).
 
 ## How a key press becomes sound
 
@@ -131,7 +131,7 @@ Why do it this way? Because `State` does no input or output, a test can press ke
 
 ## Drawing the screen
 
-ratatui redraws the whole screen each frame, from scratch, as text cells with colours. termamp's `ui::draw` works out the layout from the window's size, then draws each part. A wide window has three rows of the same height under the header. The main row, with thick borders: the player (three sixths), the search over My stations (two) and the globe (one). The middle row: Recent stations, Played and More like this, a third each. Then the Library's columns. A narrow one stacks the player, the search and My stations, and the columns; a short one shows fewer boxes.
+ratatui redraws the whole screen each frame, from scratch, as text cells with colours. termamp's `ui::draw` works out the layout from the window's size, then draws each part. A wide window has three rows under the header. The main row, two fifths of the height, with thick borders: the player (three sixths), the search over My stations (two) and the globe (one). The middle row, two fifths: Recent stations, Played and More like this, a third each. Then the Library's columns, a fifth. The player always keeps room for a station's name in big letters and its tags, even before anything plays, so the equalizer, the song and the buttons don't move when a station starts. A narrow one stacks the player, the search and My stations, and the columns, in the same 2/2/1; a short one shows fewer boxes.
 
 While drawing, it also records where the clickable things ended up (`Hits`: buttons, list rows, keys in the hint line). When you click, `State` looks the position up in `Hits` to know what you clicked.
 

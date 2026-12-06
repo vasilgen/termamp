@@ -32,9 +32,9 @@ pub(super) enum Part {
 /// window has a main row of boxes: the player three sixths, My stations two, the globe
 /// one (My stations takes its place when it's off, or the window is short). The search
 /// goes over My stations, and its results in My stations' box. A narrow one stacks
-/// them: the player, My stations under it, then the lists, with no globe and no
-/// middle row. Where the station is goes in the player when there's no
-/// globe.
+/// them, 2/2/1 as the wide one's rows: the player, My stations under it, then the
+/// lists, with no globe and no middle row. Where the station is goes in the player when
+/// there's no globe.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Top {
     /// The rows the player's box takes: in a wide window, the whole row of boxes.
@@ -54,15 +54,15 @@ impl Top {
     pub(super) fn plan(state: &State, area: Rect) -> Top {
         let search = search_rows(area.height);
         if area.width >= TOP_ROW_FROM {
-            // Under the header, three rows of the same height: the main row, the middle
-            // row (Recent, Played, More like this) and the lists; a row left over goes to
-            // the main row, a second to the lists. In a short window there's no middle
-            // row, and the main row and the lists share the height, the lists keeping
-            // at least LISTS_KEEP rows. The same for every station, and before anything
-            // plays, so nothing jumps.
+            // Under the header: two fifths for the main row, two for the middle row
+            // (Recent, Played, More like this) and one for the lists, which keep at least
+            // LISTS_KEEP rows (the middle row makes way). With no middle row, the main
+            // row and the lists share the window. The same for every station, and before
+            // anything plays, so nothing jumps.
             let room = area.height.saturating_sub(2);
             let (height, middle) = if area.height >= MIDDLE_FROM {
-                (room.div_ceil(3), room / 3)
+                let two_fifths = (room * 2 + 2) / 5;
+                (two_fifths, two_fifths.min(room.saturating_sub(two_fifths + LISTS_KEEP)))
             } else {
                 let most = area.height.saturating_sub(1 + LISTS_KEEP);
                 (area.height.div_ceil(2).min(most).saturating_sub(1).max(3), 0)
@@ -75,40 +75,31 @@ impl Top {
             let rows = player_rows(state, player, player < PLAYER_NARROW, height - 2);
             return Top { height, rows, widths: Some((player, map)), mine: 0, middle };
         }
-        // Stacked: the player two fifths, at most all its parts a row apart; the search
-        // and My stations, as many rows as it has stations, up to half of what's left;
-        // the lists the rest.
+        // Stacked, 2/2/1 as in a wide window: two fifths for the player, two for the
+        // search and My stations, one for the lists, which keep LISTS_KEEP rows when
+        // they can (My stations makes way, down to three rows of its own).
         let room = area.height.saturating_sub(2);
-        let height = (room * 2 / 5).clamp(3, PLAYER_MOST);
-        // None yet: room for what to do about it.
-        let lines = match state.library.favorites.len() {
-            0 => 5,
-            count => count as u16,
-        };
-        let stations = lines + 2 + u16::from(area.height >= ROOMY_FROM);
-        let mine = search + stations.min(room.saturating_sub(height + search) / 2).max(3);
+        let two_fifths = (room * 2 + 2) / 5;
+        let height = two_fifths.max(3);
+        let mine = two_fifths.min(room.saturating_sub(height + LISTS_KEEP)).max(search + 3);
         let rows = player_rows(state, area.width, area.width < PLAYER_NARROW, height - 2);
         Top { height, rows, widths: None, mine, middle: 0 }
     }
 }
 
-/// The player's rows in a box `width` columns wide, each with how much it matters: in a
-/// short window the least important make way, the padding first, then the song's second
-/// rows of room, the equalizer's fourth row, the song's first rows of room, then the big
-/// letters of the name. In a
-/// `narrow` window the volume has a row of its own, under the buttons.
-pub(super) fn player_parts(state: &State, width: u16, narrow: bool) -> Vec<(Part, u8)> {
+/// The player's rows, each with how much it matters: in a short window the least
+/// important make way, the padding first, then the song's second rows of room, the
+/// equalizer's fourth row, the song's first rows of room, then the big letters of the
+/// name. In a `narrow` window the volume has a row of its own, under the buttons. The
+/// name in big letters and its tags always count, playing or not, in big letters or
+/// not, so the rows under them stay where they are when a station starts.
+pub(super) fn player_parts(state: &State, narrow: bool) -> Vec<(Part, u8)> {
     use Part::*;
     let off = state.eq_style == equalizer::Style::Off;
     let eq_rows = if off { 1 } else { EQ_ROWS };
     let mut rows = vec![(Pad, 2), (Name, 20)];
-    if let Some(letters) = big_name(state, width) {
-        rows.extend(std::iter::repeat_n((NameMore, 8), letters.len() - 1));
-    }
-    if state.now.is_some() {
-        rows.push((Tags, 9));
-    }
-    rows.push((Gap, 5));
+    rows.extend(std::iter::repeat_n((NameMore, 8), bigtext::ROWS - 1));
+    rows.extend([(Tags, 9), (Gap, 5)]);
     // The equalizer keeps three rows before the song loses its room; its fourth goes early.
     rows.extend((0..eq_rows).map(|i| {
         (
@@ -137,18 +128,23 @@ pub(super) fn player_parts(state: &State, width: u16, narrow: bool) -> Vec<(Part
 /// and the buttons at the bottom.
 pub(super) fn player_rows(state: &State, width: u16, narrow: bool, budget: u16) -> Vec<Part> {
     let budget = usize::from(budget);
-    let mut rows = player_parts(state, width, narrow);
-    let letters = rows.iter().filter(|(part, _)| *part == Part::NameMore).count();
+    let mut rows = player_parts(state, narrow);
     while rows.len() > budget {
         // The last of the least important.
         let least = rows.iter().enumerate().rev().min_by_key(|(_, (_, matters))| *matters).map_or(0, |(i, _)| i);
         rows.remove(least);
     }
-    // Big letters need all their rows: with some gone, the name is in plain letters.
-    if rows.iter().filter(|(part, _)| *part == Part::NameMore).count() < letters {
-        rows.retain(|(part, _)| *part != Part::NameMore);
-    }
     let mut rows: Vec<Part> = rows.into_iter().map(|(part, _)| part).collect();
+    // What isn't there leaves its rows spare: big letters need all their rows (with
+    // some gone, or a name the font can't draw, or the greeting, it's plain letters),
+    // and there are no tags before anything plays.
+    let more = rows.iter().filter(|part| **part == Part::NameMore).count();
+    if big_name(state, width).is_none_or(|letters| letters.len() != more + 1) {
+        rows.retain(|part| *part != Part::NameMore);
+    }
+    if state.now.is_none() {
+        rows.retain(|part| *part != Part::Tags);
+    }
     // The name and its tags at the top, the buttons at the bottom; what's spare between.
     let spare = budget - rows.len();
     let top =

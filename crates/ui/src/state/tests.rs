@@ -45,8 +45,14 @@ pub fn sample_index() -> Index {
 pub fn loaded() -> State {
     let mut state = State::new(0.6, true, Vec::new(), Vec::new());
     let Command::Run(Job::Search { generation, .. }) = state.start().remove(0) else { panic!() };
+    on_top_stations(&mut state);
     state.on_results(generation, Ok(vec![station("a"), station("b"), station("c")]));
     state
+}
+
+/// The tests browse Top stations; the Library opens on Genres.
+pub fn on_top_stations(state: &mut State) {
+    state.select(0, Section::ALL.iter().position(|&section| section == Section::Top).unwrap());
 }
 
 pub fn names(column: &Column) -> Vec<String> {
@@ -144,6 +150,7 @@ fn letters_give_the_boxes_the_keys() {
 fn more_like_this_stays_while_you_try_its_stations() {
     let mut state = State::new(0.6, true, Vec::new(), Vec::new());
     state.start();
+    on_top_stations(&mut state);
     state.on_index(sample_index());
     all_boxes_shown(&mut state);
     let now = Instant::now();
@@ -182,10 +189,10 @@ fn starts_on_my_stations_when_there_are_some() {
     state.start();
     assert_eq!(state.pane(), Pane::Box(MINE));
     assert_eq!(state.selected_station().unwrap().name, "fav");
-    assert_eq!(state.columns[1].source, Source::Section(Section::Top), "the lists below: nothing played yet");
+    assert_eq!(state.columns[1].source, Source::Section(Section::Genres), "the lists below: Genres");
     let mut state = State::new(0.6, true, vec![station("fav")], vec![station("played")]);
     state.start();
-    assert_eq!(state.columns[1].source, Source::Section(Section::Top), "Recent has a box of its own");
+    assert_eq!(state.columns[1].source, Source::Section(Section::Genres), "Recent has a box of its own");
     assert_eq!(state.boxes[RECENT].len(), 1);
 }
 
@@ -392,7 +399,7 @@ fn remembers_theme_equalizer_and_volume() {
         theme: Some("gruvbox".into()),
         equalizer: equalizer::Style::Big,
         volume: Some(0.3),
-        welcomed: true,
+        intro: Some(String::new()), // seen in this build: a test's
         ..Settings::default()
     };
     state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
@@ -453,6 +460,7 @@ fn fetches_weather_for_you_and_the_station() {
     state.apply_config(Config::default(), Some("Sofia".into()));
     let start = Instant::now();
     assert!(state.start().contains(&Command::Run(Job::Locate("Sofia".into()))), "your city from the time zone");
+    on_top_stations(&mut state);
     state.places.on_located(
         Ok(Some(Place {
             name: "Sofia".into(),

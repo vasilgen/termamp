@@ -17,8 +17,9 @@ pub struct Settings {
     pub map: globe::MapStyle,
     /// How the station's name is drawn.
     pub title: bigtext::Style,
-    /// The introduction was seen: it opens on the first start only.
-    pub welcomed: bool,
+    /// The build whose introduction was seen last: a new build shows it again (see
+    /// `app::build_stamp`).
+    pub intro: Option<String>,
 }
 
 #[cfg(test)]
@@ -39,7 +40,7 @@ mod tests {
             best_streams: true,
             map: globe::MapStyle::Off,
             title: bigtext::Style::Dots,
-            welcomed: true,
+            intro: Some("1765000000".into()),
         };
         save_json(&path, &settings).unwrap();
         assert_eq!(load_json::<Settings>(&path), settings);

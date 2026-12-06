@@ -104,8 +104,6 @@ const ROOMY_FROM: u16 = 32;
 const TOP_ROW_FROM: u16 = 120;
 /// A player narrower than this puts the volume on a row of its own, under the buttons.
 const PLAYER_NARROW: u16 = 52;
-/// In a narrow window, the most rows the player takes: all its parts, a row apart.
-const PLAYER_MOST: u16 = 19;
 /// The least map worth drawing, in rows.
 const MAP_ROWS_MIN: u16 = 5;
 /// The volume bar's cells (each 5%), and the fewest it's drawn with.
@@ -116,8 +114,8 @@ const BUTTONS_WIDTH: u16 = 4 + 1 + 10 + 1 + 4;
 /// The lists keep at least this many rows (borders included).
 const LISTS_KEEP: u16 = 8;
 /// From this many rows a wide window has a middle row (Recent, Played, More like this),
-/// as tall as the main row and the lists. In a shorter window it's left out, and the main
-/// row and the lists share the window evenly.
+/// as tall as the main row. In a shorter window it's left out, and the main row and the
+/// lists share the window evenly.
 const MIDDLE_FROM: u16 = 36;
 /// The equalizer, across the player's width, this tall in every style.
 const EQ_ROWS: u16 = 4;

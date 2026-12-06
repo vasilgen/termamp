@@ -240,8 +240,12 @@ pub struct State {
     /// Whether the middle row (Recent, Played, More like this) is on screen: without
     /// it, as in a narrow or short window, Recent goes back in the Library.
     middle_row: bool,
-    /// The introduction, open on the first start until a key or a click closes it.
+    /// The introduction, open on the first start of each build until a key or a click
+    /// closes it.
     pub intro: bool,
+    /// This build, from `App` (see `app::build_stamp`): the introduction opens once in
+    /// each. A test's is empty.
+    pub build: String,
     /// Search results, shown instead of the columns while there's a search.
     pub results: Option<Column>,
     /// Online results in their natural order, for re-sorting.
@@ -315,6 +319,7 @@ impl State {
             box_focus: None,
             middle_row: true,
             intro: false,
+            build: String::new(),
             focus: 0,
             results: None,
             online_results: Vec::new(),
@@ -370,7 +375,7 @@ impl State {
         self.title_style = settings.title;
         self.map_style = settings.map;
         self.best_streams = settings.best_streams;
-        self.intro = !settings.welcomed;
+        self.intro = settings.intro.as_deref() != Some(self.build.as_str());
         if let Some(volume) = settings.volume {
             self.volume = volume.clamp(0.0, 1.0);
         }
@@ -390,7 +395,7 @@ impl State {
             volume: Some(self.volume),
             best_streams: self.best_streams,
             map: self.map_style,
-            welcomed: !self.intro,
+            intro: (!self.intro).then(|| self.build.clone()),
         }
     }
 
@@ -399,9 +404,9 @@ impl State {
         self.popup.is_some() || self.intro || self.help || self.song_menu.is_some() || self.qr.is_some()
     }
 
-    /// Opens on My stations (it's what you come back for); the lists below on Top
-    /// stations, which load online while the station list downloads. With no stations
-    /// of your own yet, the lists have the keys.
+    /// Opens on My stations (it's what you come back for); the lists below on Genres,
+    /// which fill in once the station list is ready. With no stations of your own yet,
+    /// the lists have the keys.
     pub fn start(&mut self) -> Vec<Command> {
         let library = self.new_column(Source::Library);
         self.columns = vec![library];
@@ -412,8 +417,7 @@ impl State {
             self.new_column(mine),
             self.new_column(recent),
         ];
-        let row = Section::ALL.iter().position(|&s| s == Section::Top).unwrap_or(0);
-        self.select(0, row);
+        self.select(0, 0); // Genres
         self.focus = 1;
         if !self.columns[1].is_empty() {
             self.select(1, 0);

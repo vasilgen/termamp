@@ -81,6 +81,7 @@ impl App {
         let mut state = State::new(engine.volume(), engine.ffmpeg().is_some(), favorites, recent);
         state.library.liked = liked;
         state.library.played = played;
+        state.build = build_stamp();
         state.apply_settings(&settings, themes, depth);
         state.apply_config(config, timezone_city);
         state.places.towns = files::load_towns(&paths.towns);
@@ -272,4 +273,15 @@ impl App {
         }
         false
     }
+}
+
+/// This build, so the introduction opens once in each: when the program file was
+/// written (a new build, or an update, writes a new one), or else the version.
+fn build_stamp() -> String {
+    std::env::current_exe()
+        .and_then(|path| path.metadata())
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or_else(|| env!("CARGO_PKG_VERSION").to_string(), |since| since.as_secs().to_string())
 }
