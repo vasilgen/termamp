@@ -14,7 +14,7 @@ Internet radio in your terminal. About 60,000 stations from [radio-browser.info]
 - **One entry per station,** with its best stream.
 - **Now playing, Winamp-style:** the name in big letters, the song, a live equalizer, and a globe with the station's town, local time and weather.
 - **Played and Liked songs:** every song you've heard, newest first. Like one with ♡, and look it up in Spotify, YouTube or Apple Music.
-- **Take it with you:** press `c` for a QR code. Scan it with your phone's camera and the station plays on your phone, at [termamp.com](https://termamp.com/session), with play, pause, previous and next. In Favorites, `c` takes all your favorites. No account and nothing stored: the stations travel inside the link.
+- **Take it with you:** press `c` for a QR code. Scan it with your phone's camera and the station plays on your phone, at [termamp.com](https://termamp.com), with play, pause, previous and next. In Favorites, `c` takes all your favorites. No account and nothing stored: the stations travel inside the link.
 - **More like this:** stations that share the playing station's genres and tags.
 - **The mouse for everything:** whatever can be clicked lights up under the pointer.
 - **Themes:** Phosphor, Amber, Classic, Paper, Catppuccin and Gruvbox, or your own.
@@ -85,7 +85,7 @@ Favorites, Recent, Played, Liked songs and settings are plain JSON files in `~/L
 - **`crates/audio`:** plays a stream with symphonia or ffmpeg, through rodio, and feeds the equalizer.
 - **`crates/app`:** everything but the screen: your favorites and songs, settings, the weather and towns, and the work done in the background.
 - **`crates/ui`:** the terminal app: what's on screen, and how keys and clicks change it.
-- **`web/`:** the page phones open from the QR codes: one static HTML file, published on GitHub Pages.
+- **`web/`:** the website, [termamp.com](https://termamp.com): the home page, and the player phones open from the QR codes. Static files, published on GitHub Pages.
 
 Threads and channels, no async. `cargo test --workspace` runs the tests. New to the code? [DOCS.md](DOCS.md) explains how it fits together, from the start.
 

@@ -1,5 +1,5 @@
 //! Links that take stations to your phone: `https://termamp.com/session#…`, which opens a
-//! small player (the page is `web/session.html` in this repository).
+//! small player (the page is `web/session/index.html` in this repository).
 //!
 //! The part after `#` holds the stations' radio-browser IDs. Browsers never send that
 //! part to the server, so the server only hands out the same page to everyone: nothing

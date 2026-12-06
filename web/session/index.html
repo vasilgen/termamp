@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://*.api.radio-browser.info; img-src https: data:; media-src https: http: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self'; connect-src https://*.api.radio-browser.info; img-src 'self' https: data:; media-src https: http: blob:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0b0f0c">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
 <title>termamp</title>
 <!--
   termamp's player for phones. The terminal app (press c) shows a QR code of a link to
@@ -13,90 +16,13 @@
   radio-browser IDs, 16 bytes each in base64url (see crates/app/src/share.rs). Browsers
   never send that part to the server, so this page is the same file for everyone and
   nothing is stored anywhere. It looks the stations up on radio-browser.info and plays
-  them here, in the phone's browser.
+  them here, in the phone's browser. Its look is in ../style.css, shared with the home page.
   Icons: Feather (https://feathericons.com), MIT licence.
 -->
-<style>
-  :root {
-    color-scheme: dark;
-    --page: #0b0f0c;
-    --raised: #131c16;
-    --text: #e2efe5;
-    --weak: #a3bfab;
-    --accent: #39ff78;
-    --on-accent: #04180a;
-    --line: #2a4433;
-    --control: #4a7556;
-    --hover: rgb(57 255 120 / 0.08);
-    --press: rgb(57 255 120 / 0.16);
-    --warn: #f0c85a;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--page);
-    color: var(--text);
-    font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  }
-  main {
-    max-width: 36rem;
-    margin: 0 auto;
-    padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
-  }
-  header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 16px; color: var(--weak); }
-  header strong { color: var(--text); }
-  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  a { color: var(--accent); }
-
-  /* What's playing, and the buttons. */
-  #now { background: var(--raised); border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin-bottom: 32px; }
-  .station { display: flex; gap: 16px; align-items: center; }
-  #now .logo { width: 64px; height: 64px; font-size: 20px; }
-  #now-name { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; }
-  .details { color: var(--weak); font-size: 14px; }
-  #now-status { margin: 16px 0 0; color: var(--weak); min-height: 24px; }
-  #now-state.problem { color: var(--warn); }
-  .controls { display: flex; gap: 16px; align-items: center; margin-top: 24px; }
-  .controls button { display: grid; place-items: center; border-radius: 50%; }
-  .skip { width: 56px; height: 56px; border: 2px solid var(--accent); color: var(--accent); }
-  .skip:hover { background: var(--hover); }
-  .skip:active { background: var(--press); }
-  #toggle { width: 72px; height: 72px; background: var(--accent); color: var(--on-accent); }
-  #toggle:hover { filter: brightness(1.1); }
-  #toggle:active { filter: brightness(0.9); }
-  svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  #toggle svg { width: 28px; height: 28px; }
-
-  /* The stations. */
-  h2 { font-size: 14px; font-weight: 400; color: var(--weak); margin: 0 0 8px; }
-  ol { list-style: none; margin: 0; padding: 0; }
-  li + li { margin-top: 8px; }
-  li button {
-    width: 100%; min-height: 56px; padding: 8px 12px; text-align: left;
-    display: flex; gap: 12px; align-items: center;
-    border: 1px solid var(--control); border-radius: 8px;
-  }
-  li button:hover { background: var(--hover); }
-  li button:active { background: var(--press); }
-  /* The station in the box above: a thicker border as well as the colour. */
-  li button[aria-current="true"] { border-color: var(--accent); border-left-width: 4px; padding-left: 9px; }
-  .name { display: block; overflow-wrap: anywhere; }
-  .playing { color: var(--accent); font-size: 14px; }
-  .logo {
-    flex: none; width: 40px; height: 40px; border-radius: 8px; overflow: hidden;
-    display: grid; place-items: center; background: var(--line); color: var(--text); font-weight: 700;
-  }
-  .logo img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
-  #message { color: var(--weak); }
-  #message p { margin: 0 0 16px; }
-  footer { margin-top: 32px; color: var(--weak); font-size: 14px; }
-  [hidden] { display: none !important; }
-</style>
 </head>
 <body>
 <main>
-  <header><strong>◉ termamp</strong><span>on your phone</span></header>
+  <header class="top"><a class="brand" href="../">◉ termamp</a><span>on your phone</span></header>
 
   <section id="now" hidden aria-label="Now playing">
     <div class="station">

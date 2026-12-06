@@ -75,7 +75,7 @@ The first three know nothing about the screen: they never use ratatui. That keep
 - `places.rs`: `Places`: where you are, the weather there and where the station is, and the station's town. It decides what to fetch and when (weather stays fresh for 15 minutes; OpenStreetMap gets at most one request a second), and keeps the answers.
 - `jobs.rs`: `Jobs` runs slow work on threads: searches, downloading the station list and ffmpeg, the weather, towns, opening a song in Spotify or YouTube. `Job` is the work to do; `Done` is what comes back.
 - `config.rs`: `config.toml`, the settings you write by hand (your city, units, 12- or 24-hour clock).
-- `share.rs`: the links that take stations to your phone (see [The phone page](#the-phone-page)).
+- `share.rs`: the links that take stations to your phone (see [The website and the phone page](#the-website-and-the-phone-page)).
 
 ### `crates/ui`: the terminal app
 
@@ -135,14 +135,14 @@ ratatui redraws the whole screen each frame, from scratch, as text cells with co
 
 While drawing, it also records where the clickable things ended up (`Hits`: buttons, list rows, keys in the hint line). When you click, `State` looks the position up in `Hits` to know what you clicked.
 
-## The phone page
+## The website and the phone page
 
 Press `c` and termamp shows a QR code. Scanning it opens a small player on the phone: the station's name and logo, play and pause, previous and next, and controls on the lock screen. In Favorites, `c` takes all your favorites (as many as fit the window).
 
 There's no server of ours behind it, and nothing is stored. Here's how:
 
 1. **The link carries the stations.** `share.rs` writes each station's radio-browser ID (16 bytes) one after the other, in base64url, after a `#`: `https://termamp.com/session#0aVNLmI-SXCrETX3tWxeww`. That's 22 characters a station.
-2. **The server never sees them.** Browsers keep the part after `#` to themselves. So termamp.com only hands out one fixed file, `web/session.html`, the same for everyone. It's published with GitHub Pages (`.github/workflows/pages.yml`).
+2. **The server never sees them.** Browsers keep the part after `#` to themselves. So termamp.com only hands out one fixed file, `web/session/index.html`, the same for everyone.
 3. **The page does the rest, on the phone.** Its script reads the IDs after the `#`, looks the stations up on radio-browser.info (which allows web pages to ask), and plays them with the browser's own audio player.
 
 Some limits come with the browser:
@@ -151,7 +151,16 @@ Some limits come with the browser:
 - HLS streams play only where the browser supports HLS (Safari does).
 - The link holds the stations as they were when you scanned it. Add a favorite later, and scan again.
 
-The page is plain HTML, CSS and JavaScript in one file: no framework and no build step. To try it locally, serve the folder (`python3 -m http.server -d web`) and open `http://localhost:8000/session.html#` followed by the part after `#` of a link termamp shows.
+The whole website is the `web/` folder:
+
+- `index.html`: the home page, termamp.com. Plain HTML, no script.
+- `session/index.html`: the phone player, termamp.com/session. HTML with its script inside.
+- `style.css`: the look both pages share, in the colours of termamp's Phosphor theme.
+- `favicon.svg`: the icon in the browser tab.
+
+There's no framework and no build step: what's in the folder is what's published. On every push to `main` that changes `web/`, GitHub Actions publishes it on GitHub Pages (`.github/workflows/pages.yml`).
+
+To try the site on your computer, serve the folder with `python3 -m http.server -d web` and open `http://localhost:8000`. For the player, open `http://localhost:8000/session#` followed by the part after `#` of a link termamp shows.
 
 ## Your files
 

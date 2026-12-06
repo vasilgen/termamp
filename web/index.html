@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0b0f0c">
+<title>termamp: internet radio in your terminal</title>
+<meta name="description" content="About 60,000 internet radio stations in your terminal, with a Winamp-style player, a live equalizer and a globe. Free and open source.">
+<meta property="og:title" content="termamp: internet radio in your terminal">
+<meta property="og:description" content="About 60,000 stations from around the world, with a Winamp-style player, a live equalizer and a globe. Free and open source.">
+<meta property="og:url" content="https://termamp.com/">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<!-- termamp's home page. Plain HTML, no script; the look is in style.css. -->
+</head>
+<body>
+<main>
+  <header class="top">
+    <a class="brand" href="./">◉ termamp</a>
+    <a class="end" href="https://github.com/vasilgen/termamp-rust">GitHub</a>
+  </header>
+
+  <section class="hero">
+    <h1>Internet radio in your terminal</h1>
+    <p class="lead">About 60,000 stations from around the world, by genre and country. A Winamp-style player with a live equalizer, and a globe that turns to each station. Free and open source.</p>
+    <div class="actions">
+      <a class="button primary" href="#install">Install termamp</a>
+      <a class="button secondary" href="https://github.com/vasilgen/termamp-rust">See the code on GitHub</a>
+    </div>
+  </section>
+
+  <section class="part" aria-labelledby="features">
+    <h2 id="features">What it does</h2>
+    <ul>
+      <li><strong>Favorites first.</strong> Star a station with <kbd>f</kbd>, and play your first nine with <kbd>1</kbd>–<kbd>9</kbd>.</li>
+      <li><strong>Browse or search.</strong> Genres and countries in columns, or search by name, typos forgiven.</li>
+      <li><strong>Now playing.</strong> The station's name in big letters, the song, a live equalizer, and a globe with the station's town, time and weather.</li>
+      <li><strong>Songs you've heard.</strong> Every song, newest first. Like one and look it up in Spotify, YouTube or Apple Music.</li>
+      <li><strong>Your way.</strong> Six themes or your own, the keyboard or the mouse, any window size.</li>
+      <li><strong>Plays nearly everything.</strong> MP3 and AAC in pure Rust, the rest through ffmpeg, which termamp fetches when a station needs it.</li>
+    </ul>
+  </section>
+
+  <section class="part" aria-labelledby="phone">
+    <h2 id="phone">Take your stations to your phone</h2>
+    <ol>
+      <li>In termamp, press <kbd>c</kbd> on a station. In Favorites, <kbd>c</kbd> takes all of them.</li>
+      <li>Scan the code with your phone's camera.</li>
+      <li>They play right here, on termamp.com, with play, pause, previous and next, on the lock screen too.</li>
+    </ol>
+    <p class="note">No app, no account, nothing stored: the stations travel inside the link.</p>
+  </section>
+
+  <section class="part" aria-labelledby="install">
+    <h2 id="install">Install</h2>
+    <p>An early version: it runs on macOS, built from source with <a href="https://rustup.rs">Rust</a> 1.88 or newer. Builds for Linux and Windows are on the way.</p>
+<pre><code>git clone https://github.com/vasilgen/termamp-rust
+cd termamp-rust
+cargo install --path crates/ui
+termamp</code></pre>
+    <p>In termamp, <kbd>?</kbd> shows all the keys. For the options, see the <a href="https://github.com/vasilgen/termamp-rust#readme">README on GitHub</a>.</p>
+  </section>
+
+  <footer>
+    <p><strong>Made with Claude.</strong> Claude, Anthropic's AI, writes most of the code; the maintainer decides what to build, then reviews, tests and commits it.</p>
+    <p>MIT licence · Stations from <a href="https://www.radio-browser.info">radio-browser.info</a> · <a href="https://github.com/vasilgen/termamp-rust">Source on GitHub</a></p>
+  </footer>
+</main>
+</body>
+</html>

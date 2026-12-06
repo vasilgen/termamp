@@ -1,5 +1,5 @@
-# Publishes web/ on GitHub Pages: the page phones open from termamp's QR codes
-# (https://termamp.com/session). Static files only: there's no server.
+# Publishes web/ on GitHub Pages: termamp.com, the home page and the player phones open
+# from termamp's QR codes (termamp.com/session). Static files only: there's no server.
 name: Pages
 
 on:
