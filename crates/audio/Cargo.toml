@@ -1,5 +1,5 @@
 [package]
-name = "radio-audio"
+name = "termamp-audio"
 description = "Decoding radio streams with symphonia (pure Rust) or ffmpeg, and playing them; getting ffmpeg"
 version.workspace = true
 edition.workspace = true
@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-radio-core.workspace = true
+termamp-core.workspace = true
 anyhow.workspace = true
 symphonia.workspace = true
 rodio.workspace = true

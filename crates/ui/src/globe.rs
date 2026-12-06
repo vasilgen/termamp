@@ -1,6 +1,7 @@
 //! The globe in the Now playing panel, which turns to each new station. Pure geometry;
 //! drawing is in [`crate::ui`].
 
+use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -81,6 +82,20 @@ impl Turn {
     }
 }
 
+/// The coastline points (longitude, latitude), from `assets/coastline.txt`: they run on
+/// from one coast to the next.
+pub fn coastline() -> &'static [(f64, f64)] {
+    static POINTS: LazyLock<Vec<(f64, f64)>> = LazyLock::new(|| {
+        let text = include_str!("../assets/coastline.txt");
+        let point = |line: &str| {
+            let (longitude, latitude) = line.split_once(' ')?;
+            Some((longitude.parse().ok()?, latitude.parse().ok()?))
+        };
+        text.lines().filter(|line| !line.starts_with('#')).filter_map(point).collect()
+    });
+    &POINTS
+}
+
 /// Where a place shows on a globe facing `view`, with the globe's radius 1 and north
 /// up (an orthographic projection). None if it's on the far side.
 pub fn project(view: View, longitude: f64, latitude: f64) -> Option<(f64, f64)> {
@@ -129,6 +144,14 @@ mod tests {
         assert_eq!(serde_json::from_str::<MapStyle>("\"flat\"").unwrap(), MapStyle::Globe);
         assert_eq!(serde_json::to_string(&MapStyle::Globe).unwrap(), "\"globe\"");
         assert_eq!(MapStyle::Globe.next().next(), MapStyle::Globe, "on and off");
+    }
+
+    #[test]
+    fn reads_the_coastlines() {
+        let points = coastline();
+        assert_eq!(points.len(), 5125);
+        assert_eq!(points[0], (-163.7128, -78.5956));
+        assert!(points.iter().all(|(lon, lat)| lon.abs() <= 180.0 && lat.abs() <= 90.0));
     }
 
     #[test]

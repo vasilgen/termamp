@@ -1,4 +1,4 @@
-//! The parts of term.fm that have nothing to do with the screen or the speakers: the
+//! The parts of termamp that have nothing to do with the screen or the speakers: the
 //! station directory, the local index of every station, and the web services for the
 //! weather and town names.
 //!
@@ -31,4 +31,4 @@ pub mod weather;
 pub use station::Station;
 
 /// Sent with every request: radio-browser asks apps to say who they are.
-pub const USER_AGENT: &str = concat!("term.fm/", env!("CARGO_PKG_VERSION"));
+pub const USER_AGENT: &str = concat!("termamp/", env!("CARGO_PKG_VERSION"));

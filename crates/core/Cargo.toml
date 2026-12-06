@@ -1,5 +1,5 @@
 [package]
-name = "radio-core"
+name = "termamp-core"
 description = "Internet radio building blocks: radio-browser.info client, playlists, ICY titles"
 version.workspace = true
 edition.workspace = true

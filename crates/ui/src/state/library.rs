@@ -1,0 +1,214 @@
+//! Favorites and songs: adding, removing, undo and reordering; liking songs and
+//! looking them up.
+
+use super::*;
+
+impl State {
+    pub(super) fn toggle_favorite(&mut self, station: StationRef) -> Vec<Command> {
+        let name = station.display_name().to_string();
+        if self.library.toggle_favorite(station) {
+            let number = self.library.favorites.len();
+            self.say(if number <= 9 {
+                format!("★ Added “{name}”. Press {number} to play it from anywhere.")
+            } else {
+                format!("★ Added “{name}” to favorites.")
+            });
+        } else {
+            self.say(format!("Removed “{name}” from favorites. Press u to undo."));
+        }
+        self.refresh_where(|source| matches!(source, Source::Library) || source.is_favorites());
+        vec![Command::SaveFavorites]
+    }
+
+    pub(super) fn undo_remove(&mut self) -> Vec<Command> {
+        match self.library.undo() {
+            Undone::Nothing => self.say("Nothing to undo.".into()),
+            Undone::AlreadyBack => {}
+            Undone::Song(song) => {
+                self.say(format!("♥ “{}” is back in liked songs.", song.title));
+                self.refresh_liked();
+                return vec![Command::SaveLiked];
+            }
+            Undone::Favorite(station) => {
+                self.say(format!("★ “{}” is back in favorites.", station.display_name()));
+                self.refresh_where(|source| matches!(source, Source::Library) || source.is_favorites());
+                return vec![Command::SaveFavorites];
+            }
+        }
+        Vec::new()
+    }
+
+    /// Moves the selected favorite up or down the list.
+    pub(super) fn move_favorite(&mut self, by: isize) -> Vec<Command> {
+        let in_favorites = self.focused().is_some_and(|column| column.source.is_favorites());
+        if !in_favorites || self.sort != Sort::Natural {
+            self.say("Reorder in Favorites, sorted by your order (s).".into());
+            return Vec::new();
+        }
+        let Some(row) = self.focused().and_then(Column::selected) else { return Vec::new() };
+        if !self.library.move_favorite(row, by) {
+            return Vec::new();
+        }
+        self.refresh_where(Source::is_favorites); // the cursor follows the station
+        vec![Command::SaveFavorites]
+    }
+
+    pub(super) fn play_favorite(&mut self, number: usize) -> Vec<Command> {
+        match self.library.favorites.get(number).cloned() {
+            Some(station) => {
+                let stations = self.library.favorites.clone();
+                self.queue = Some(Queue { source: Source::Section(Section::Favorites), stations, at: number });
+                self.play(station)
+            }
+            None => {
+                self.say(format!("No favorite #{} yet. Press f on a station to add it.", number + 1));
+                Vec::new()
+            }
+        }
+    }
+
+    pub(super) fn cycle_sort(&mut self) {
+        self.sort = self.sort.next();
+        self.refresh_where(|source| {
+            !matches!(
+                source,
+                Source::Library
+                    | Source::Section(Section::Countries | Section::Genres | Section::Tags)
+                    | Source::Country(_)
+                    | Source::Genre(_)
+            )
+        });
+        let label = self.focused().map_or("", |column| self.sort.label(&column.source));
+        self.say(format!("Sorted {label}."));
+    }
+
+    /// Every stream of each station, or only the best one.
+    pub(super) fn toggle_best_streams(&mut self) -> Vec<Command> {
+        self.best_streams = !self.best_streams;
+        self.refresh();
+        if let Some(results) = &mut self.results
+            && self.index.is_none()
+        {
+            // Online results (before the station list is ready) can't be grouped.
+            results.resort(&self.online_results, self.sort);
+        }
+        let hidden = self.index.as_ref().map(|index| index.count(Streams::All) - index.count(self.streams()));
+        self.say(match (self.best_streams, hidden) {
+            (true, Some(hidden)) => {
+                format!("Best stream of each station: {} extra streams hidden. b shows them all.", thousands(hidden))
+            }
+            (true, None) => "Best stream of each station, once the station list is ready. b shows them all.".into(),
+            (false, _) => "Every stream of each station. b shows only the best.".into(),
+        });
+        vec![Command::SaveSettings]
+    }
+
+    pub fn is_liked(&self, title: &str) -> bool {
+        self.library.is_liked(title)
+    }
+
+    /// The song on air, if the station says what it is.
+    pub fn song_playing(&self) -> Option<&str> {
+        let now = self.now.as_ref().filter(|now| now.playback.is_active())?;
+        now.title.as_deref().map(str::trim).filter(|title| !title.is_empty())
+    }
+
+    /// The song under the cursor, in Liked songs or the songs played.
+    pub(super) fn selected_song(&self) -> Option<&Song> {
+        let column = self.focused()?;
+        column.song_at(column.selected()?)
+    }
+
+    /// `L`: likes the song under the cursor (in Liked songs or the songs played), or
+    /// else the song playing; unlikes it if it's liked already.
+    pub(super) fn toggle_like(&mut self) -> Vec<Command> {
+        let song = match self.selected_song() {
+            Some(song) => song.clone(),
+            None => {
+                let (Some(title), Some(now)) = (self.song_playing(), &self.now) else {
+                    self.say("No song to like: this station doesn't say what's playing.".into());
+                    return Vec::new();
+                };
+                Song::on(&now.station, title, self.now_unix)
+            }
+        };
+        if self.is_liked(&song.title) {
+            return self.unlike(&song.title);
+        }
+        let title = song.title.clone();
+        self.library.like(Song { at: self.now_unix, ..song });
+        self.say(format!(
+            "♥ Liked “{title}”. Find it in Liked songs; o looks it up on Spotify, YouTube or Apple Music."
+        ));
+        self.refresh_liked();
+        vec![Command::SaveLiked]
+    }
+
+    pub(super) fn unlike(&mut self, title: &str) -> Vec<Command> {
+        let Some(song) = self.library.unlike(title) else { return Vec::new() };
+        self.say(format!("Unliked “{}”. Press u to undo.", song.title));
+        self.refresh_liked();
+        vec![Command::SaveLiked]
+    }
+
+    pub(super) fn refresh_liked(&mut self) {
+        // The songs played show which are liked, with a heart.
+        self.refresh_where(|source| matches!(source, Source::Library | Source::Played) || source.is_liked());
+    }
+
+    /// A new song on the station playing: it goes at the top of the songs played.
+    pub(super) fn record_played(&mut self, title: &str) -> Vec<Command> {
+        let Some(now) = &self.now else { return Vec::new() };
+        if !self.library.heard(&now.station, title, self.now_unix) {
+            return Vec::new();
+        }
+        self.refresh_where(|source| *source == Source::Played);
+        vec![Command::SavePlayed]
+    }
+
+    /// `c`: a QR code that opens a player on your phone. In Favorites, all of them;
+    /// elsewhere the selected station, or the one playing; with neither, your favorites.
+    pub(super) fn share(&mut self) {
+        let in_favorites = self.focused().is_some_and(|column| column.source.is_favorites());
+        let stations = match self.target_station() {
+            Some(station) if !in_favorites => vec![station],
+            _ => self.library.favorites.clone(),
+        };
+        if stations.is_empty() {
+            self.say("Select a station first, then press c.".into());
+        } else {
+            self.qr = Some(stations);
+        }
+    }
+
+    /// `o`: asks where to look the song up (Spotify, YouTube or Apple Music): the liked
+    /// song under the cursor, or the one playing.
+    pub(super) fn open_song_menu(&mut self) -> Vec<Command> {
+        let title = match self.selected_song() {
+            Some(song) => Some(song.title.clone()),
+            None => self.song_playing().map(str::to_string),
+        };
+        let Some(title) = title else {
+            self.say("No song to look up: pick a liked song, or play a station that says what's on.".into());
+            return Vec::new();
+        };
+        self.song_menu = Some(title);
+        Vec::new()
+    }
+
+    /// A key in the menu `o` opens: s, y or a looks the song up there; esc closes it.
+    /// Other keys do nothing while it's open.
+    pub(super) fn on_song_menu_key(&mut self, key: KeyEvent) -> Vec<Command> {
+        let service = match key.code {
+            KeyCode::Char(ch) => Service::ALL.into_iter().find(|service| service.key() == ch.to_ascii_lowercase()),
+            _ => None,
+        };
+        let closes = matches!(key.code, KeyCode::Esc | KeyCode::Char('q' | 'o'));
+        if service.is_none() && !closes {
+            return Vec::new();
+        }
+        let (Some(title), Some(service)) = (self.song_menu.take(), service) else { return Vec::new() };
+        self.say(format!("Looking up “{title}” on {}…", service.name()));
+        vec![Command::Run(Job::OpenSong { service, query: song_query(&title) })]
+    }
+}

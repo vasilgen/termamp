@@ -1,6 +1,6 @@
 //! The equalizer's motion: bars jump up with the music and fall back slowly, and
 //! small marks remember recent peaks for a moment. The levels come from
-//! [`radio_audio::spectrum`]; this part only animates them.
+//! [`termamp_audio::spectrum`]; this part only animates them.
 
 use serde::{Deserialize, Serialize};
 

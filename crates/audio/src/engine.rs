@@ -19,10 +19,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
-use radio_core::icy::IcyReader;
-use radio_core::stream::{self, OpenStream, Opened};
-use radio_core::{Station, media};
 use rodio::buffer::SamplesBuffer;
+use termamp_core::icy::IcyReader;
+use termamp_core::stream::{self, OpenStream, Opened};
+use termamp_core::{Station, media};
 
 use crate::ffmpeg::{self, FfmpegDecoder, Input, Killer};
 use crate::native::{NativeDecoder, Unsupported};

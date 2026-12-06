@@ -1,13 +1,13 @@
 //! `config.toml`: settings you write by hand. The app reads it at start and never
-//! changes it (what the app changes itself is in `settings.json`, see [`crate::store`]).
+//! changes it (what the app changes itself is in `settings.json`, see [`crate::files`]).
 //! A commented example is written on first run.
 
 use std::path::Path;
 
-use radio_core::weather::Units;
 use serde::Deserialize;
+use termamp_core::weather::Units;
 
-pub const EXAMPLE: &str = r#"# term.fm: settings you change by hand. Read when the app starts.
+pub const EXAMPLE: &str = r#"# termamp: settings you change by hand. Read when the app starts.
 
 # Your city, for its weather under the map before anything plays. Left out, the
 # app uses the city in your time zone's name (Europe/Sofia gives Sofia).

@@ -52,7 +52,7 @@ pub struct NativeDecoder {
 
 impl NativeDecoder {
     /// `hint` is a file extension such as `"mp3"` or `"aac"`, from
-    /// `radio_core::media::codec_hint`. It saves symphonia from guessing.
+    /// `termamp_core::media::codec_hint`. It saves symphonia from guessing.
     pub fn new(reader: Box<dyn Read + Send>, hint: Option<&str>) -> Result<Self> {
         let bytes_since_audio = Arc::new(AtomicU64::new(0));
         let source = ReadOnlySource::new(SyncReader {

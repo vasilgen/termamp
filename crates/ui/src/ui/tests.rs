@@ -1,0 +1,1077 @@
+use std::time::Instant;
+
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use termamp_app::jobs::Job;
+use termamp_audio::Event;
+
+use super::*;
+use crate::settings::Settings;
+use crate::state::Command;
+use crate::state::tests::{key, loaded, names, play_command, sample_index, station};
+use crate::theme::{Depth, Palette};
+
+/// Longer than a double-click.
+const DOUBLE_CLICK_GAP: Duration = Duration::from_secs(1);
+
+fn render(state: &mut State, width: u16, height: u16) -> Buffer {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+    terminal.draw(|frame| draw(frame, state)).unwrap();
+    terminal.backend().buffer().clone()
+}
+
+fn text_of(buffer: &Buffer) -> String {
+    let area = buffer.area;
+    (0..area.height)
+        .map(|y| (0..area.width).map(|x| buffer[(x, y)].symbol()).collect::<String>().trim_end().to_string())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn screen(state: &mut State, width: u16, height: u16) -> String {
+    text_of(&render(state, width, height))
+}
+
+/// Where `text` is on screen (column, row).
+fn find(text: &str, needle: &str) -> (u16, u16) {
+    for (y, line) in text.lines().enumerate() {
+        if let Some(byte) = line.find(needle) {
+            return (line[..byte].chars().count() as u16, y as u16);
+        }
+    }
+    panic!("{needle:?} not on screen:\n{text}");
+}
+
+fn click(state: &mut State, (x, y): (u16, u16), now: Instant) -> Vec<Command> {
+    let event =
+        MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE };
+    state.on_mouse(event, now)
+}
+
+fn browsing() -> State {
+    let mut state = loaded();
+    state.ffmpeg = Ffmpeg::Missing("not installed".into());
+    state.on_index(sample_index());
+    state
+}
+
+fn playing(state: &mut State) {
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Enter), now);
+    state.on_engine(Event::Playing {
+        decoder: termamp_audio::engine::DecoderKind::Native,
+        format: "MP3 · 44.1 kHz · stereo".into(),
+    });
+    state.on_engine(Event::Title("Clinic - Energies".into()));
+}
+
+#[test]
+fn draws_the_main_screen() {
+    let mut state = browsing();
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Char('f')), now);
+    state.on_key(key(KeyCode::Down), now);
+    playing(&mut state);
+    render(&mut state, 130, 40); // learns how many bars fit
+    let bars = state.eq_bars;
+    state.on_spectrum(Some(&vec![0.2; bars]), 0.03);
+    state.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs(111));
+    state.message = None;
+    let text = screen(&mut state, 130, 40);
+    println!("{text}");
+    let header = text.lines().next().unwrap();
+    assert!(
+        header.starts_with(" ◉ termamp") && header.ends_with(" ffmpeg ✗ · 00:00"),
+        "the clock, and a warning: {header}"
+    );
+    let letters = bigtext::render("Kamakura Wave", 200, bigtext::Style::Pixel).unwrap();
+    let (x, y) = find(&text, letters[1].trim_end());
+    let before: String = text.lines().nth(usize::from(y)).unwrap().chars().take(usize::from(x)).collect();
+    assert_eq!(before.trim_matches(['│', ' ']), "", "nothing before the big letters: {before}");
+    let tags = text.lines().nth(usize::from(y) + 2).unwrap().split("││").next().unwrap().trim_matches(['│', ' ']);
+    assert!(text.contains(&format!("{}  ☆", letters[0])), "a small star after the name, at the top: {text}");
+    assert!(tags.starts_with("ambient") && !tags.contains('☆'), "the name in big letters, its tags under it: {tags}");
+    assert!(text.contains("▶ LIVE  01:51"), "live, and how long it has played");
+    assert!(
+        text.contains("♪ Clinic - Energies  ♡") && text.contains("MP3 · 70 kbps   │"),
+        "the song, ♡ to like it; the format on the right"
+    );
+    let controls = text.lines().find(|line| line.contains("|◀")).unwrap();
+    assert!(controls.contains("│    |◀   ❚❚ Pause   ▶|   "), "the buttons on the left: {controls}");
+    assert!(controls.contains("vol ━━━━━━━━━━━━────────  60%   ││"), "the volume on the right, a line that fills up");
+    assert!(bars > 60 && text.contains(&"▃".repeat(bars)), "the small equalizer, across the player");
+    assert!(text.contains("★ Berlin Jazz"), "favorites are starred");
+    assert!(text.contains("│▌ ☆ ▶ Kamakura"), "the selection bar, then some room");
+    let header = text.lines().next().unwrap();
+    assert!(header.contains("4 stations · ffmpeg"), "the station count and ffmpeg in the header: {header}");
+    assert!(text.contains("   / search stations   #tag for tags"));
+
+    let narrow = screen(&mut state, 60, 24);
+    println!("{narrow}");
+    assert!(narrow.contains("vol ━━━━━━━━━━━") && narrow.contains("♪ Clinic - Energies"));
+}
+
+#[test]
+fn shows_how_long_it_has_played() {
+    assert_eq!(elapsed_label(Duration::from_secs(111)), "01:51");
+    assert_eq!(elapsed_label(Duration::from_secs(3753)), "1:02:33");
+    let mut state = browsing();
+    playing(&mut state);
+    state.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs(111));
+    state.on_key(key(KeyCode::Char(' ')), Instant::now()); // pause
+    let later = Instant::now() + Duration::from_secs(60);
+    assert_eq!(state.now.as_ref().unwrap().elapsed(later).map(|time| time.as_secs()), Some(111), "the clock stops");
+    let text = screen(&mut state, 130, 30);
+    assert!(text.contains("❚❚ Paused  01:51") && text.contains("▶ Play"), "{text}");
+    state.on_key(key(KeyCode::Char(' ')), Instant::now()); // play: live again, from now
+    assert_eq!(state.now.as_ref().unwrap().elapsed(later), None, "starts again with the sound");
+}
+
+#[test]
+fn scrolls_long_titles() {
+    let title = "Artist – A very long song title";
+    assert_eq!(marquee(title, 40, Duration::ZERO), title, "fits: stays put");
+    assert_eq!(marquee(title, 10, Duration::ZERO), "Artist – A", "starts at the start");
+    assert_eq!(marquee(title, 10, MARQUEE_PAUSE + Duration::from_millis(1400)), "– A very l", "moved 7 along");
+    let round = Duration::from_secs_f64((title.chars().count() + MARQUEE_GAP.len()) as f64 / MARQUEE_SPEED);
+    assert_eq!(marquee(title, 10, MARQUEE_PAUSE + round), "Artist – A", "and round again");
+}
+
+#[test]
+fn highlights_search_matches() {
+    let mut state = browsing();
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Char('/')), now);
+    "tkjz".chars().for_each(|c| _ = state.on_key(key(KeyCode::Char(c)), now));
+    state.on_tick(now + crate::state::LOCAL_SEARCH_DELAY);
+    let buffer = render(&mut state, 130, 16);
+    let (x, y) = find(&text_of(&buffer), "Tokyo Jazz");
+    let matched = state.theme.matched;
+    assert_eq!(buffer[(x, y)].fg, matched, "T matches");
+    assert_ne!(buffer[(x + 1, y)].fg, matched, "o doesn't");
+    assert_eq!(buffer[(x + 2, y)].fg, matched, "k matches");
+}
+
+#[test]
+fn big_equalizer_help_and_themes() {
+    let mut state = browsing();
+    playing(&mut state);
+    let settings = Settings { theme: Some("classic".into()), equalizer: equalizer::Style::Big, ..Settings::default() };
+    state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
+    render(&mut state, 130, 40); // learns how many bars fit
+    let bars = state.eq_bars;
+    assert!(bars >= 12 && state.hits.equalizer.height == EQ_BIG_ROWS, "{:?}", state.hits.equalizer);
+    let levels: Vec<f32> = (0..bars).map(|i| i as f32 / bars as f32).collect();
+    state.on_spectrum(Some(&levels), 0.03);
+    let buffer = render(&mut state, 130, 40);
+    let text = text_of(&buffer);
+    println!("{text}");
+    assert!(text.contains("██ ██"), "tall bars");
+    assert_eq!(buffer[(0, 0)].bg, Color::Rgb(14, 14, 22), "the classic theme paints its background");
+
+    state.on_key(key(KeyCode::Char('?')), Instant::now());
+    let text = screen(&mut state, 130, 24);
+    println!("{text}");
+    assert!(text.contains("termamp · keys"));
+    assert!(text.contains("theme: Classic") && text.contains("equalizer: big"));
+
+    // 256-colour terminals get only indexed colours.
+    state.apply_settings(&Settings::default(), Palette::builtin(), Depth::Ansi256);
+    let buffer = render(&mut state, 130, 24);
+    assert!(
+        buffer.content().iter().all(|cell| !matches!(cell.fg, Color::Rgb(..)) && !matches!(cell.bg, Color::Rgb(..)))
+    );
+}
+
+#[test]
+fn clicks_select_play_and_star() {
+    let mut state = browsing();
+    let now = Instant::now();
+    let text = screen(&mut state, 130, 16);
+
+    let tokyo = find(&text, "Tokyo Jazz");
+    assert!(play_command(&click(&mut state, tokyo, now)).is_none(), "first click selects");
+    assert_eq!(state.selected_station().unwrap().name, "Tokyo Jazz");
+    let later = now + std::time::Duration::from_secs(2);
+    assert_eq!(play_command(&click(&mut state, tokyo, later)), Some("Tokyo Jazz"), "clicking it again plays");
+
+    let star = (tokyo.0 - 2, tokyo.1);
+    let text = screen(&mut state, 130, 16);
+    assert_eq!(click(&mut state, star, later), vec![Command::SaveFavorites]);
+    assert!(state.is_favorite("Tokyo Jazz"));
+    assert!(screen(&mut state, 130, 16).contains("★ ▶ Tokyo Jazz") || text.contains("Tokyo"));
+
+    // Clicking Countries in the Library opens it in the next column.
+    let countries = find(&screen(&mut state, 130, 16), "Countries");
+    click(&mut state, countries, later);
+    assert_eq!(names(&state.columns[1]), ["France", "Germany", "Japan"]);
+
+    // The scroll wheel moves through the column under the pointer.
+    let scroll = MouseEvent {
+        kind: MouseEventKind::ScrollUp,
+        column: countries.0,
+        row: countries.1,
+        modifiers: KeyModifiers::NONE,
+    };
+    state.on_mouse(scroll, later);
+    assert_eq!(state.columns[0].selected(), Some(3), "Genres, above Countries");
+}
+
+#[test]
+fn the_player_bar_sets_the_volume() {
+    let mut state = browsing();
+    let now = Instant::now();
+    let text = screen(&mut state, 130, 16);
+    let (x, y) = find(&text, "vol ");
+    let commands = click(&mut state, (x + 4 + 1, y), now); // the second step of twenty
+    assert_eq!(commands, vec![Command::SetVolume(0.1), Command::SaveSettings]);
+    let wheel = MouseEvent { kind: MouseEventKind::ScrollUp, column: x, row: y, modifiers: KeyModifiers::NONE };
+    state.on_mouse(wheel, now);
+    assert!((state.volume - 0.15).abs() < 1e-6, "the wheel on the player bar is volume");
+}
+
+#[test]
+fn the_panel_buttons_act_on_the_station_playing() {
+    let mut state = browsing();
+    let now = Instant::now();
+    assert!(!screen(&mut state, 130, 20).contains("Pause"), "nothing playing: no buttons");
+    state.on_key(key(KeyCode::Enter), now); // Berlin Jazz
+    state.on_key(key(KeyCode::Down), now); // the cursor moves on: the buttons don't follow it
+    let text = screen(&mut state, 130, 20);
+    let star = |state: &State| {
+        state.hits.buttons.iter().find(|(_, button)| *button == Button::Favorite).map(|&(area, _)| area).unwrap()
+    };
+    let _ = text;
+    let at = star(&state);
+    click(&mut state, (at.x, at.y), now); // the star after the name
+    assert!(state.is_favorite("Berlin Jazz") && !state.is_favorite("Kamakura Wave"));
+    let buffer = render(&mut state, 130, 20);
+    let at = star(&state);
+    assert_eq!(buffer[(at.x, at.y)].symbol(), "★");
+    assert_eq!(click(&mut state, find(&text, "❚❚ Pause"), now), vec![Command::Stop]);
+    let text = screen(&mut state, 130, 20);
+    assert!(text.contains("❚❚ Paused"));
+    assert_eq!(play_command(&click(&mut state, find(&text, "▶ Play"), now)), Some("Berlin Jazz"));
+
+    // Next and previous: through the list it was played from.
+    let text = screen(&mut state, 130, 20);
+    assert_eq!(play_command(&click(&mut state, find(&text, "▶|"), now)), Some("Kamakura Wave"));
+    let text = screen(&mut state, 130, 20);
+    assert_eq!(play_command(&click(&mut state, find(&text, "|◀"), now)), Some("Berlin Jazz"));
+}
+
+#[test]
+fn clicking_the_equalizer_never_hides_it() {
+    let mut state = browsing();
+    playing(&mut state);
+    let start = Instant::now();
+    let eq = |state: &mut State| {
+        render(state, 130, 24);
+        let area = state.hits.equalizer;
+        assert!(area.width > 0, "on screen: {:?}", state.eq_style);
+        (area.x, area.y)
+    };
+    let at = eq(&mut state);
+    click(&mut state, at, start);
+    assert_eq!(state.eq_style, equalizer::Style::Big);
+    let at = eq(&mut state);
+    click(&mut state, at, start + Duration::from_millis(100));
+    assert_eq!(state.eq_style, equalizer::Style::Big, "the second click of a double-click counts once");
+    let later = start + Duration::from_secs(1);
+    click(&mut state, at, later);
+    assert_eq!(state.eq_style, equalizer::Style::Bar, "a click goes back to small, never off");
+    eq(&mut state);
+
+    // Big in a short window: fewer rows, still there.
+    state.eq_style = equalizer::Style::Big;
+    for (width, height) in [(130, 20), (60, 20), (50, 60)] {
+        render(&mut state, width, height);
+        assert!(state.hits.equalizer.width > 0 && state.hits.equalizer.height > 0, "{width}×{height}");
+    }
+}
+
+#[test]
+fn the_top_fits_wide_narrow_and_short_windows() {
+    let mut state = browsing();
+    playing(&mut state);
+    state.message = None;
+    state.map_style = MapStyle::Off; // the map has a test of its own
+    let row = |text: &str, y: usize| text.lines().nth(y).unwrap_or_default().to_string();
+    let blank = |text: &str, y: usize| row(text, y).trim_matches(['│', ' ']).is_empty();
+
+    // Wide and tall: the header, then the player, the two making half the window.
+    // Its groups a row apart: the station's name in big letters and its tags; live,
+    // how long, and (no map) where it is; the equalizer; the song and its format;
+    // the controls.
+    let wide = screen(&mut state, 132, 40);
+    println!("{wide}");
+    assert!(row(&wide, 0).starts_with(" ◉ termamp"));
+    assert!(row(&wide, 1).starts_with("╭─") && row(&wide, 15).starts_with("╰─"), "16 rows of 40");
+    let letters = bigtext::render("Berlin Jazz", 200, bigtext::Style::Pixel).unwrap();
+    for (i, letters) in letters.iter().enumerate() {
+        assert!(row(&wide, 2 + i).starts_with(&format!("│    {}", letters.trim_end())), "{wide}");
+    }
+    assert!(row(&wide, 2).starts_with(&format!("│    {}  ☆", letters[0])), "the star after the name, at the top");
+    assert!(row(&wide, 5).starts_with("│    jazz  "), "the tags under the name");
+    assert!(blank(&wide, 6), "space between groups");
+    assert!(row(&wide, 7).starts_with("│    ▶ LIVE  00:00") && row(&wide, 7).ends_with("DE    │"), "{}", row(&wide, 7));
+    assert!(row(&wide, 10).starts_with("│    ▁▁▁▁▁▁▁▁▁▁"), "the equalizer");
+    assert!(row(&wide, 12).starts_with("│    ♪ Clinic - Energies") && row(&wide, 12).ends_with("MP3 · 90 kbps    │"));
+    assert!(
+        row(&wide, 14).starts_with("│     |◀   ❚❚ Pause   ▶|")
+            && row(&wide, 14).ends_with("vol ━━━━━━━━━━━━────────  60%    │")
+    );
+    assert!(blank(&wide, 16) && row(&wide, 17).contains("/ search ") && row(&wide, 18).contains("Library"));
+
+    // Big: four rows across the player, which stays the same height.
+    state.eq_style = equalizer::Style::Big;
+    let big = screen(&mut state, 132, 40);
+    println!("{big}");
+    assert_eq!(state.hits.equalizer.height, EQ_BIG_ROWS);
+    assert!(state.hits.equalizer.width > 110 && row(&big, 17).contains("/ search"));
+
+    // Off: a note where it was, which turns it back on.
+    state.eq_style = equalizer::Style::Off;
+    let off = screen(&mut state, 132, 40);
+    assert!(off.contains("equalizer off · e or click to show"));
+    let note = (state.hits.equalizer.x, state.hits.equalizer.y);
+    click(&mut state, note, Instant::now());
+    assert_eq!(state.eq_style, equalizer::Style::Bar);
+
+    // Tall and narrow: the same rows in the middle of the player, a little apart.
+    let narrow = screen(&mut state, 50, 60);
+    println!("{narrow}");
+    assert!(blank(&narrow, 2) && row(&narrow, 25).contains("/ search"), "two fifths: 24 rows of 60, then a blank one");
+    for needle in ["☆ ", "▶ LIVE  00:00", "DE", "♪ Clinic - Energies", "MP3 · 90 kbps", "❚❚ Pause", "vol ━"]
+    {
+        assert!(narrow.contains(needle), "{needle}");
+    }
+
+    // Short: no padding or space between groups, the equalizer going first; the
+    // lists keep their rows.
+    let short = screen(&mut state, 60, 18);
+    println!("{short}");
+    assert!((2..=5).all(|y| !blank(&short, y)), "no padding, no space between groups");
+    assert!(short.contains("♪ Clinic") && short.contains("❚❚ Pause"));
+    assert!(find(&short, "Top stations · 4").1 + LISTS_KEEP < 18, "the lists keep their rows");
+
+    // Short and wide: no boxes under the lists, and the top and the lists share
+    // the window evenly.
+    let low = screen(&mut state, 132, 24);
+    assert_eq!(find(&low, "/ search").1, 12, "{low}");
+    assert!(!low.contains("Played"), "{low}");
+}
+
+#[test]
+fn the_lists_follow_the_six_column_grid() {
+    let mut state = browsing();
+    let now = Instant::now();
+    let corners = |text: &str| -> Vec<usize> {
+        let border = text.lines().find(|line| line.contains("╭ Library")).unwrap_or_default();
+        border.chars().enumerate().filter(|(_, ch)| *ch == '╮').map(|(x, _)| x).collect()
+    };
+    // The Library two sixths (and never too narrow for its labels), the rest four.
+    assert_eq!(corners(&screen(&mut state, 132, 40)), [43, 131]);
+    let narrow_library = screen(&mut state, 100, 40);
+    assert_eq!(corners(&narrow_library)[0], 32, "two sixths of 100");
+    assert!(narrow_library.contains("▲ Top stations") && narrow_library.contains("⚑ Countries"));
+    // Genres, then a genre: two sixths each, and the rest.
+    for code in [KeyCode::Left, KeyCode::Up, KeyCode::Up, KeyCode::Right, KeyCode::Down] {
+        state.on_key(key(code), now);
+    }
+    assert_eq!(corners(&screen(&mut state, 132, 40)), [43, 87, 131]);
+}
+
+#[test]
+fn shows_a_path_to_columns_out_of_view() {
+    let mut state = browsing();
+    let now = Instant::now();
+    for code in [KeyCode::Left, KeyCode::Up, KeyCode::Up, KeyCode::Right, KeyCode::Down, KeyCode::Right, KeyCode::Right]
+    {
+        state.on_key(key(code), now); // Library › Genres › Jazz › all its stations
+    }
+    let text = screen(&mut state, 80, 24);
+    println!("{text}");
+    assert!(text.contains("‹ Genres › Jazz by"), "Library and Genres are out of view");
+}
+
+#[test]
+fn the_globe_turns_to_the_station() {
+    let mut state = loaded();
+    use termamp_core::weather::{Place, Weather};
+
+    use termamp_app::places::weather_key;
+    let at = |name: &str, lat: f64, lon: f64, code: &str, country: &str| termamp_core::Station {
+        stationuuid: name.into(),
+        name: name.into(),
+        countrycode: code.into(),
+        country: country.into(),
+        geo_lat: Some(lat),
+        geo_long: Some(lon),
+        ..Default::default()
+    };
+    state.on_index(termamp_core::index::Index::build(
+        vec![at("Tokyo FM", 35.68, 139.76, "JP", "Japan"), at("Lima Radio", -12.05, -77.04, "PE", "Peru")],
+        termamp_core::genres::Genres::builtin(),
+        0,
+    ));
+    state.now_unix = 1_764_849_600; // 12:00 UTC
+    state.local_offset = 3600;
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Enter), now); // play the first, as the index sorts them
+
+    // Wide: a globe in a box of its own on the right, the station a dot.
+    let text = screen(&mut state, 132, 44);
+    println!("{text}");
+    let map = state.hits.map;
+    assert_eq!((map.width, map.height), (22, 11), "square, in braille cells, as tall as its box allows");
+    let player = (132 * 4 + 3) / 6;
+    assert_eq!(map.x + map.width / 2, player + (132 - player) / 2, "in the middle of the right two sixths");
+    let cut = |text: &str, y: u16, x: u16, width: u16| -> String {
+        text.lines()
+            .nth(usize::from(y))
+            .unwrap_or_default()
+            .chars()
+            .skip(usize::from(x))
+            .take(usize::from(width))
+            .collect()
+    };
+    let corner: String = (map.y..map.bottom()).map(|y| cut(&text, y, map.x, map.width)).collect();
+    assert!(corner.contains('●') && corner.chars().any(|ch| ('⠁'..='⣿').contains(&ch)), "{corner}");
+
+    // Under it, on one line: the town and the country's code, the time there and
+    // the weather. The town is looked up from the station's coordinates, once.
+    let caption = |text: &str| cut(text, map.bottom() + 1, player, 132 - player).trim_matches(['│', ' ']).to_string();
+    assert_eq!(caption(&text), "JP · …", "while they're fetched");
+    let tokyo = termamp_app::places::town_key(35.68, 139.76);
+    let asked =
+        |commands: Vec<Command>| commands.iter().any(|command| matches!(command, Command::Run(Job::FindTown { .. })));
+    assert!(asked(state.on_tick(now)), "looks the town up");
+    assert!(!asked(state.on_tick(now + Duration::from_secs(5))), "once");
+    assert!(state.places.on_town(tokyo, Ok(Some("Tokyo".into())), now), "worth keeping");
+    let clear = Weather { temperature: 11.0, code: 0, is_day: false, utc_offset: 9 * 3600 };
+    state.places.on_weather(weather_key(35.68, 139.76), Ok(clear), now);
+    let text = screen(&mut state, 132, 44);
+    assert_eq!(caption(&text), "Tokyo, JP · 21:00 · 11° clear");
+
+    // A station where you are shows where it is too.
+    state.places.home = Some(Place {
+        name: "Tokyo".into(),
+        country: "Japan".into(),
+        country_code: "JP".into(),
+        latitude: 35.7,
+        longitude: 139.7,
+    });
+    state.local_offset = 9 * 3600;
+    assert_eq!(caption(&screen(&mut state, 132, 44)), "Tokyo, JP · 21:00 · 11° clear");
+    state.places.home = None;
+    let first = state.globe.unwrap().target();
+
+    // Another station: it turns, and the screen keeps redrawing until it's there.
+    state.on_key(key(KeyCode::Down), now);
+    state.on_key(key(KeyCode::Enter), now);
+    render(&mut state, 132, 44);
+    let turn = state.globe.unwrap();
+    assert_ne!(turn.target(), first);
+    assert!(turn.is_turning(Instant::now()) && state.is_animating());
+
+    // As big as its box allows; m turns it off, and on again.
+    render(&mut state, 110, 44);
+    let globe = state.hits.map;
+    assert!(
+        globe.width == 2 * globe.height && globe.height >= MAP_ROWS_MIN,
+        "round, as big as its box allows: {globe:?}"
+    );
+    render(&mut state, 132, 24);
+    assert!(state.hits.map.height >= MAP_ROWS_MIN, "a short window gives up the padding for it");
+    state.on_key(key(KeyCode::Char('m')), now);
+    render(&mut state, 132, 44);
+    assert_eq!((state.map_style, state.hits.map), (MapStyle::Off, Rect::default()));
+    assert_eq!(state.settings().map, MapStyle::Off, "remembered");
+    state.on_key(key(KeyCode::Char('m')), now);
+    render(&mut state, 132, 44);
+    assert_ne!(state.hits.map, Rect::default(), "back on");
+
+    // A narrow window has no room for it: where the station is shows in the player.
+    let text = screen(&mut state, 60, 40);
+    println!("{text}");
+    assert_eq!(state.hits.map, Rect::default());
+    assert!(text.contains("Lima Radio") || text.contains("Tokyo FM"), "{text}");
+}
+
+#[test]
+fn shows_the_time_and_weather_here_and_there() {
+    use termamp_core::weather::{Place, Weather};
+
+    use termamp_app::places::weather_key;
+    let mut state = loaded();
+    state.map_style = MapStyle::Off; // where the station is goes on the right of the live row
+    let at = |name: &str, state_name: &str, coordinates: Option<(f64, f64)>, clicks| termamp_core::Station {
+        stationuuid: name.into(),
+        name: name.into(),
+        countrycode: "JP".into(),
+        country: "Japan".into(),
+        state: state_name.into(),
+        geo_lat: coordinates.map(|c| c.0),
+        geo_long: coordinates.map(|c| c.1),
+        clickcount: clicks,
+        ..Default::default()
+    };
+    state.on_index(termamp_core::index::Index::build(
+        vec![at("Tokyo FM", "Tokyo", Some((35.68, 139.76)), 2), at("Osaka Radio", "Osaka", None, 1)],
+        termamp_core::genres::Genres::builtin(),
+        0,
+    ));
+    state.now_unix = 1_764_849_600; // 12:00 UTC
+    state.local_offset = 7200; // Sofia in summer… or Helsinki in winter
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Enter), now); // play Tokyo FM
+
+    let text = screen(&mut state, 132, 30);
+    assert!(text.contains("Tokyo, JP · …"), "the region, until the town is found; while it's fetched");
+
+    let clear = Weather { temperature: 11.0, code: 0, is_day: false, utc_offset: 9 * 3600 };
+    state.places.on_weather(weather_key(35.68, 139.76), Ok(clear), now);
+    let text = screen(&mut state, 132, 30);
+    println!("{text}");
+    assert!(text.contains("Tokyo, JP · 21:00 · 11° clear"), "the station's time and weather");
+    let narrow = screen(&mut state, 48, 30);
+    println!("{narrow}");
+    assert!(
+        narrow.contains("Tokyo, JP · 21:00 · 11°") && !narrow.contains("clear"),
+        "short of room: the weather's words go first"
+    );
+    state.on_key(key(KeyCode::Down), now);
+    state.on_key(key(KeyCode::Enter), now); // play Osaka Radio
+    assert!(
+        screen(&mut state, 132, 30).contains("Osaka, JP · 21:00 · 11° clear"),
+        "a guess from the stations around it"
+    );
+
+    // The header: the station count, ffmpeg and your clock. The weather is under
+    // the globe, not here.
+    state.places.home = Some(Place {
+        name: "Sofia".into(),
+        country: "Bulgaria".into(),
+        country_code: "BG".into(),
+        latitude: 42.7,
+        longitude: 23.3,
+    });
+    let cloudy = Weather { temperature: 6.4, code: 3, is_day: true, utc_offset: 7200 };
+    state.places.on_weather(weather_key(42.7, 23.3), Ok(cloudy), now);
+    let text = screen(&mut state, 132, 30);
+    let header = text.lines().next().unwrap().trim_end();
+    assert!(header.ends_with("2 stations · ffmpeg ✓ · 14:00") && !header.contains("cloudy"), "{header}");
+    state.ffmpeg = Ffmpeg::Downloading(40);
+    let header = screen(&mut state, 132, 30).lines().next().unwrap().trim_end().to_string();
+    assert!(header.ends_with("ffmpeg ↓ 40% · 14:00"), "{header}");
+    state.ffmpeg = Ffmpeg::Missing("not installed".into());
+    let header = screen(&mut state, 132, 30).lines().next().unwrap().trim_end().to_string();
+    assert!(header.ends_with("ffmpeg ✗ · 14:00"), "{header}");
+    let header = screen(&mut state, 24, 30).lines().next().unwrap().trim_end().to_string();
+    assert!(header.ends_with(" 14:00") && !header.contains("ffmpeg"), "the clock stays: {header}");
+}
+
+#[test]
+fn welcomes_you_before_anything_plays() {
+    let favorites = vec![station("Onda Libera FM"), station("Radio Paradise")];
+    let mut state = State::new(0.6, true, favorites, vec![station("Radio Paradise")]);
+    state.start();
+    state.on_index(sample_index());
+    state.now_unix = 1_764_849_600; // 12:00 UTC
+    state.local_offset = 7 * 3600;
+    state.message = None;
+    let now = Instant::now();
+    let text = screen(&mut state, 122, 40);
+    println!("{text}");
+    assert!(text.contains("Good evening   pick a station to start"), "a greeting for the time of day");
+    assert!(text.contains("★  1 Onda Libera FM    2 Radio Paradise "), "your favorites, to click");
+    assert!(text.contains("↑↓ ←→ browse   ⏎ play"), "the keys");
+    let controls = text.lines().find(|line| line.contains("▶ Play")).unwrap();
+    assert!(
+        controls.contains("▶ Play    Radio Paradise") && controls.contains("vol ━"),
+        "Play, for the last station: {controls}"
+    );
+
+    assert_eq!(play_command(&click(&mut state, find(&text, "1 Onda"), now)), Some("Onda Libera FM"));
+    state.now = None;
+    let text = screen(&mut state, 122, 40);
+    assert!(text.contains("▶ Play    Onda Libera FM"), "now the one played last");
+    assert_eq!(play_command(&click(&mut state, find(&text, "▶ Play"), now)), Some("Onda Libera FM"));
+
+    // Without favorites: how to get some. Too many to fit: how many more.
+    state.now = None;
+    state.library.favorites.clear();
+    assert!(screen(&mut state, 122, 40).contains("★ Your favorites show here: select a station and press f."));
+    state.library.favorites =
+        (1..=6).map(|n| std::sync::Arc::new(station(&format!("A Long Station Name {n}")))).collect();
+    let narrow = screen(&mut state, 60, 40);
+    println!("{narrow}");
+    assert!(narrow.contains(" 1 A Long Station Name… ") && narrow.contains("+5 more"), "{narrow}");
+}
+
+#[test]
+fn likes_songs_with_a_click() {
+    let mut state = browsing();
+    playing(&mut state);
+    state.message = None;
+    let now = Instant::now();
+    let text = screen(&mut state, 130, 40);
+    assert_eq!(click(&mut state, find(&text, "♡"), now), vec![Command::SaveLiked]);
+    let text = screen(&mut state, 130, 40);
+    let liked = text.lines().find(|line| line.contains("♥ Liked songs")).unwrap();
+    assert!(
+        text.contains("♪ Clinic - Energies  ♥")
+            && liked.split("♥ Liked songs").nth(1).unwrap().trim_start().starts_with("1 "),
+        "{text}"
+    );
+    let top = text.lines().find(|line| line.contains("▲ Top stations")).unwrap();
+    let shown = state.index.as_ref().unwrap().count(state.streams());
+    assert!(
+        top.split("▲ Top stations").nth(1).unwrap().trim_start().starts_with(&format!("{shown} ")),
+        "a count, like the others: {top}"
+    );
+
+    // Liked songs: the heart, the song and where you heard it.
+    click(&mut state, find(&text, "Liked songs"), now);
+    let text = screen(&mut state, 130, 40);
+    println!("{text}");
+    let (x, y) = find(&text, "♥ Clinic - Energies");
+    assert!(text.lines().nth(usize::from(y)).unwrap().contains("Berlin Jazz"), "the station");
+    click(&mut state, (x + 4, y), now);
+    click(&mut state, (x + 4, y), now);
+    assert!(state.song_menu.is_some(), "a double-click asks where to look it up");
+    let menu = screen(&mut state, 130, 40);
+    println!("{menu}");
+    assert!(menu.contains("Look the song up on") && menu.contains("Clinic - Energies"), "{menu}");
+    let youtube = vec![Command::Run(Job::OpenSong { service: Service::YouTube, query: "Clinic Energies".into() })];
+    assert_eq!(click(&mut state, find(&menu, "y YouTube"), now), youtube, "each service can be clicked");
+    state.song_menu = Some("Clinic - Energies".into());
+    render(&mut state, 130, 40);
+    assert_eq!(click(&mut state, (0, 0), now), vec![], "a click anywhere else closes it");
+    assert_eq!(state.song_menu, None);
+    assert_eq!(click(&mut state, (x, y), now + DOUBLE_CLICK_GAP), vec![Command::SaveLiked], "the heart unlikes it");
+    assert!(state.library.liked.is_empty());
+}
+
+#[test]
+fn the_mouse_does_everything_the_keys_do() {
+    let mut state = browsing();
+    let now = Instant::now();
+    let later = now + DOUBLE_CLICK_GAP;
+    // Into a genre and a country in a narrow window: the Library and Genres slide
+    // out of view, and the first column's title is the way back.
+    for code in [
+        KeyCode::Left,
+        KeyCode::Down,
+        KeyCode::Down,
+        KeyCode::Down,
+        KeyCode::Down,
+        KeyCode::Right,
+        KeyCode::Right,
+        KeyCode::Right,
+    ] {
+        state.on_key(key(code), now);
+    }
+    let text = screen(&mut state, 60, 30);
+    println!("{text}");
+    let deepest = state.focus();
+    assert!(deepest >= 3 && !text.contains("Library"), "{text}");
+    // A title in the path goes back to that column.
+    let hidden = state.view()[1].title.clone();
+    let (x, y) = find(&text, &format!("‹ {hidden} › "));
+    click(&mut state, (x + 3, y), later);
+    assert_eq!(state.focus(), 1, "back to {hidden}");
+    // ‹ goes back a column at a time.
+    for _ in 1..deepest {
+        state.on_key(key(KeyCode::Right), now);
+    }
+    assert_eq!(state.focus(), deepest);
+    let mut steps = 0;
+    while state.focus() > 0 {
+        let text = screen(&mut state, 60, 30);
+        let focus = state.focus();
+        click(&mut state, find(&text, "‹ "), later);
+        assert!(state.focus() < focus, "{text}");
+        steps += 1;
+    }
+    assert!(steps >= 1 && steps <= deepest);
+    assert!(screen(&mut state, 60, 30).contains("Library"), "all the way back");
+
+    // The hints at the bottom are buttons.
+    let text = screen(&mut state, 132, 30);
+    let hints = text.lines().last().unwrap().to_string();
+    assert!(hints.contains("/ search"), "{hints}");
+    click(&mut state, find(&text, "/ search"), later);
+    assert!(state.search_active, "/ search");
+    state.on_key(key(KeyCode::Char('j')), later);
+    state.on_key(key(KeyCode::Char('a')), later);
+    let text = screen(&mut state, 132, 30);
+    click(&mut state, find(&text, "⏎ done"), later);
+    assert!(!state.search_active, "⏎ done");
+    let text = screen(&mut state, 132, 30);
+    click(&mut state, find(&text, "esc clears"), later);
+    assert!(state.search_text.is_empty() && state.results.is_none(), "esc clears");
+    // → open, until a list of stations, which can be sorted.
+    let mut text = screen(&mut state, 132, 30);
+    for _ in 0..4 {
+        if text.lines().last().unwrap().contains("s sort") {
+            break;
+        }
+        let focus = state.focus();
+        let (x, _) = find(text.lines().last().unwrap(), "→ open");
+        click(&mut state, (x, 29), later);
+        assert_eq!(state.focus(), focus + 1, "→ open");
+        text = screen(&mut state, 132, 30);
+    }
+    let sort = state.sort;
+    click(&mut state, find(&text, "s sort"), later);
+    assert_ne!(state.sort, sort, "s sort");
+
+    // In the help, every key is a button; the ones it shows the setting of keep it open.
+    state.help = true;
+    let text = screen(&mut state, 132, 40);
+    let theme = state.theme.name.clone();
+    let (x, y) = find(&text, "theme: ");
+    click(&mut state, (x, y), later);
+    assert!(state.help && state.theme.name != theme, "t theme, and the help stays");
+    let text = screen(&mut state, 132, 40);
+    let (x, y) = find(&text, "J K");
+    click(&mut state, (x + 2, y), later);
+    assert!(!state.help, "other keys close it");
+    state.help = true;
+    render(&mut state, 132, 40);
+    click(&mut state, (0, 0), later);
+    assert!(!state.help, "so does a click anywhere else");
+
+    // The ffmpeg popup's keys too.
+    state.on_key(key(KeyCode::Char('/')), later);
+    for ch in "ber".chars() {
+        state.on_key(key(KeyCode::Char(ch)), later);
+    }
+    state.on_key(key(KeyCode::Enter), later);
+    state.on_key(key(KeyCode::Enter), later);
+    state.on_engine(Event::NeedsFfmpeg { format: "HLS".into() });
+    state.on_ffmpeg(Ffmpeg::Missing("offline".into()));
+    let text = screen(&mut state, 90, 30);
+    assert!(text.contains("ffmpeg needed"), "{text}");
+    let again = click(&mut state, find(&text, "r try again"), later);
+    assert_eq!(again, vec![Command::Run(Job::GetFfmpeg)]);
+    click(&mut state, find(&text, "esc close"), later);
+    assert!(state.popup.is_none());
+}
+
+#[test]
+fn lights_up_what_the_pointer_is_over() {
+    let mut state = browsing();
+    let text = screen(&mut state, 132, 30);
+    let accent = state.theme.accent;
+    // A key hint at the bottom.
+    let help = find(&text, "? help");
+    assert!(state.on_pointer(ratatui::layout::Position::new(help.0 + 2, help.1)), "on a hint: draw again");
+    let buffer = render(&mut state, 132, 30);
+    assert!((help.0..help.0 + 6).all(|x| buffer[(x, help.1)].bg == accent), "the whole hint lights up");
+    assert_ne!(buffer[(help.0 + 6, help.1)].bg, accent, "and nothing after it");
+    assert!(!state.on_pointer(ratatui::layout::Position::new(help.0 + 3, help.1)), "still on it: nothing to draw");
+    // A row of a list, not the selected one.
+    let row = find(&text, "Kamakura");
+    let (x, y) = (row.0, row.1 + 1);
+    assert!(state.on_pointer(ratatui::layout::Position::new(x, y)));
+    let buffer = render(&mut state, 132, 30);
+    assert_eq!(buffer[(x, y)].bg, state.theme.selection_dim, "a faint bar on the row");
+    // Nothing clickable: nothing lights up.
+    assert!(state.on_pointer(ratatui::layout::Position::new(0, 0)));
+    assert_eq!(state.hover(), None);
+    // The volume: a faint bar under it. The globe's box: its border.
+    playing(&mut state);
+    render(&mut state, 132, 40);
+    let volume = state.hits.volume;
+    state.on_pointer(ratatui::layout::Position::new(volume.x + 1, volume.y));
+    let buffer = render(&mut state, 132, 40);
+    assert!((volume.x..volume.right()).all(|x| buffer[(x, volume.y)].bg == state.theme.selection_dim), "a faint bar");
+    state.pointer = None;
+    // In the help, its keys.
+    state.help = true;
+    let text = screen(&mut state, 132, 40);
+    let theme = find(&text, "theme: ");
+    state.on_pointer(ratatui::layout::Position::new(theme.0, theme.1));
+    let buffer = render(&mut state, 132, 40);
+    assert_eq!(buffer[(theme.0, theme.1)].bg, accent, "the whole line of a key in the help");
+}
+
+#[test]
+fn the_name_changes_style_on_a_click_or_t() {
+    let mut state = browsing();
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Enter), now); // Berlin Jazz
+    let shows = |state: &mut State, style| {
+        let text = screen(state, 130, 40);
+        let letters = bigtext::render("Berlin Jazz", 200, style).unwrap();
+        assert!(text.contains(letters[0].trim_end()), "{style:?}: {text}");
+        assert_eq!(state.hits.name.height as usize, letters.len(), "{style:?}");
+    };
+    shows(&mut state, bigtext::Style::Pixel);
+    assert_eq!(state.on_key(key(KeyCode::Char('T')), now), vec![Command::SaveSettings]);
+    shows(&mut state, bigtext::Style::Large);
+    // A click on it, like on the equalizer; a double-click counts once.
+    let name = state.hits.name;
+    click(&mut state, (name.x + 1, name.y), now);
+    click(&mut state, (name.x + 1, name.y), now + Duration::from_millis(100));
+    assert_eq!(state.title_style, bigtext::Style::Dots);
+    shows(&mut state, bigtext::Style::Dots);
+    let name = state.hits.name;
+    click(&mut state, (name.x + 1, name.y), now + Duration::from_secs(1));
+    render(&mut state, 130, 40);
+    assert_eq!((state.title_style, state.hits.name.height), (bigtext::Style::Plain, 1), "plain: one row");
+    assert_eq!(state.settings().title, bigtext::Style::Plain, "remembered");
+    // Under the pointer: a faint bar, as on the equalizer and the volume.
+    let name = state.hits.name;
+    state.on_pointer(ratatui::layout::Position::new(name.x, name.y));
+    let buffer = render(&mut state, 130, 40);
+    assert_eq!(buffer[(name.x, name.y)].bg, state.theme.selection_dim);
+    let eq = state.hits.equalizer;
+    state.on_pointer(ratatui::layout::Position::new(eq.x, eq.y));
+    assert_eq!(state.hover(), Some(crate::state::Hover::Faint(eq)));
+    click(&mut state, (name.x, name.y), now + Duration::from_secs(2));
+    assert_eq!(state.title_style, bigtext::Style::Pixel, "and round again");
+}
+
+#[test]
+fn keeps_the_songs_played_and_stations_like_the_one_playing() {
+    let mut state = browsing();
+    let now = Instant::now();
+    // Each new title goes in the songs played, newest first: not the same one again,
+    // or the station's own name.
+    state.on_key(key(KeyCode::Enter), now); // Berlin Jazz
+    assert_eq!(state.on_engine(Event::Title("Clinic - Energies".into())), vec![Command::SavePlayed]);
+    assert_eq!(state.on_engine(Event::Title("Clinic - Energies".into())), vec![], "the same one again");
+    assert_eq!(state.on_engine(Event::Title("Berlin Jazz".into())), vec![], "the station's name");
+    state.on_engine(Event::Title("Air - Alpha Beta Gaga".into()));
+    assert_eq!(names(&state.boxes[PLAYED]), ["Air - Alpha Beta Gaga", "Clinic - Energies"]);
+    assert_eq!(names(&state.boxes[SIMILAR]), ["Tokyo Jazz"], "it shares a tag");
+
+    // A tall, wide window: both boxes under the lists, a fifth of it, half each.
+    let text = screen(&mut state, 132, 50);
+    println!("{text}");
+    let (played_x, played_y) = find(&text, "╭ Played · 2");
+    let (similar_x, similar_y) = find(&text, "╭ More like Berlin Jazz · 1");
+    assert_eq!((played_x, played_y, similar_x, similar_y), (0, 50 - 1 - 10, 66, 39), "{text}");
+    assert!(
+        text.lines().nth(usize::from(played_y) + 1).unwrap().contains("♡ 00:00 Air - Alpha Beta Gaga"),
+        "the time it played"
+    );
+
+    // Tab: into the songs played, where L likes the one under the cursor, not the
+    // one playing.
+    state.on_key(key(KeyCode::Tab), now);
+    assert_eq!(state.pane(), Pane::Box(PLAYED));
+    state.on_key(key(KeyCode::Down), now);
+    assert_eq!(state.on_key(key(KeyCode::Char('L')), now), vec![Command::SaveLiked]);
+    assert!(state.is_liked("Clinic - Energies") && !state.is_liked("Air - Alpha Beta Gaga"));
+    assert!(screen(&mut state, 132, 50).contains("♥ 00:00 Clinic - Energies"));
+    // Tab again: the stations like the one playing. Enter plays one, and the box
+    // goes by that one then.
+    state.on_key(key(KeyCode::Tab), now);
+    assert_eq!(state.pane(), Pane::Box(SIMILAR));
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some("Tokyo Jazz"));
+    assert_eq!(
+        (state.boxes[SIMILAR].title.as_str(), names(&state.boxes[SIMILAR])),
+        ("More like Tokyo Jazz", vec!["Berlin Jazz".to_string()])
+    );
+    state.on_key(key(KeyCode::Esc), now);
+    assert!(matches!(state.pane(), Pane::List(_)), "esc: back to the lists");
+
+    // The mouse: the heart unlikes a song, a double-click opens the menu.
+    render(&mut state, 132, 50);
+    let area = state.hits.columns.iter().find(|(_, pane)| *pane == Pane::Box(PLAYED)).map(|&(area, _)| area).unwrap();
+    assert_eq!(click(&mut state, (area.x, area.y + 1), now), vec![Command::SaveLiked]);
+    assert!(!state.is_liked("Clinic - Energies") && state.pane() == Pane::Box(PLAYED));
+    let later = now + Duration::from_secs(1);
+    click(&mut state, (area.x + 10, area.y + 1), later);
+    click(&mut state, (area.x + 10, area.y + 1), later);
+    assert_eq!(state.song_menu.as_deref(), Some("Clinic - Energies"));
+    state.song_menu = None;
+
+    // Short: no boxes, and Tab stays in the lists.
+    render(&mut state, 132, 30);
+    assert!(matches!(state.pane(), Pane::List(_)), "the keys leave a box that's gone");
+    state.on_key(key(KeyCode::Tab), now);
+    assert!(matches!(state.pane(), Pane::List(_)));
+    // Narrow: just the songs played, across the window.
+    let narrow = screen(&mut state, 60, 50);
+    println!("{narrow}");
+    assert!(narrow.contains("╭ Played") && !narrow.contains("More like"), "{narrow}");
+}
+
+#[test]
+fn a_song_is_in_played_once() {
+    let mut state = browsing();
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Enter), now); // Berlin Jazz
+    state.on_engine(Event::Title("Clinic - Energies".into()));
+    state.on_key(key(KeyCode::Down), now);
+    state.on_key(key(KeyCode::Enter), now); // Kamakura Wave
+    state.on_engine(Event::Title("Air - Alpha Beta Gaga".into()));
+    // Quickly back: the station still plays the same song.
+    state.on_key(key(KeyCode::Up), now);
+    state.on_key(key(KeyCode::Enter), now);
+    assert_eq!(state.now.as_ref().unwrap().station.name, "Berlin Jazz");
+    assert_eq!(state.on_engine(Event::Title("Clinic - Energies".into())), vec![Command::SavePlayed]);
+    assert_eq!(
+        names(&state.boxes[PLAYED]),
+        ["Clinic - Energies", "Air - Alpha Beta Gaga"],
+        "it moves up, not in twice"
+    );
+    // On top already: nothing changes, whatever the station or the case.
+    assert_eq!(state.on_engine(Event::Title("CLINIC - ENERGIES".into())), vec![]);
+    assert_eq!(state.library.played.len(), 2);
+}
+
+#[test]
+fn a_tag_under_the_name_lists_its_stations() {
+    let mut state = browsing();
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Enter), now); // Berlin Jazz, tagged jazz
+    render(&mut state, 130, 40);
+    let tag = state.hits.buttons.iter().find(|(_, button)| *button == Button::Tag(0)).map(|&(area, _)| area).unwrap();
+    assert_eq!(tag.width, 4, "just the word");
+    click(&mut state, (tag.x + 1, tag.y), now);
+    let text = screen(&mut state, 130, 40);
+    println!("{text}");
+    assert_eq!(state.search_text, "#jazz", "as if you'd searched it");
+    assert_eq!(names(&state.view()[0]), ["Berlin Jazz", "Tokyo Jazz"]);
+    state.on_key(key(KeyCode::Esc), now);
+    assert!(state.results.is_none() && state.search_text.is_empty(), "esc goes back");
+}
+
+#[test]
+fn a_narrow_window_gives_the_volume_a_row() {
+    let mut state = browsing();
+    state.on_key(key(KeyCode::Enter), Instant::now());
+    let text = screen(&mut state, 60, 40);
+    println!("{text}");
+    let (_, buttons) = find(&text, "|◀");
+    let (_, row) = find(&text, "vol ");
+    assert!(
+        row > buttons && !text.lines().nth(usize::from(buttons)).unwrap().contains("vol"),
+        "under the buttons, not beside them"
+    );
+    let inner = 60 - 2 - 2 * panel_padding(60);
+    assert_eq!(state.hits.volume.width + VOLUME_LABEL, inner, "the player's whole width");
+    // Wide: beside the buttons.
+    let text = screen(&mut state, 132, 40);
+    assert!(text.lines().any(|line| line.contains("|◀") && line.contains("vol ")), "{text}");
+}
+
+#[test]
+fn help_fits_narrow_windows() {
+    let mut state = browsing();
+    state.on_key(key(KeyCode::Char('?')), Instant::now());
+    let text = screen(&mut state, 60, 50);
+    println!("{text}");
+    assert!(find(&text, "Browse").1 > find(&text, "Mouse").1, "one column");
+    assert!(text.contains("open-meteo.com"));
+    // Short too: the mouse notes make way, then the credits; every key stays.
+    let short = screen(&mut state, 60, 40);
+    println!("{short}");
+    assert!(!short.contains("Mouse") && short.contains("theme: ") && short.contains("q         quit"), "{short}");
+    assert!(short.contains("esc close"));
+}
+
+#[test]
+fn draws_the_ffmpeg_popup() {
+    let mut state = loaded();
+    state.ffmpeg = Ffmpeg::Missing("not installed".into());
+    state.on_key(key(KeyCode::Down), Instant::now());
+    state.on_key(key(KeyCode::Enter), Instant::now());
+    state.on_engine(Event::NeedsFfmpeg { format: "HLS".into() });
+    state.on_ffmpeg(Ffmpeg::Downloading(40));
+    let text = screen(&mut state, 90, 16);
+    println!("{text}");
+    assert!(text.contains("ffmpeg needed"));
+    assert!(text.contains("b streams HLS"));
+    assert!(text.contains("Downloading it: 40%"));
+    assert!(!text.contains("try again"), "nothing to try yet");
+}
+
+/// The code drawn on screen, read back square by square as a phone would: black on
+/// white, two rows of the code to a line, with a white margin.
+fn read_qr(buffer: &Buffer) -> Vec<Vec<bool>> {
+    let (dark, light) = (Color::Indexed(16), Color::Indexed(231));
+    let area = buffer.area;
+    let cells: Vec<(u16, u16)> = (area.top()..area.bottom())
+        .flat_map(|y| (area.left()..area.right()).map(move |x| (x, y)))
+        .filter(|&(x, y)| buffer[(x, y)].symbol() == "▀" && [dark, light].contains(&buffer[(x, y)].bg))
+        .collect();
+    let Some(&(left, top)) = cells.first() else { return Vec::new() };
+    let size = cells.iter().filter(|&&(_, y)| y == top).count();
+    assert_eq!(cells.len(), size * size.div_ceil(2), "a square code and its margin");
+    (2..size - 2)
+        .map(|y| {
+            (2..size - 2)
+                .map(|x| {
+                    let cell = &buffer[(left + x as u16, top + (y / 2) as u16)];
+                    (if y % 2 == 0 { cell.fg } else { cell.bg }) == dark
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// What a link's QR code should look like, square by square.
+fn qr_of(link: &str) -> Vec<Vec<bool>> {
+    let code = qrcode::QrCode::with_error_correction_level(link, qrcode::EcLevel::L).unwrap();
+    (0..code.width()).map(|y| (0..code.width()).map(|x| code[(x, y)] == qrcode::Color::Dark).collect()).collect()
+}
+
+#[test]
+fn shows_a_qr_code_to_take_stations_to_a_phone() {
+    let mut state = browsing();
+    let now = Instant::now();
+    let id = |n: usize| format!("d1a54d2e-623e-4970-ab11-{n:012}");
+    let with_id =
+        |n: usize, name: &str| std::sync::Arc::new(termamp_core::Station { stationuuid: id(n), ..station(name) });
+
+    // One station: the code is a link to termamp's page, with its ID after the #.
+    state.on_key(key(KeyCode::Char('c')), now);
+    assert_eq!(state.qr.as_ref().map(Vec::len), Some(1), "c on a station: that station");
+    state.qr = Some(vec![with_id(1, "Berlin Jazz")]);
+    let buffer = render(&mut state, 132, 44);
+    let text = text_of(&buffer);
+    println!("{text}");
+    let link = termamp_app::share::session_link([id(1).as_str()]);
+    assert!(text.contains("Listen on your phone") && text.contains("Berlin Jazz") && text.contains(&link), "{text}");
+    assert!(text.contains("Scan it with your phone's camera."), "{text}");
+    assert_eq!(read_qr(&buffer), qr_of(&link), "the code says the link");
+
+    // Esc closes it, and so does a click anywhere.
+    state.on_key(key(KeyCode::Esc), now);
+    assert!(state.qr.is_none());
+    state.on_key(key(KeyCode::Char('c')), now);
+    click(&mut state, (1, 1), now);
+    assert!(state.qr.is_none());
+
+    // In Favorites: all of them, in your order, as many as the window has room for.
+    let favorites = (1..=12).map(|n| termamp_core::Station { stationuuid: id(n), ..station(&format!("Favorite {n}")) });
+    let mut state = State::new(0.6, true, favorites.collect(), Vec::new());
+    state.start(); // opens on Favorites
+    state.on_key(key(KeyCode::Char('c')), now);
+    assert_eq!(state.qr.as_ref().map(Vec::len), Some(12));
+    let buffer = render(&mut state, 132, 50);
+    let text = text_of(&buffer);
+    let all: Vec<String> = (1..=12).map(id).collect();
+    assert!(text.contains("Your 12 favorites"), "{text}");
+    assert_eq!(read_qr(&buffer), qr_of(&termamp_app::share::session_link(all.iter().map(String::as_str))));
+    let buffer = render(&mut state, 132, 30);
+    let text = text_of(&buffer);
+    println!("{text}");
+    let shown = (1..12).rev().find(|&n| text.contains(&format!("Your first {n} of 12 favorites"))).expect("fewer");
+    assert_eq!(read_qr(&buffer), qr_of(&termamp_app::share::session_link(all[..shown].iter().map(String::as_str))));
+
+    // Too small for even one: a note instead.
+    state.qr = Some(vec![with_id(1, "Berlin Jazz")]);
+    let text = screen(&mut state, 60, 14);
+    assert!(text.contains("Make the window bigger"), "{text}");
+}

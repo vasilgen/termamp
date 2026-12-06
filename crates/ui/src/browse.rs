@@ -17,10 +17,10 @@
 
 use std::cmp::Reverse;
 
-use radio_core::index::{GenreRef, Index, StationRef, Streams};
 use ratatui::widgets::TableState;
+use termamp_core::index::{GenreRef, Index, StationRef, Streams};
 
-use crate::store::Song;
+use termamp_app::files::Song;
 
 /// How many stations "Top stations" lists.
 pub const TOP_COUNT: usize = 500;
@@ -107,7 +107,7 @@ pub enum Sort {
     Natural,
     /// By name, and each station's streams best first.
     Name,
-    /// Best stream quality first (see [`radio_core::Station::quality`]).
+    /// Best stream quality first (see [`termamp_core::Station::quality`]).
     Quality,
 }
 

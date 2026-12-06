@@ -1,14 +1,12 @@
-//! term.fm: internet radio in the terminal. Stations from radio-browser.info.
+//! termamp: internet radio in the terminal. Stations from radio-browser.info.
 
 mod app;
 mod bigtext;
 mod browse;
-mod coastline;
-mod config;
 mod equalizer;
 mod globe;
+mod settings;
 mod state;
-mod store;
 mod theme;
 mod ui;
 
@@ -19,9 +17,9 @@ use ratatui::crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use ratatui::crossterm::execute;
 
 const HELP: &str = "\
-term.fm: internet radio in the terminal
+termamp: internet radio in the terminal
 
-Usage: termfm [--no-mouse] [--colors 256|truecolor]
+Usage: termamp [--no-mouse] [--colors 256|truecolor]
 
   --no-mouse          leave the mouse to the terminal (to select and copy text)
   --colors 256        use only the 256 standard colours (found by itself, normally)
@@ -29,12 +27,12 @@ Usage: termfm [--no-mouse] [--colors 256|truecolor]
   --version           print the version
 
 Favorites, recently played, settings and your own themes (themes/*.toml) are kept
-in the data folder; set TERMFM_HOME to keep everything in another folder.";
+in the data folder; set TERMAMP_HOME to keep everything in another folder.";
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|arg| arg == "--version" || arg == "-V") {
-        println!("term.fm {}", env!("CARGO_PKG_VERSION"));
+        println!("termamp {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
     if args.iter().any(|arg| arg == "--help" || arg == "-h") {
@@ -50,8 +48,8 @@ fn main() -> Result<()> {
     };
 
     // Open the speakers before taking over the terminal, so a failure prints normally.
-    let engine = radio_audio::Engine::new().context("term.fm needs a working audio output")?;
-    let paths = store::Paths::locate();
+    let engine = termamp_audio::Engine::new().context("termamp needs a working audio output")?;
+    let paths = termamp_app::files::Paths::locate();
     let mut terminal = ratatui::init();
     if mouse {
         let _ = execute!(stdout(), EnableMouseCapture);

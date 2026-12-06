@@ -1769,6 +1769,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "qrcode"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ace1a365f55004297f2cf24acfd96d02966246ca423385273b58a7dc873ee14d"
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1788,33 +1794,6 @@ name = "r-efi"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
-
-[[package]]
-name = "radio-audio"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "radio-core",
- "rodio",
- "rustfft",
- "sha2",
- "symphonia",
- "ureq",
- "zip",
-]
-
-[[package]]
-name = "radio-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "csv",
- "nucleo-matcher",
- "serde",
- "serde_json",
- "toml",
- "ureq",
-]
 
 [[package]]
 name = "rand"
@@ -2539,19 +2518,61 @@ dependencies = [
 ]
 
 [[package]]
-name = "termfm"
+name = "termamp"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "dirs",
  "jiff",
- "radio-audio",
- "radio-core",
+ "qrcode",
  "ratatui",
  "serde",
  "serde_json",
+ "termamp-app",
+ "termamp-audio",
+ "termamp-core",
  "toml",
  "unicode-width",
+]
+
+[[package]]
+name = "termamp-app"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dirs",
+ "serde",
+ "serde_json",
+ "termamp-audio",
+ "termamp-core",
+ "toml",
+]
+
+[[package]]
+name = "termamp-audio"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rodio",
+ "rustfft",
+ "sha2",
+ "symphonia",
+ "termamp-core",
+ "ureq",
+ "zip",
+]
+
+[[package]]
+name = "termamp-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "csv",
+ "nucleo-matcher",
+ "serde",
+ "serde_json",
+ "toml",
+ "ureq",
 ]
 
 [[package]]

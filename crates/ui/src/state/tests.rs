@@ -1,0 +1,498 @@
+use termamp_app::places::{WEATHER_FOR, WEATHER_RETRY};
+use termamp_core::genres::Genres;
+use termamp_core::weather::{Place, Weather};
+
+use super::*;
+use crate::browse::Entries;
+
+pub fn key(code: KeyCode) -> KeyEvent {
+    KeyEvent::new(code, KeyModifiers::NONE)
+}
+
+pub fn station(name: &str) -> Station {
+    Station { stationuuid: name.into(), name: name.into(), codec: "MP3".into(), ..Default::default() }
+}
+
+pub fn place(name: &str, cc: &str, tags: &str, clicks: i64) -> Station {
+    Station {
+        countrycode: cc.into(),
+        country: match cc {
+            "JP" => "Japan".into(),
+            "DE" => "Germany".into(),
+            _ => "France".into(),
+        },
+        tags: tags.into(),
+        clickcount: clicks,
+        bitrate: clicks as u32,
+        ..station(name)
+    }
+}
+
+pub fn sample_index() -> Index {
+    Index::build(
+        vec![
+            place("Berlin Jazz", "DE", "jazz", 90),
+            place("Kamakura Wave", "JP", "ambient", 70),
+            place("Tokyo Jazz", "JP", "jazz", 50),
+            place("Paris Pop", "FR", "pop", 30),
+        ],
+        Genres::builtin(),
+        0,
+    )
+}
+
+/// Started with no favorites; the online top list has arrived.
+pub fn loaded() -> State {
+    let mut state = State::new(0.6, true, Vec::new(), Vec::new());
+    let Command::Run(Job::Search { generation, .. }) = state.start().remove(0) else { panic!() };
+    state.on_results(generation, Ok(vec![station("a"), station("b"), station("c")]));
+    state
+}
+
+pub fn names(column: &Column) -> Vec<String> {
+    match &column.entries {
+        Entries::Stations(stations) => stations.iter().map(|s| s.name.clone()).collect(),
+        Entries::Menu(items) => items.iter().map(|i| i.label.clone()).collect(),
+        Entries::Songs(songs) => songs.iter().map(|s| s.title.clone()).collect(),
+    }
+}
+
+pub fn play_command(commands: &[Command]) -> Option<&str> {
+    commands.iter().find_map(|command| match command {
+        Command::Play(station) => Some(station.name.as_str()),
+        _ => None,
+    })
+}
+
+#[test]
+fn next_and_previous_go_through_the_list_it_was_played_from() {
+    let mut state = loaded();
+    state.on_index(sample_index());
+    let now = Instant::now();
+    assert!(state.on_key(key(KeyCode::Char('n')), now).is_empty(), "nothing played yet");
+    let names_in_top: Vec<String> = names(state.focused().unwrap());
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some(names_in_top[0].as_str()));
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Char('n')), now)), Some(names_in_top[1].as_str()));
+    assert_eq!(state.selected_station().map(|s| s.name.clone()), Some(names_in_top[1].clone()), "the cursor follows");
+    state.on_key(key(KeyCode::Char('p')), now);
+    let last = names_in_top.last().unwrap().as_str();
+    assert_eq!(
+        play_command(&state.on_key(key(KeyCode::Char('p')), now)),
+        Some(last),
+        "round from the start to the end"
+    );
+
+    // From favorites (1–9): through the favorites, whatever list is open.
+    state.on_key(key(KeyCode::Char('f')), now); // the last of the list
+    state.on_key(key(KeyCode::Home), now);
+    state.on_key(key(KeyCode::Char('f')), now); // the first
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Char('1')), now)), Some(last));
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Char('n')), now)), Some(names_in_top[0].as_str()));
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Char('n')), now)), Some(last), "round again");
+}
+
+#[test]
+fn plays_the_selected_station() {
+    let mut state = loaded();
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Down), now);
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some("b"));
+    assert_eq!(state.on_key(key(KeyCode::Char(' ')), now), vec![Command::Stop]);
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Char(' ')), now)), Some("b"));
+    assert_eq!(state.library.recent.len(), 1, "played twice, listed once");
+}
+
+#[test]
+fn starts_on_favorites_when_there_are_some() {
+    let mut state = State::new(0.6, true, vec![station("fav")], Vec::new());
+    state.start();
+    assert_eq!(state.focus(), 1);
+    assert_eq!(state.columns[1].source, Source::Section(Section::Favorites));
+    assert_eq!(state.selected_station().unwrap().name, "fav");
+}
+
+#[test]
+fn adds_removes_and_restores_favorites() {
+    let mut state = loaded();
+    let now = Instant::now();
+    assert_eq!(state.on_key(key(KeyCode::Char('f')), now), vec![Command::SaveFavorites]);
+    assert!(state.is_favorite("a"));
+    let Entries::Menu(library) = &state.columns[0].entries else { panic!() };
+    assert_eq!(library[0].count, Some(1), "the Library count follows");
+
+    state.on_key(key(KeyCode::Char('f')), now);
+    assert!(!state.is_favorite("a"));
+    state.on_key(key(KeyCode::Char('u')), now);
+    assert!(state.is_favorite("a"), "undo brings it back");
+
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Char('1')), now)), Some("a"), "1 plays favorite #1");
+    assert!(play_command(&state.on_key(key(KeyCode::Char('2')), now)).is_none());
+}
+
+#[test]
+fn reorders_favorites() {
+    let mut state = State::new(0.6, true, vec![station("x"), station("y"), station("z")], Vec::new());
+    state.start();
+    let now = Instant::now();
+    assert_eq!(state.on_key(key(KeyCode::Char('J')), now), vec![Command::SaveFavorites]);
+    assert_eq!(names(&state.columns[1]), ["y", "x", "z"]);
+    assert_eq!(state.selected_station().unwrap().name, "x", "the cursor moves with it");
+    state.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT), now);
+    assert_eq!(names(&state.columns[1]), ["y", "z", "x"]);
+    state.on_key(key(KeyCode::Char('J')), now);
+    assert_eq!(names(&state.columns[1]), ["y", "z", "x"], "already last");
+}
+
+#[test]
+fn browses_countries_then_genres() {
+    let mut state = loaded();
+    state.on_index(sample_index());
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Left), now); // into Library, on Top stations
+    state.on_key(key(KeyCode::Up), now); // Countries, just above Top stations
+    assert_eq!(names(&state.columns[1]), ["France", "Germany", "Japan"]);
+    state.on_key(key(KeyCode::Right), now);
+    state.on_key(key(KeyCode::End), now); // Japan
+    assert_eq!(names(&state.columns[2]), ["All stations", "Jazz", "Ambient & Chill"]);
+    state.on_key(key(KeyCode::Right), now);
+    state.on_key(key(KeyCode::Down), now); // Jazz
+    assert_eq!(state.columns[3].title, "Jazz · Japan");
+    assert_eq!(names(&state.columns[3]), ["Tokyo Jazz"]);
+    state.on_key(key(KeyCode::Right), now);
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some("Tokyo Jazz"));
+
+    // Moving up a column replaces what's to its right.
+    state.on_key(key(KeyCode::Left), now);
+    state.on_key(key(KeyCode::Left), now);
+    state.on_key(key(KeyCode::Up), now); // Germany
+    assert_eq!(state.columns.len(), 3);
+    assert_eq!(names(&state.columns[2]), ["All stations", "Jazz"]);
+
+    // Genres → Jazz → the countries that have jazz → their stations.
+    state.on_key(key(KeyCode::Left), now);
+    state.on_key(key(KeyCode::Up), now); // Genres, just above Countries
+    state.on_key(key(KeyCode::Right), now);
+    assert_eq!(names(&state.columns[1]), ["Pop", "Jazz", "Ambient & Chill"]);
+    state.on_key(key(KeyCode::Down), now); // Jazz
+    assert_eq!(state.columns[2].title, "Jazz by country");
+    assert_eq!(names(&state.columns[2]), ["All countries", "Germany", "Japan"]);
+    state.on_key(key(KeyCode::Right), now);
+    assert_eq!(names(&state.columns[3]), ["Berlin Jazz", "Tokyo Jazz"]);
+}
+
+#[test]
+fn sorts_station_lists() {
+    let mut state = loaded();
+    state.on_index(sample_index());
+    let now = Instant::now();
+    assert_eq!(names(&state.columns[1])[0], "Berlin Jazz");
+    state.on_key(key(KeyCode::Char('s')), now);
+    assert_eq!(names(&state.columns[1]), ["Berlin Jazz", "Kamakura Wave", "Paris Pop", "Tokyo Jazz"]);
+    state.on_key(key(KeyCode::Char('s')), now);
+    assert_eq!(state.sort, Sort::Quality);
+}
+
+#[test]
+fn shows_the_best_stream_of_each_station() {
+    let mut state = loaded();
+    let stream =
+        |name: &str, codec: &str, bitrate| Station { codec: codec.into(), bitrate, ..place(name, "DE", "jazz", 10) };
+    state.on_index(Index::build(
+        vec![
+            stream("Jazz (128k MP3)", "MP3", 128),
+            stream("Jazz (64k AAC)", "AAC", 64),
+            stream("Jazz (FLAC)", "OGG", 0),
+        ],
+        Genres::builtin(),
+        0,
+    ));
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Char('s')), now); // by name: streams together, best first
+    assert_eq!(names(&state.columns[1]), ["Jazz (FLAC)", "Jazz (128k MP3)", "Jazz (64k AAC)"]);
+    assert_eq!(state.on_key(key(KeyCode::Char('b')), now), vec![Command::SaveSettings]);
+    assert_eq!(names(&state.columns[1]), ["Jazz (FLAC)"]);
+    assert!(state.message.as_ref().unwrap().0.contains("2 extra streams hidden"));
+    assert!(state.settings().best_streams);
+
+    state.on_ffmpeg(Ffmpeg::Missing("not installed".into())); // the best one that plays without it
+    assert_eq!(names(&state.columns[1]), ["Jazz (128k MP3)"]);
+}
+
+#[test]
+fn searches_online_after_a_pause() {
+    let mut state = loaded();
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Char('/')), now);
+    for c in "jazz".chars() {
+        assert!(state.on_key(key(KeyCode::Char(c)), now).is_empty());
+    }
+    assert!(state.on_tick(now).is_empty(), "waits for the pause");
+    let commands = state.on_tick(now + ONLINE_SEARCH_DELAY);
+    assert_eq!(commands, vec![Command::Run(Job::Search { query: "jazz".into(), generation: 2 })]);
+    assert!(state.loading);
+}
+
+#[test]
+fn searches_the_station_list_once_it_is_ready() {
+    let mut state = loaded();
+    state.on_index(sample_index());
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Char('/')), now);
+    "tkjz".chars().for_each(|c| _ = state.on_key(key(KeyCode::Char(c)), now));
+    assert!(state.on_tick(now + LOCAL_SEARCH_DELAY).is_empty(), "no online search");
+    assert_eq!(names(state.results.as_ref().unwrap()), ["Tokyo Jazz"]);
+    state.on_key(key(KeyCode::Enter), now); // leave the box
+    state.on_key(key(KeyCode::Esc), now); // clear the search
+    assert!(state.results.is_none());
+    assert_eq!(state.view().len(), 2, "back to the columns");
+}
+
+#[test]
+fn ignores_stale_results() {
+    let mut state = loaded();
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Char('/')), now);
+    "ab".chars().for_each(|c| _ = state.on_key(key(KeyCode::Char(c)), now));
+    state.on_tick(now + ONLINE_SEARCH_DELAY); // generation 2
+    state.on_key(key(KeyCode::Char('c')), now);
+    state.on_tick(now + ONLINE_SEARCH_DELAY * 2); // generation 3
+    state.on_results(2, Ok(vec![station("old")]));
+    assert!(state.results.as_ref().unwrap().is_empty(), "old result dropped");
+    state.on_results(3, Ok(vec![station("new")]));
+    assert_eq!(names(state.results.as_ref().unwrap()), ["new"]);
+}
+
+#[test]
+fn gets_ffmpeg_and_plays_once_it_is_there() {
+    let mut state = loaded();
+    state.ffmpeg = Ffmpeg::Missing("offline".into()); // an earlier download failed
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Enter), now);
+    assert_eq!(state.on_engine(Event::NeedsFfmpeg { format: "HLS".into() }), vec![Command::Run(Job::GetFfmpeg)]);
+    assert!(state.popup.is_some());
+    assert_eq!(state.ffmpeg, Ffmpeg::Downloading(0));
+    assert!(state.on_ffmpeg(Ffmpeg::Downloading(40)).is_empty());
+    assert!(state.on_ffmpeg(Ffmpeg::Missing("offline".into())).is_empty());
+    assert!(state.popup.is_some(), "still waiting");
+    assert_eq!(state.on_key(key(KeyCode::Char('r')), now), vec![Command::Run(Job::GetFfmpeg)], "try again");
+    assert!(state.on_key(key(KeyCode::Char('r')), now).is_empty(), "already on its way");
+    assert_eq!(play_command(&state.on_ffmpeg(Ffmpeg::Ready)), Some("a"));
+    assert!(state.popup.is_none());
+}
+
+#[test]
+fn plays_a_muffled_station_again_once_ffmpeg_is_there() {
+    let mut state = loaded();
+    state.ffmpeg = Ffmpeg::Missing("not installed".into());
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Enter), now);
+    state.on_engine(Event::Playing { decoder: termamp_audio::engine::DecoderKind::Native, format: "AAC".into() });
+    assert_eq!(state.on_engine(Event::Muffled), vec![Command::Run(Job::GetFfmpeg)]);
+    assert!(state.message.as_ref().unwrap().0.contains("until ffmpeg has downloaded"));
+    assert_eq!(play_command(&state.on_ffmpeg(Ffmpeg::Ready)), Some("a"));
+    assert!(!state.now.as_ref().unwrap().muffled);
+}
+
+#[test]
+fn remembers_theme_equalizer_and_volume() {
+    let mut state = loaded();
+    let now = Instant::now();
+    let settings = Settings {
+        theme: Some("gruvbox".into()),
+        equalizer: equalizer::Style::Big,
+        volume: Some(0.3),
+        ..Settings::default()
+    };
+    state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
+    assert_eq!(state.theme.name, "Gruvbox", "names match whatever the case");
+    assert_eq!(state.eq_style, equalizer::Style::Big);
+
+    assert_eq!(state.on_key(key(KeyCode::Char('t')), now), vec![Command::SaveSettings]);
+    assert_eq!(state.theme.name, "Phosphor", "after the last theme comes the first");
+    state.on_key(key(KeyCode::Char('e')), now);
+    let saved = state.settings();
+    assert_eq!(
+        (saved.theme.as_deref(), saved.equalizer, saved.volume),
+        (Some("Phosphor"), equalizer::Style::Off, Some(0.3))
+    );
+
+    let unknown = Settings { theme: Some("gone".into()), ..Settings::default() };
+    state.apply_settings(&unknown, Palette::builtin(), Depth::TrueColor);
+    assert_eq!(state.theme.name, "Phosphor", "a theme that's gone falls back to the default");
+}
+
+#[test]
+fn help_opens_and_closes() {
+    let mut state = loaded();
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Char('?')), now);
+    assert!(state.help);
+    assert!(state.on_key(key(KeyCode::Char('q')), now).is_empty(), "q closes help instead of quitting");
+    assert!(!state.help);
+}
+
+#[test]
+fn the_equalizer_runs_only_while_needed() {
+    let mut state = loaded();
+    state.on_index(sample_index()); // no spinner
+    let now = Instant::now();
+    assert!(!state.wants_spectrum(), "nothing playing");
+    state.on_key(key(KeyCode::Enter), now);
+    assert!(state.wants_spectrum());
+    state.on_spectrum(Some(&[0.8, 0.4]), 0.03);
+    state.on_key(key(KeyCode::Char(' ')), now); // stop
+    assert!(state.wants_spectrum(), "the bars still have to fall");
+    for _ in 0..60 {
+        state.on_spectrum(None, 0.05);
+    }
+    assert!(!state.wants_spectrum());
+    state.message = None;
+    assert!(!state.is_animating(), "nothing moves: no redrawing");
+    state.on_key(key(KeyCode::Enter), now);
+    state.on_key(key(KeyCode::Char('e')), now); // big
+    state.on_key(key(KeyCode::Char('e')), now); // off
+    assert!(!state.wants_spectrum());
+}
+
+#[test]
+fn fetches_weather_for_you_and_the_station() {
+    let mut state = State::new(0.6, true, Vec::new(), Vec::new());
+    state.apply_config(Config::default(), Some("Sofia".into()));
+    let start = Instant::now();
+    assert!(state.start().contains(&Command::Run(Job::Locate("Sofia".into()))), "your city from the time zone");
+    state.places.on_located(
+        Ok(Some(Place {
+            name: "Sofia".into(),
+            country: "Bulgaria".into(),
+            country_code: "BG".into(),
+            latitude: 42.7,
+            longitude: 23.3,
+        })),
+        start,
+    );
+    let home = Command::Run(Job::FetchWeather { key: (427, 233), latitude: 42.7, longitude: 23.3 });
+    assert_eq!(state.on_tick(start), vec![home.clone()]);
+    assert!(state.on_tick(start).is_empty(), "already on its way");
+    let sunny = Weather { temperature: 6.0, code: 0, is_day: true, utc_offset: 7200 };
+    state.places.on_weather((427, 233), Ok(sunny.clone()), start);
+    assert_eq!(state.places.weather_at(42.7, 23.3), Some(&sunny));
+
+    // The station playing gets its weather; the one under the cursor doesn't.
+    let tokyo = Station { geo_lat: Some(35.68), geo_long: Some(139.76), ..station("Tokyo FM") };
+    state.on_results(state.generation, Ok(vec![tokyo]));
+    assert!(state.on_tick(start).is_empty(), "only selected");
+    state.on_key(key(KeyCode::Enter), start);
+    let weather = Command::Run(Job::FetchWeather { key: (357, 1398), latitude: 35.68, longitude: 139.76 });
+    let town = Command::Run(Job::FindTown { key: (3568, 13976), latitude: 35.68, longitude: 139.76 });
+    assert_eq!(state.on_tick(start), vec![weather, town], "and its town");
+
+    // Offline: keep the last weather and try again after a while.
+    let much_later = start + WEATHER_FOR;
+    assert!(state.on_tick(much_later).contains(&home), "15 minutes on: refresh");
+    state.places.on_weather((427, 233), Err("offline".into()), much_later);
+    assert_eq!(state.places.weather_at(42.7, 23.3), Some(&sunny), "still shows the last weather");
+    assert!(state.on_tick(much_later + Duration::from_secs(60)).iter().all(|c| *c != home));
+    assert!(state.on_tick(much_later + WEATHER_RETRY).contains(&home));
+
+    let off = Config { weather: false, ..Config::default() };
+    let mut quiet = State::new(0.6, true, Vec::new(), Vec::new());
+    quiet.apply_config(off, Some("Sofia".into()));
+    assert!(!quiet.start().iter().any(|c| matches!(c, Command::Run(Job::Locate(_)))), "weather = false: no requests");
+}
+
+#[test]
+fn volume_moves_in_steps_and_stays_in_range() {
+    let mut state = loaded();
+    let now = Instant::now();
+    for _ in 0..20 {
+        state.on_key(key(KeyCode::Char('+')), now);
+    }
+    assert_eq!(state.volume, 1.0);
+    state.on_key(key(KeyCode::Char('-')), now);
+    assert!((state.volume - 0.95).abs() < 1e-6);
+}
+
+#[test]
+fn makes_errors_and_numbers_readable() {
+    assert_eq!(friendly_error("could not connect to http://x: http status: 503"), "Station unavailable (HTTP 503)");
+    assert_eq!(
+        friendly_error("could not reach radio-browser.info: io: failed to lookup address information"),
+        "Can't reach the internet. Are you online?"
+    );
+    assert_eq!(thousands(66956), "66,956");
+    assert_eq!(thousands(999), "999");
+    assert_eq!(thousands(1_000_000), "1,000,000");
+}
+
+#[test]
+fn likes_songs_and_looks_them_up() {
+    let mut state = loaded();
+    let now = Instant::now();
+    assert!(state.on_key(key(KeyCode::Char('L')), now).is_empty(), "nothing playing");
+    state.on_key(key(KeyCode::Enter), now);
+    state.on_engine(Event::Playing { decoder: termamp_audio::engine::DecoderKind::Native, format: "MP3".into() });
+    assert!(state.on_key(key(KeyCode::Char('L')), now).is_empty(), "no title");
+    assert!(state.message.as_ref().unwrap().0.contains("doesn't say what's playing"));
+
+    state.on_engine(Event::Title("Air - La femme d'argent".into()));
+    state.now_unix = 1_764_849_600;
+    assert_eq!(state.on_key(key(KeyCode::Char('L')), now), vec![Command::SaveLiked]);
+    let song = &state.library.liked[0];
+    assert_eq!((song.title.as_str(), song.station.as_str(), song.at), ("Air - La femme d'argent", "a", 1_764_849_600));
+    assert!(state.is_liked("air - la femme d'argent"));
+    let library = names(&state.columns[0]);
+    assert!(library.contains(&"Liked songs".to_string()), "{library:?}");
+
+    // o asks where to look it up; each service's key looks it up there, without the
+    // dash; other keys wait; esc closes the menu.
+    let air = |service| vec![Command::Run(Job::OpenSong { service, query: "Air La femme d'argent".into() })];
+    assert_eq!(state.on_key(key(KeyCode::Char('o')), now), vec![]);
+    assert_eq!(state.song_menu.as_deref(), Some("Air - La femme d'argent"));
+    assert_eq!(state.on_key(key(KeyCode::Char('j')), now), vec![], "not a service");
+    assert_eq!(state.on_key(key(KeyCode::Char('y')), now), air(Service::YouTube));
+    assert_eq!(state.song_menu, None, "it closes");
+    state.on_key(key(KeyCode::Char('o')), now);
+    assert_eq!(state.on_key(key(KeyCode::Char('a')), now), air(Service::AppleMusic));
+    state.on_key(key(KeyCode::Char('o')), now);
+    assert_eq!(state.on_key(key(KeyCode::Esc), now), vec![]);
+    assert_eq!(state.song_menu, None);
+
+    // L again unlikes it; u brings it back.
+    assert_eq!(state.on_key(key(KeyCode::Char('L')), now), vec![Command::SaveLiked]);
+    assert!(state.library.liked.is_empty());
+    assert_eq!(state.on_key(key(KeyCode::Char('u')), now), vec![Command::SaveLiked]);
+    assert_eq!(state.library.liked.len(), 1);
+
+    // In Liked songs: Enter looks the one under the cursor up, L unlikes it.
+    state.on_engine(Event::Title("Massive Attack - Teardrop".into()));
+    state.on_key(key(KeyCode::Char('L')), now);
+    state.on_key(key(KeyCode::Esc), now); // leave the search results
+    state.focus = 0;
+    let liked = Section::ALL.iter().position(|s| *s == Section::Liked).unwrap();
+    state.select(0, liked);
+    state.on_key(key(KeyCode::Right), now);
+    assert!(state.focused().unwrap().source.is_liked());
+    assert_eq!(
+        names(state.focused().unwrap()),
+        ["Massive Attack - Teardrop", "Air - La femme d'argent"],
+        "newest first"
+    );
+    state.on_key(key(KeyCode::Down), now);
+    state.on_key(key(KeyCode::Enter), now);
+    assert_eq!(
+        state.on_key(key(KeyCode::Char('s')), now),
+        vec![Command::Run(Job::OpenSong { service: Service::Spotify, query: "Air La femme d'argent".into() })]
+    );
+    state.on_key(key(KeyCode::Char('L')), now);
+    assert_eq!(names(state.focused().unwrap()), ["Massive Attack - Teardrop"], "the selected one, not the one playing");
+}
+
+#[test]
+fn space_plays_the_last_station_before_anything_has() {
+    let mut state = State::new(0.6, true, Vec::new(), vec![station("last"), station("before")]);
+    state.start();
+    state.columns.truncate(1); // nothing selected that plays
+    state.focus = 0;
+    state.columns[0].table.select(None);
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Char(' ')), Instant::now())), Some("last"));
+}

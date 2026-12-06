@@ -1,0 +1,189 @@
+# How termamp works
+
+A guide to the code for people new to it, or new to Rust. It explains how the parts fit together, what each one does, and where to look when you want to change something.
+
+For what the app does and how to use it, see the [README](README.md).
+
+## The big picture
+
+termamp is an internet radio player that runs in a terminal. It has no server of its own: everything happens on your computer. It talks to a few free web services:
+
+- **[radio-browser.info](https://www.radio-browser.info):** the list of stations, and their stream addresses.
+- **The stations themselves:** the audio, which termamp downloads and plays as it arrives.
+- **[Open-Meteo](https://open-meteo.com):** the weather where you are and where the station is.
+- **[Nominatim](https://nominatim.org)** (OpenStreetMap): the name of the town at a station's coordinates.
+
+When it starts, termamp loads a copy of the whole station list that it saved before (or downloads one, about 38 MB, in the background). Browsing and searching then use that copy, which is why every list is complete and search is instant.
+
+## The stack
+
+| What | Used for |
+| --- | --- |
+| [Rust](https://www.rust-lang.org) 1.88 or newer, edition 2024 | The language. |
+| [ratatui](https://ratatui.rs) with crossterm | Drawing the screen in the terminal, and reading keys and the mouse. |
+| [symphonia](https://github.com/pdeljanov/Symphonia) | Decoding MP3, AAC, Ogg Vorbis and FLAC in pure Rust. |
+| [ffmpeg](https://ffmpeg.org), as a separate program | Decoding the rest: AAC+, HLS, Opus. Downloaded if you don't have it. |
+| [rodio](https://github.com/RustAudio/rodio) | Sending sound to the speakers. |
+| [rustfft](https://github.com/ejmahler/RustFFT) | Turning sound into the equalizer's bars. |
+| [ureq](https://github.com/algesten/ureq) | Web requests. Plain, blocking calls: no async. |
+| [serde](https://serde.rs), serde_json, toml, csv | Reading and writing JSON, TOML and CSV. |
+| [nucleo-matcher](https://github.com/helix-editor/nucleo) | Fuzzy search by name, forgiving typos. |
+| [jiff](https://github.com/BurntSushi/jiff) | Your time zone and local time. |
+| [qrcode](https://github.com/kennytm/qrcode-rust) | The QR code that takes a station to your phone (`c`), drawn as text. |
+| [dirs](https://github.com/dirs-dev/dirs-rs) | Where each system keeps app data and caches. |
+| anyhow | Errors with a readable message. |
+
+There is no async runtime. Anything slow (a download, a web request, playing a stream) runs on a thread of its own and sends its answer back through a channel.
+
+## The crates
+
+A Rust project can be split into *crates*: libraries and programs that depend on each other. termamp is a *workspace* of four crates, in `crates/`. Each one only uses the ones above it in this list:
+
+```
+core    stations, the station list, weather and towns     (no screen, no sound)
+audio   playing a stream                                   (uses core)
+app     your library, settings, places, background jobs   (uses core and audio)
+ui      the terminal app: the screen, keys and the mouse   (uses all three)
+```
+
+The first three know nothing about the screen: they never use ratatui. That keeps them simple to test, and lets a different front end (a desktop window, say) use them as they are.
+
+### `crates/core`: stations and the web
+
+- `station.rs`: a `Station`, as radio-browser describes it (name, country, tags, stream address, codec and so on).
+- `api.rs`: talks to radio-browser: search, download the whole list, and report a play (radio-browser asks apps to, for its popularity list).
+- `index.rs`: the local copy of every station. It builds lookups for browsing by country and genre, ranks and filters stations, and searches by name. It's saved to disk so the next start is fast.
+- `genres.rs` and `genres.toml`: the genre list. radio-browser's tags are free text, so one genre (say *Jazz*) covers several tags (`jazz`, `smooth jazz`, `bebop`…).
+- `stream.rs`, `media.rs`, `http.rs`: opening a station's stream, following playlist files (`.pls`, `.m3u`), and the settings every web request shares.
+- `icy.rs`: reads the song title that many stations send inside the audio stream.
+- `weather.rs`, `town.rs`: the weather and local time, and town names.
+- `files.rs`: writes files safely: to a temporary file first, then renamed, so a crash never leaves half a file.
+
+### `crates/audio`: turning a stream into sound
+
+- `engine.rs`: the `Engine` plays one station at a time on a background thread. It reports what happens as `Event`s: connecting, playing, a new song title, buffering, failed. The app reads them with `engine.poll()`.
+- `native.rs`: decoding with symphonia.
+- `ffmpeg.rs`: decoding with an `ffmpeg` process, for the formats symphonia can't handle.
+- `download.rs`: downloads ffmpeg for people who don't have it, and checks the file before using it.
+- `output.rs`: the speakers.
+- `spectrum.rs`: a copy of the sound as it reaches the speakers, and the math (an FFT) that turns it into equalizer bars.
+
+### `crates/app`: everything but the screen
+
+- `files.rs`: where your files are (`Paths`), and reading and writing them: favorites, Recent, liked songs, the songs played, settings, and caches.
+- `library.rs`: your `Library`: favorites in your order, the stations played lately, liked songs and the songs you've heard. It keeps the lists right (no duplicates, limits, undo) but doesn't save them itself.
+- `places.rs`: `Places`: where you are, the weather there and where the station is, and the station's town. It decides what to fetch and when (weather stays fresh for 15 minutes; OpenStreetMap gets at most one request a second), and keeps the answers.
+- `jobs.rs`: `Jobs` runs slow work on threads: searches, downloading the station list and ffmpeg, the weather, towns, opening a song in Spotify or YouTube. `Job` is the work to do; `Done` is what comes back.
+- `config.rs`: `config.toml`, the settings you write by hand (your city, units, 12- or 24-hour clock).
+- `share.rs`: the links that take stations to your phone (see [The phone page](#the-phone-page)).
+
+### `crates/ui`: the terminal app
+
+This crate builds the `termamp` command.
+
+- `main.rs`: reads the command-line options, opens the audio output and the terminal, and starts the `App`.
+- `app.rs`: `App`, which runs everything (see [The main loop](#the-main-loop)).
+- `state.rs`: `State`, everything the screen shows, and the `Command`s it returns. How keys, clicks and events change it is split by area in `state/`:
+  - `view.rs`: the columns, the boxes under them and moving around them.
+  - `keys.rs` and `mouse.rs`: what each key and click does.
+  - `library.rs`: favorites and liked songs, as you see them.
+  - `search.rs`: searching, and the station list as it loads.
+  - `playback.rs`: playing, Next and Previous, the volume, ffmpeg.
+- `ui.rs`: draws the screen from the `State`: the layout, the header and what's under the pointer. The rest is split by screen area in `ui/`:
+  - `player.rs` and `playing.rs`: the player's box, and what's playing in it, row by row.
+  - `map.rs`: the globe's box.
+  - `lists.rs`: the search line, the columns and the boxes under them.
+  - `hints.rs`: the keys at the bottom.
+  - `popups.rs`: help, ffmpeg's popup, the menu that looks a song up, and the QR code for your phone.
+- `browse.rs`: the Finder-style columns: what each list holds (Favorites, a genre, a country, search results) and how it's sorted.
+- `theme.rs`: colours and themes, including your own TOML themes, and matching colours for terminals that only have 256.
+- `bigtext.rs`: the station's name in big letters.
+- `equalizer.rs`: the equalizer's styles and how its bars rise and fall.
+- `globe.rs`: the globe: projecting places onto it, turning it smoothly, and where it's day or night. The coastlines are a data file, `assets/coastline.txt`.
+- `settings.rs`: what the app remembers between runs (theme, equalizer, volume…).
+
+## How a key press becomes sound
+
+The heart of the app is one idea: **`State` never does anything itself.** It takes something that happened (a key, a click, an event from the engine) and returns a list of `Command`s: things for someone else to do. `App` carries them out.
+
+Say you press Enter on a station:
+
+1. `App` reads the key from the terminal and calls `state.on_key(key, now)`.
+2. `State` works out what Enter means here: play the selected station. It updates itself (the player now shows that station, connecting), and puts the station first in Recent. It returns `[Command::Play(station), Command::SaveRecent]`.
+3. `App` carries out each command: `engine.play(&station)` starts the stream on the audio thread, and `files::save_stations` writes Recent to disk.
+4. A moment later the engine reports `Event::Playing`. `App` passes it to `state.on_engine(event)`, which marks the station as playing.
+5. `App` redraws: `ui::draw` turns the `State` into what you see.
+
+Background work goes the same way. When `State` needs the weather, it returns `Command::Run(Job::FetchWeather { … })`. `App` hands the job to `Jobs`, which runs it on a thread. When the answer comes back as a `Done`, `App` gives it to `State` (here, to `state.places`).
+
+Why do it this way? Because `State` does no input or output, a test can press keys and check the commands that come out, with no terminal, no network and no speakers. Most of the tests work like that.
+
+## The main loop
+
+`App` in `crates/ui/src/app.rs` has four methods that do all the work:
+
+- `handle(event)`: a key, a click or a resize, passed to `State`.
+- `update()`: what the audio engine reported, what the background jobs brought back, `State`'s timers (`on_tick`: a search to start after you stop typing, weather to refresh, a message to clear), and the latest sound for the equalizer.
+- `needs_draw()`: true if anything changed, or something moves (the equalizer, the globe turning).
+- `draw(frame)`: draws the screen.
+
+`App::run` is the terminal's loop. About 30 times a second, it waits up to 33 milliseconds for an event and calls `handle`, then `update`, then `draw` if `needs_draw`. A desktop window can drive the same `App` with its own events. `handle` and `update` return true when it's time to quit.
+
+## Drawing the screen
+
+ratatui redraws the whole screen each frame, from scratch, as text cells with colours. termamp's `ui::draw` works out the layout from the window's size (a wide window puts the globe beside the player; a narrow or short one shows fewer boxes), then draws each part.
+
+While drawing, it also records where the clickable things ended up (`Hits`: buttons, list rows, keys in the hint line). When you click, `State` looks the position up in `Hits` to know what you clicked.
+
+## The phone page
+
+Press `c` and termamp shows a QR code. Scanning it opens a small player on the phone: the station's name and logo, play and pause, previous and next, and controls on the lock screen. In Favorites, `c` takes all your favorites (as many as fit the window).
+
+There's no server of ours behind it, and nothing is stored. Here's how:
+
+1. **The link carries the stations.** `share.rs` writes each station's radio-browser ID (16 bytes) one after the other, in base64url, after a `#`: `https://termamp.com/session#0aVNLmI-SXCrETX3tWxeww`. That's 22 characters a station.
+2. **The server never sees them.** Browsers keep the part after `#` to themselves. So termamp.com only hands out one fixed file, `web/session.html`, the same for everyone. It's published with GitHub Pages (`.github/workflows/pages.yml`).
+3. **The page does the rest, on the phone.** Its script reads the IDs after the `#`, looks the stations up on radio-browser.info (which allows web pages to ask), and plays them with the browser's own audio player.
+
+Some limits come with the browser:
+
+- A secure (https) page can't play a plain `http://` stream. The page tries the stream over https and, if that fails, offers to open it directly.
+- HLS streams play only where the browser supports HLS (Safari does).
+- The link holds the stations as they were when you scanned it. Add a favorite later, and scan again.
+
+The page is plain HTML, CSS and JavaScript in one file: no framework and no build step. To try it locally, serve the folder (`python3 -m http.server -d web`) and open `http://localhost:8000/session.html#` followed by the part after `#` of a link termamp shows.
+
+## Your files
+
+`Paths::locate()` in `crates/app/src/files.rs` decides where files go:
+
+- **Data** (favorites, Recent, liked songs, settings, `config.toml`, your themes): `~/Library/Application Support/termamp/` on macOS, `~/.local/share/termamp/` on Linux.
+- **Caches** (the station list, your city's coordinates, town names): `~/Library/Caches/termamp/` or `~/.cache/termamp/`.
+- `TERMAMP_HOME=/some/folder` puts everything in one folder, handy for testing.
+
+The files are JSON, readable and editable. If your favorites or another of your lists is damaged, it's set aside (renamed) rather than overwritten, so nothing is lost. Damaged settings or caches just start over.
+
+## Running, testing and checking
+
+```sh
+cargo radio                          # build and run it (an alias for cargo run --release -p termamp)
+cargo test --workspace               # run every test
+cargo clippy --workspace --all-targets
+cargo fmt                            # format the code
+scripts/loc.sh                       # lines of code in each crate, against its budget
+```
+
+On Linux, install the ALSA headers first (`sudo apt install libasound2-dev` on Debian and Ubuntu).
+
+Tests live at the bottom of the file they test, in a `#[cfg(test)] mod tests` block, or in a `tests.rs` file beside it when there are many (`state/tests.rs`, `ui/tests.rs`). The screen tests draw into ratatui's `TestBackend`, a pretend terminal, and check the text that comes out.
+
+## Where to start
+
+- **Change what a key does:** `State::on_key` in `state/keys.rs`.
+- **Change how something looks:** the matching `draw_…` function in `ui/`, and the colours in `theme.rs`.
+- **Add a theme:** a TOML file; the README shows the format.
+- **Change what gets saved:** `crates/app/src/files.rs`.
+- **Change how a station plays:** `crates/audio/src/engine.rs`.
+- **Change what's in a list:** `crates/ui/src/browse.rs`, and the station list in `crates/core/src/index.rs`.
+
+A few rules keep the code small. Run `scripts/loc.sh` before and after a change: each crate has a line budget. Prefer deleting code to adding it. Don't add a layer, trait or dependency without a real need.

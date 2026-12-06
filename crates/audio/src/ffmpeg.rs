@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
 use anyhow::{Context, Result, bail};
-use radio_core::USER_AGENT;
+use termamp_core::USER_AGENT;
 
 use crate::PcmFormat;
 

@@ -15,8 +15,8 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use radio_core::stream;
 use sha2::{Digest, Sha256};
+use termamp_core::stream;
 
 /// One download: where it is, and the SHA-256 of the zip, as the build server publishes it.
 struct Build {
@@ -147,7 +147,7 @@ mod tests {
 
     /// A new, empty folder for one test.
     fn scratch(name: &str) -> PathBuf {
-        let folder = std::env::temp_dir().join(format!("termfm-test-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("termamp-test-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).unwrap();
         folder

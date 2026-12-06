@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/audio", "crates/tui"]
+members = ["crates/core", "crates/audio", "crates/app", "crates/ui"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,8 +10,9 @@ license = "MIT"
 
 # Versions live here once; member crates say `foo.workspace = true`.
 [workspace.dependencies]
-radio-core = { path = "crates/core" }
-radio-audio = { path = "crates/audio" }
+termamp-core = { path = "crates/core" }
+termamp-audio = { path = "crates/audio" }
+termamp-app = { path = "crates/app" }
 anyhow = "1.0.105"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -30,6 +31,8 @@ ureq = { version = "3.5.2", features = ["json", "platform-verifier"] }
 rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
 ratatui = "0.30.2"
 unicode-width = "0.2.3"
+# The QR code that takes a station to your phone. No image support: it's drawn as text.
+qrcode = { version = "0.15.0", default-features = false }
 symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "aac", "ogg", "vorbis", "flac"] }
 # Downloading ffmpeg for people who don't have it: check the file, then unzip it.
 sha2 = "0.10.9"

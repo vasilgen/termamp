@@ -1,0 +1,462 @@
+//! Everything the screen shows, and how keys, clicks and events change it.
+//!
+//! No I/O here: input goes in, [`Command`]s come out, and [`crate::app`] carries them
+//! out. That keeps this part easy to test.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::layout::{Position, Rect};
+use termamp_app::config::Config;
+use termamp_app::files::Song;
+use termamp_app::jobs::{Job, Service, song_query};
+use termamp_app::library::{Library, Undone};
+use termamp_app::places::Places;
+use termamp_audio::Event;
+use termamp_core::Station;
+use termamp_core::index::{Index, Location, StationRef, Streams};
+
+use crate::bigtext;
+use crate::browse::{Column, Context, Entries, Section, Sort, Source};
+use crate::equalizer::{self, Meter};
+use crate::globe::{MapStyle, Turn};
+use crate::settings::Settings;
+use crate::theme::{Depth, Palette, Theme};
+
+mod keys;
+mod library;
+mod mouse;
+mod playback;
+mod search;
+mod view;
+
+/// Wait this long after the last keystroke before searching the directory online
+/// (before the station list has downloaded) or the local station list.
+pub const ONLINE_SEARCH_DELAY: Duration = Duration::from_millis(400);
+pub const LOCAL_SEARCH_DELAY: Duration = Duration::from_millis(120);
+pub const MIN_SEARCH_CHARS: usize = 2;
+
+/// The boxes under the lists, by their place in [`State::boxes`]: the songs played, and
+/// stations like the one playing.
+pub const PLAYED: usize = 0;
+pub const SIMILAR: usize = 1;
+
+/// Where a column is on screen: in the lists (its position in [`State::view`]), or in
+/// one of the boxes under them ([`PLAYED`], [`SIMILAR`]). Keys act on one at a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pane {
+    List(usize),
+    Box(usize),
+}
+const VOLUME_STEP: f32 = 0.05;
+const MESSAGE_FOR: Duration = Duration::from_secs(5);
+const PAGE: usize = 10;
+const DOUBLE_CLICK: Duration = Duration::from_millis(400);
+/// Something for the app to do.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Command {
+    Play(StationRef),
+    Stop,
+    SetVolume(f32),
+    /// Work for the background: searches, downloads, the weather and the like.
+    Run(Job),
+    SaveFavorites,
+    SaveRecent,
+    SaveLiked,
+    /// The songs played changed.
+    SavePlayed,
+    /// Theme, equalizer or volume changed.
+    SaveSettings,
+    Quit,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Playback {
+    Connecting,
+    Playing,
+    Buffering,
+    Reconnecting { attempt: usize, of: usize },
+    Stopped,
+    Failed(String),
+}
+
+impl Playback {
+    pub fn is_active(&self) -> bool {
+        matches!(self, Self::Connecting | Self::Playing | Self::Buffering | Self::Reconnecting { .. })
+    }
+}
+
+pub struct NowPlaying {
+    pub station: StationRef,
+    pub playback: Playback,
+    pub title: Option<String>,
+    /// When the title last changed: long titles scroll, starting from the beginning.
+    pub title_since: Instant,
+    pub format: Option<String>,
+    pub muffled: bool,
+    /// When the sound started, and when it stopped (paused, ended or failed): how long
+    /// it has played, like a classic player's display.
+    pub started: Option<Instant>,
+    pub paused: Option<Instant>,
+}
+
+impl NowPlaying {
+    /// How long it has played: from when the sound started to now, or to when it
+    /// stopped. None until the sound starts.
+    pub fn elapsed(&self, now: Instant) -> Option<Duration> {
+        let started = self.started?;
+        Some(self.paused.unwrap_or(now).saturating_duration_since(started))
+    }
+
+    fn stop_the_clock(&mut self) {
+        if self.started.is_some() && self.paused.is_none() {
+            self.paused = Some(Instant::now());
+        }
+    }
+}
+
+/// Whether ffmpeg is there for the stations that need it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Ffmpeg {
+    Ready,
+    /// Being downloaded: how far, in percent.
+    Downloading(u8),
+    /// Not there, and why: not installed, or the download failed.
+    Missing(String),
+}
+
+/// The box that says a station needs ffmpeg. It plays when ffmpeg is ready.
+pub struct FfmpegPopup {
+    pub station: StationRef,
+    /// Why ffmpeg is needed, e.g. "HLS".
+    pub format: String,
+}
+
+/// The local copy of the directory.
+#[derive(Debug, Clone, PartialEq)]
+pub enum IndexStatus {
+    /// Reading the saved copy.
+    Loading,
+    /// First download: stations so far.
+    Downloading(usize),
+    Ready,
+    /// Weekly refresh in the background: stations so far.
+    Refreshing(usize),
+    Failed(String),
+}
+
+/// Clickable things, recorded by [`crate::ui`] while drawing.
+#[derive(Debug, Default)]
+pub struct Hits {
+    /// The list area of each column on screen (the boxes under the lists too), and
+    /// where it is.
+    pub columns: Vec<(Rect, Pane)>,
+    pub search: Rect,
+    pub player: Rect,
+    /// The equalizer (click to change its style) and the volume wedge (click to set).
+    pub equalizer: Rect,
+    pub volume: Rect,
+    /// The station's name in the player: a click changes how it's drawn.
+    pub name: Rect,
+    /// The globe.
+    pub map: Rect,
+    pub buttons: Vec<(Rect, Button)>,
+    /// Keys that can be clicked, as if pressed: the hints at the bottom, the welcome's,
+    /// "esc clears" in the search line.
+    pub keys: Vec<(Rect, KeyCode)>,
+    /// The same in the help or the ffmpeg popup, which take the clicks while open.
+    pub overlay_keys: Vec<(Rect, KeyCode)>,
+    /// Column titles, and the path to the columns scrolled out of view on the left: a
+    /// click goes to that column (they're the back buttons).
+    pub titles: Vec<(Rect, Pane)>,
+}
+
+/// What lights up under the mouse pointer, so it's plain what can be clicked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hover {
+    /// A key, button or back arrow: drawn in the accent colour.
+    Button(Rect),
+    /// A row of a list (not the selected one, which stands out already) or the volume:
+    /// a faint bar under it.
+    Faint(Rect),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Button {
+    /// Pause the station that's playing, or play it again. (Live radio can't really
+    /// pause: it stops, and plays again from what's on air now.) Before anything plays,
+    /// the station played last.
+    Play,
+    /// Add it to favorites or remove it.
+    Favorite,
+    /// Like the song playing, or unlike it.
+    Like,
+    /// Favorite number n (from 0), on the welcome screen.
+    PlayFavorite(usize),
+    /// The station before or after it in the list it was played from.
+    Previous,
+    Next,
+    /// The station's tag number n (from 0), under its name: lists the stations with
+    /// it, as searching `#tag` does.
+    Tag(usize),
+}
+
+/// The list a station was played from, as it was then: Next and Previous go through
+/// it (a snapshot, so Recent reordering itself as you play doesn't get in the way).
+#[derive(Debug, Clone)]
+pub struct Queue {
+    source: Source,
+    stations: Vec<StationRef>,
+    at: usize,
+}
+
+impl Hits {
+    fn column_at(&self, at: Position) -> Option<(Rect, Pane)> {
+        self.columns.iter().copied().find(|(area, _)| area.contains(at))
+    }
+
+    /// True if the column was drawn: the boxes under the lists aren't in a short or a
+    /// narrow window.
+    fn shows(&self, pane: Pane) -> bool {
+        self.columns.iter().any(|&(_, shown)| shown == pane)
+    }
+
+    fn button_at(&self, at: Position) -> Option<Button> {
+        self.buttons.iter().find(|(area, _)| area.contains(at)).map(|&(_, button)| button)
+    }
+}
+
+pub struct State {
+    pub index: Option<Index>,
+    pub index_status: IndexStatus,
+    /// Favorites, Recent, Liked songs and the songs played. Set before [`State::start`].
+    pub library: Library,
+    /// Most played stations from the API, shown until the station list is ready.
+    api_top: Vec<StationRef>,
+    pub sort: Sort,
+    /// Only the best stream of each station (`b`).
+    pub best_streams: bool,
+
+    /// The Finder columns, Library first.
+    pub columns: Vec<Column>,
+    focus: usize,
+    /// The boxes under the lists: the songs played ([`PLAYED`]), and stations like the
+    /// one playing ([`SIMILAR`]).
+    pub boxes: Vec<Column>,
+    /// The box keys act on, if they act on one (Tab goes there) instead of the lists.
+    box_focus: Option<usize>,
+    /// Search results, shown instead of the columns while there's a search.
+    pub results: Option<Column>,
+    /// Online results in their natural order, for re-sorting.
+    online_results: Vec<StationRef>,
+
+    pub search_text: String,
+    pub search_active: bool,
+    search_due: Option<Instant>,
+    generation: u64,
+    pending_query: String,
+    pub loading: bool,
+    pub list_error: Option<String>,
+
+    pub now: Option<NowPlaying>,
+    /// Where the station playing was played from, for Next and Previous.
+    pub queue: Option<Queue>,
+    pub volume: f32,
+    pub ffmpeg: Ffmpeg,
+    pub popup: Option<FfmpegPopup>,
+    pub help: bool,
+    pub message: Option<(String, Instant)>,
+    /// For animations (spinner, scrolling titles).
+    pub clock: Instant,
+
+    pub theme: Theme,
+    themes: Vec<Palette>,
+    theme_index: usize,
+    depth: Depth,
+    pub eq_style: equalizer::Style,
+    /// How the station's name is drawn: `T` or a click on it changes it.
+    pub title_style: bigtext::Style,
+    pub meter: Meter,
+    /// How many bars the equalizer has room for, as last drawn.
+    pub eq_bars: usize,
+    pub map_style: MapStyle,
+    /// The song `o` looks up, while the menu asking where (Spotify, YouTube or Apple
+    /// Music) is open.
+    pub song_menu: Option<String>,
+    /// The stations whose QR code is showing (`c`), to take them to your phone.
+    pub qr: Option<Vec<StationRef>>,
+    /// Where the globe faces and where it's turning, once it has been drawn.
+    pub globe: Option<Turn>,
+
+    pub config: Config,
+    /// Your city, the weather there and where the station playing is, and its town.
+    pub places: Places,
+    /// The last click on the equalizer: a double-click counts once.
+    last_eq_click: Option<Instant>,
+    /// The same for the station's name.
+    last_title_click: Option<Instant>,
+    /// Your offset from UTC in seconds, and the time (seconds since 1970), kept up to
+    /// date by the app.
+    pub local_offset: i32,
+    pub now_unix: i64,
+
+    pub hits: Hits,
+    last_click: Option<(Instant, Pane, usize)>,
+    /// Where the mouse pointer is, if it has moved over the app.
+    pub pointer: Option<Position>,
+}
+
+impl State {
+    pub fn new(volume: f32, ffmpeg_found: bool, favorites: Vec<Station>, recent: Vec<Station>) -> Self {
+        Self {
+            index: None,
+            index_status: IndexStatus::Loading,
+            library: Library::new(favorites, recent, Vec::new(), Vec::new()),
+            api_top: Vec::new(),
+            sort: Sort::Natural,
+            best_streams: false,
+            columns: Vec::new(),
+            boxes: Vec::new(),
+            box_focus: None,
+            focus: 0,
+            results: None,
+            online_results: Vec::new(),
+            search_text: String::new(),
+            search_active: false,
+            search_due: None,
+            generation: 0,
+            pending_query: String::new(),
+            loading: false,
+            list_error: None,
+            now: None,
+            queue: None,
+            volume,
+            ffmpeg: if ffmpeg_found { Ffmpeg::Ready } else { Ffmpeg::Missing("not installed".into()) },
+            popup: None,
+            help: false,
+            message: None,
+            clock: Instant::now(),
+            theme: Theme::default(),
+            themes: Palette::builtin(),
+            theme_index: 0,
+            depth: Depth::TrueColor,
+            eq_style: equalizer::Style::default(),
+            title_style: bigtext::Style::default(),
+            meter: Meter::default(),
+            eq_bars: 20,
+            map_style: MapStyle::default(),
+            song_menu: None,
+            qr: None,
+            globe: None,
+            config: Config::default(),
+            places: Places::new(&Config::default(), None),
+            last_eq_click: None,
+            last_title_click: None,
+            local_offset: 0,
+            now_unix: 0,
+            hits: Hits::default(),
+            last_click: None,
+            pointer: None,
+        }
+    }
+
+    /// Themes to choose from, and what was chosen last time.
+    pub fn apply_settings(&mut self, settings: &Settings, themes: Vec<Palette>, depth: Depth) {
+        self.themes = if themes.is_empty() { Palette::builtin() } else { themes };
+        self.depth = depth;
+        self.theme_index = settings
+            .theme
+            .as_ref()
+            .and_then(|name| self.themes.iter().position(|p| p.name.eq_ignore_ascii_case(name)))
+            .unwrap_or(0);
+        self.theme = Theme::new(&self.themes[self.theme_index], depth);
+        self.eq_style = settings.equalizer;
+        self.title_style = settings.title;
+        self.map_style = settings.map;
+        self.best_streams = settings.best_streams;
+        if let Some(volume) = settings.volume {
+            self.volume = volume.clamp(0.0, 1.0);
+        }
+    }
+
+    /// The config file, and the city in the time zone's name for when it names none.
+    pub fn apply_config(&mut self, config: Config, timezone_city: Option<String>) {
+        self.places = Places::new(&config, timezone_city);
+        self.config = config;
+    }
+
+    pub fn settings(&self) -> Settings {
+        Settings {
+            theme: Some(self.theme.name.clone()),
+            equalizer: self.eq_style,
+            title: self.title_style,
+            volume: Some(self.volume),
+            best_streams: self.best_streams,
+            map: self.map_style,
+        }
+    }
+
+    /// Opens on Favorites when there are some (it's what you come back for), otherwise
+    /// on the top list, which loads online while the station list downloads.
+    pub fn start(&mut self) -> Vec<Command> {
+        let section = if self.library.favorites.is_empty() { Section::Top } else { Section::Favorites };
+        let library = self.new_column(Source::Library);
+        self.columns = vec![library];
+        self.boxes = vec![self.new_column(Source::Played), self.new_column(Source::Similar)];
+        let row = Section::ALL.iter().position(|&s| s == section).unwrap_or(0);
+        self.select(0, row);
+        self.focus = 1;
+        if !self.columns[1].is_empty() {
+            self.select(1, 0);
+        }
+        let mut commands = Vec::new();
+        if self.index.is_none() {
+            self.generation += 1;
+            self.loading = true;
+            self.pending_query.clear();
+            commands.push(Command::Run(Job::Search { query: String::new(), generation: self.generation }));
+        }
+        commands.extend(self.places.locate().map(Command::Run));
+        commands.extend(self.get_ffmpeg());
+        commands
+    }
+}
+
+/// `66956` → `"66,956"`.
+pub fn thousands(number: usize) -> String {
+    let digits = number.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+/// Turns error chains into something short for the status line.
+pub fn friendly_error(error: &str) -> String {
+    let lower = error.to_ascii_lowercase();
+    if let Some(status) = lower.split("http status: ").nth(1) {
+        let code: String = status.chars().take_while(char::is_ascii_digit).collect();
+        return format!("Station unavailable (HTTP {code})");
+    }
+    if lower.contains("lookup address") || lower.contains("dns") {
+        return "Can't reach the internet. Are you online?".into();
+    }
+    if lower.contains("timed out") || lower.contains("timeout") {
+        return "The station isn't responding.".into();
+    }
+    if lower.contains("certificate") {
+        return "The station's security certificate isn't valid.".into();
+    }
+    if lower.contains("connection refused") {
+        return "The station refused the connection.".into();
+    }
+    error.lines().next().unwrap_or(error).to_string()
+}
+
+#[cfg(test)]
+pub(crate) mod tests;
