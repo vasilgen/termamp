@@ -34,9 +34,13 @@ jobs:
   size:
     name: Lines of code
     runs-on: ubuntu-latest
-    # Shows the counts on every push. Report only for now: some crates are still over
-    # their budget.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
-      - run: scripts/loc.sh
+      # The counts go in the run's summary. Report only for now: some crates are still
+      # over their budget, which shows as a warning. Once all are under, drop the
+      # warning so that going over fails the run.
+      - name: Count the lines
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          scripts/loc.sh | tee -a "$GITHUB_STEP_SUMMARY" || echo "::warning title=Over budget::Some crates are over their line budget: see the run's summary."
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

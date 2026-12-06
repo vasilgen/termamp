@@ -268,8 +268,15 @@ fn gets_ffmpeg_and_plays_once_it_is_there() {
     state.ffmpeg = Ffmpeg::Missing("offline".into()); // an earlier download failed
     let now = Instant::now();
     state.on_key(key(KeyCode::Enter), now);
-    assert_eq!(state.on_engine(Event::NeedsFfmpeg { format: "HLS".into() }), vec![Command::Run(Job::GetFfmpeg)]);
+    let needs = state.on_engine(Event::NeedsFfmpeg { format: "HLS".into() });
     assert!(state.popup.is_some());
+    if !termamp_audio::download::available() {
+        // No ffmpeg to download for this computer (Windows): the popup says where to get it.
+        assert!(needs.is_empty());
+        assert_eq!(state.ffmpeg, Ffmpeg::Missing("offline".into()));
+        return;
+    }
+    assert_eq!(needs, vec![Command::Run(Job::GetFfmpeg)]);
     assert_eq!(state.ffmpeg, Ffmpeg::Downloading(0));
     assert!(state.on_ffmpeg(Ffmpeg::Downloading(40)).is_empty());
     assert!(state.on_ffmpeg(Ffmpeg::Missing("offline".into())).is_empty());
@@ -287,7 +294,14 @@ fn plays_a_muffled_station_again_once_ffmpeg_is_there() {
     let now = Instant::now();
     state.on_key(key(KeyCode::Enter), now);
     state.on_engine(Event::Playing { decoder: termamp_audio::engine::DecoderKind::Native, format: "AAC".into() });
-    assert_eq!(state.on_engine(Event::Muffled), vec![Command::Run(Job::GetFfmpeg)]);
+    let muffled = state.on_engine(Event::Muffled);
+    if !termamp_audio::download::available() {
+        // No ffmpeg to download for this computer (Windows): it only says why.
+        assert!(muffled.is_empty());
+        assert!(state.message.as_ref().unwrap().0.contains("muffled without ffmpeg"));
+        return;
+    }
+    assert_eq!(muffled, vec![Command::Run(Job::GetFfmpeg)]);
     assert!(state.message.as_ref().unwrap().0.contains("until ffmpeg has downloaded"));
     assert_eq!(play_command(&state.on_ffmpeg(Ffmpeg::Ready)), Some("a"));
     assert!(!state.now.as_ref().unwrap().muffled);
