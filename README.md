@@ -4,8 +4,6 @@ Internet radio in your terminal. About 60,000 stations from [radio-browser.info]
 
 > **Early version.** It runs on macOS, built from source. Builds for Linux and Windows, and a desktop app for people who don't use a terminal, are on the way.
 
-**Made with Claude.** termamp is built with heavy assistance from Claude, Anthropic's AI. Claude writes most of the code and the docs; the maintainer decides what to build, then reviews, tests and commits it.
-
 ## Features
 
 - **Your stations first:** add any station to My stations with `f`. `n` and `p` go through them from anywhere, like a radio's tuning buttons (in My stations, `←` `→` too), and `1`–`9` play your first nine. termamp opens on them, beside the player.

@@ -92,7 +92,7 @@ This crate builds the `termamp` command.
 - `ui.rs`: draws the screen from the `State`: the layout, the header and what's under the pointer. The rest is split by screen area in `ui/`:
   - `player.rs` and `playing.rs`: the top of the screen (the player, the search over My stations, the globe), and what's playing in the player, row by row: the name and its tags at the top, the buttons at the bottom with how long it has played after them.
   - `map.rs`: the globe's box, with where the station is and its time and weather on two lines under the globe.
-  - `lists.rs`: the search box, the columns and the boxes. A box's title underlines the letter that jumps to it (Libr**a**ry, M**y** stations, Recent stat**i**ons, Playe**d**, Mo**r**e like this).
+  - `lists.rs`: the search box, the columns and the boxes. A box's title underlines the letter that jumps to it (Libr**a**ry, M**y** stations, Recent stat**i**ons, Playe**d**, Mo**r**e like this). Text too long for its column is cut with "…" (`truncate` in `ui.rs`), so you can tell.
   - `hints.rs`: the keys at the bottom.
   - `popups.rs`: the introduction, help, ffmpeg's popup, the menu that looks a song up, and the QR code for your phone. Behind a popup the screen is drawn in faded colours (`Theme::faded`): a terminal can't make things see-through, so the colours go most of the way to the background's.
 - `browse.rs`: the Finder-style columns: what each list holds (My stations, a genre, a country, search results) and how it's sorted.
@@ -137,7 +137,7 @@ While drawing, it also records where the clickable things ended up (`Hits`: butt
 
 ## The website and the phone page
 
-Press `c` and termamp shows a QR code. Scanning it opens a small player on the phone that looks like termamp: the station's name and tags, an equalizer that moves while it plays, play and pause, previous and next with how long it has played after them, the list of stations, and controls on the lock screen. (A browser can't measure the sound of a stream from another site, so the phone's equalizer only shows that the sound is on.) In My stations, `c` takes all of them (as many as fit the window).
+Press `c` and termamp shows a QR code. Scanning it opens a small player on the phone that looks like termamp: the station's name and tags, play and pause, previous and next with how long it has played under them, the list of stations, and controls on the lock screen. In My stations, `c` takes all of them (as many as fit the window).
 
 There's no server of ours behind it, and nothing is stored. Here's how:
 

@@ -23,12 +23,11 @@
 </head>
 <body>
 <main>
-  <header class="top"><a class="brand" href="../">◉ termamp</a><span class="end">on your phone</span></header>
+  <header class="top"><a class="brand" href="../"><span class="term">◉ term</span>amp</a><span class="end">on your phone</span></header>
 
   <section id="now" class="box" hidden aria-label="Now playing">
     <h1 id="now-name"></h1>
     <p class="about"><span id="now-tags"></span><span id="now-details"></span></p>
-    <div class="eq" id="eq" aria-hidden="true"></div>
     <div class="controls">
       <button class="skip" id="previous" aria-label="Previous station">
         <svg viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
@@ -40,8 +39,8 @@
       <button class="skip" id="next" aria-label="Next station">
         <svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
       </button>
-      <span id="now-time" aria-hidden="true"></span><span id="now-state" role="status"></span>
     </div>
+    <p class="status"><span id="now-time" aria-hidden="true"></span><span id="now-state" role="status"></span></p>
     <p id="now-note" role="status"></p>
   </section>
 
@@ -158,7 +157,7 @@ function showNow() {
   });
 }
 
-/** After the buttons, what's happening: connecting, buffering, paused. While it plays,
+/** Under the buttons, what's happening: connecting, buffering, paused. While it plays,
  *  how long it has, instead (see tick). */
 function state(text) {
   $("now-state").textContent = text;
@@ -180,7 +179,7 @@ function say(text, problem = false, link = "") {
   }
 }
 
-/** The equalizer moves only while the sound is on. */
+/** The sound is on: the time counts only then. */
 const sounding = (on) => $("now").classList.toggle("playing", on);
 
 /** Plays station number i, from the start: live radio can't resume where it paused. */
@@ -249,7 +248,7 @@ audio.addEventListener("error", () => {
   else say("This station isn't playing right now. Try the next one.", true, url);
 });
 
-/** How long it has played, after the buttons, as termamp shows it: `01:51`, `1:02:33`.
+/** How long it has played, under the buttons, as termamp shows it: `01:51`, `1:02:33`.
  *  Not read out by screen readers every second. */
 function tick() {
   if (audio.paused || !startedAt || !$("now").classList.contains("playing")) return;
@@ -333,7 +332,6 @@ async function start() {
   }
   message();
   $("stations").hidden = false;
-  $("eq").replaceChildren(...Array.from({ length: 24 }, () => document.createElement("span")));
   showList();
   current = 0;
   showNow();

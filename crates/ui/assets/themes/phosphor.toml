@@ -1,12 +1,13 @@
-# Phosphor, the default: phosphor green on the terminal's own background,
-# a nod to Winamp and old green-screen terminals.
+# Phosphor, the default: phosphor green on near-black, a nod to Winamp and old
+# green-screen terminals. It paints its own background, so it reads the same in a
+# light terminal.
 #
 # Your own themes look like this. Put a .toml file in termamp's themes folder with
 # a name, maybe a base (a built-in theme to start from; Phosphor if left out),
 # and the colours you want to change.
 name = "Phosphor"
-background = "terminal"                       # painted behind everything; "terminal" for the terminal's own
-text = "terminal"                             # ordinary text; "terminal" for the terminal's own
+background = "#0b0f0c"                       # painted behind everything; "terminal" for the terminal's own
+text = "#e2efe5"                              # ordinary text; "terminal" for the terminal's own
 accent = "#39ff78"                            # the focused selection, the LIVE badge, the song title, keys
 dim = "#6c9476"                               # secondary text: counts, codecs, hints
 border = "#264e32"                            # the boxes' frames

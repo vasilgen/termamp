@@ -1053,6 +1053,23 @@ fn a_song_is_in_played_once() {
 }
 
 #[test]
+fn long_text_in_a_list_ends_in_an_ellipsis() {
+    let mut state = browsing();
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Enter), now); // Berlin Jazz
+    let song = "Sammy Hagar - Your Love Is Driving Me Crazy (Live at the Fillmore, 1982)";
+    state.on_engine(Event::Title(song.into()));
+    let text = screen(&mut state, 132, 40);
+    println!("{text}");
+    let row = text.lines().find(|line| line.contains("Sammy Hagar")).unwrap();
+    assert!(!row.contains("Fillmore, 1982)"), "too long for the Played box: {row}");
+    let shown = row.split("Sammy Hagar").nth(1).unwrap();
+    assert!(shown.split('│').next().unwrap().trim_end().ends_with('…'), "cut with a sign: {row}");
+    // The station it played on, in its own column, cut the same way.
+    assert!(row.contains("Berlin Jazz"), "{row}");
+}
+
+#[test]
 fn a_tag_under_the_name_lists_its_stations() {
     let mut state = browsing();
     let now = Instant::now();

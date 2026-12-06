@@ -216,7 +216,7 @@ pub(super) fn draw_column(
     let range = window(&mut table_state, column.len(), usize::from(inner.height));
     let selected = table_state.selected().filter(|row| range.contains(row));
     let highlight = selected.filter(|_| focused);
-    let (rows, widths) = match &column.entries {
+    let (cells, widths) = match &column.entries {
         Entries::Menu(items) => menu_rows(&items[range.clone()], range.start, highlight, t, inner.width),
         Entries::Stations(stations) => {
             station_rows(state, t, &column.source, &stations[range.clone()], range.start, highlight, inner.width)
@@ -225,6 +225,11 @@ pub(super) fn draw_column(
             song_rows(state, &column.source, &songs[range.clone()], range.start, highlight, t, inner.width)
         }
     };
+    // Each cell cut to its column, ending in "…": a table would cut it without a sign.
+    let columns = Layout::horizontal(widths.clone()).spacing(1).split(Rect { width: inner.width, ..Rect::default() });
+    let rows = cells.into_iter().map(|row| {
+        Row::new(row.into_iter().zip(columns.iter()).map(|(line, cell)| truncate(line, usize::from(cell.width))))
+    });
     let selection = if focused { t.selection } else { t.selection_dim };
     let table = Table::new(rows, widths).column_spacing(1).row_highlight_style(Style::new().bg(selection));
     let mut window_state = TableState::default().with_selected(selected.map(|row| row - range.start));
@@ -293,7 +298,7 @@ pub(super) fn menu_rows(
     highlight: Option<usize>,
     t: &Theme,
     width: u16,
-) -> (Vec<Row<'static>>, Vec<Constraint>) {
+) -> (Vec<Vec<Line<'static>>>, Vec<Constraint>) {
     let width = usize::from(width);
     let rows = items
         .iter()
@@ -313,7 +318,7 @@ pub(super) fn menu_rows(
                 line.push_span(" ".repeat(width.saturating_sub(line.width() + count.len())));
                 line.push_span(count.fg(t.dim));
             }
-            Row::new(vec![Cell::from(line)])
+            vec![line]
         })
         .collect();
     (rows, vec![Constraint::Fill(1)])
@@ -327,7 +332,7 @@ pub(super) fn station_rows(
     first: usize,
     highlight: Option<usize>,
     width: u16,
-) -> (Vec<Row<'static>>, Vec<Constraint>) {
+) -> (Vec<Vec<Line<'static>>>, Vec<Constraint>) {
     let numbered = source.is_favorites() && state.sort == Sort::Natural;
     let with_format = width >= FORMAT_FROM;
     let with_ffmpeg = state.ffmpeg != Ffmpeg::Ready;
@@ -358,15 +363,14 @@ pub(super) fn station_rows(
             let text = station.display_name();
             let matched = query.map(|query| match_positions(query, text)).unwrap_or_default();
             name.extend(highlighted(text, style, &matched, t));
-            let mut cells =
-                vec![Cell::from(star), Cell::from(Line::from(name)), Cell::from(station.countrycode.clone().fg(t.dim))];
+            let mut cells = vec![Line::from(star), Line::from(name), Line::from(station.countrycode.clone().fg(t.dim))];
             if with_format {
-                cells.push(Cell::from(station.format_label().fg(t.dim)));
+                cells.push(Line::from(station.format_label().fg(t.dim)));
             }
             if with_ffmpeg {
-                cells.push(Cell::from(if station.likely_needs_ffmpeg() { "ff".fg(t.warn) } else { "".into() }));
+                cells.push(Line::from(if station.likely_needs_ffmpeg() { "ff".fg(t.warn) } else { "".into() }));
             }
-            Row::new(cells)
+            cells
         })
         .collect();
     let mut widths = vec![Constraint::Length(1), Constraint::Fill(1), Constraint::Length(2)];
@@ -391,7 +395,7 @@ pub(super) fn song_rows(
     highlight: Option<usize>,
     t: &Theme,
     width: u16,
-) -> (Vec<Row<'static>>, Vec<Constraint>) {
+) -> (Vec<Vec<Line<'static>>>, Vec<Constraint>) {
     let played = *source == Source::Played;
     let with_station = width >= FORMAT_FROM;
     let twelve_hour = state.config.clock == Clock::H12;
@@ -404,15 +408,15 @@ pub(super) fn song_rows(
             let heart = if !played || state.is_liked(&song.title) { "♥".fg(t.star) } else { "♡".fg(t.dim) };
             let title = song.title.clone();
             let title = if highlight == Some(first + i) { title.fg(t.accent).bold() } else { title.into() };
-            let mut cells = vec![Cell::from(heart)];
+            let mut cells = vec![Line::from(heart)];
             if played {
-                cells.push(Cell::from(time(song).fg(t.dim)));
+                cells.push(Line::from(time(song).fg(t.dim)));
             }
-            cells.push(Cell::from(title));
+            cells.push(Line::from(title));
             if with_station {
-                cells.push(Cell::from(song.station.clone().fg(t.dim)));
+                cells.push(Line::from(song.station.clone().fg(t.dim)));
             }
-            Row::new(cells)
+            cells
         })
         .collect();
     let mut widths = vec![Constraint::Length(1)];

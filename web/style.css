@@ -1,6 +1,8 @@
 /* termamp.com: the home page (index.html) and the phone player (session/index.html).
    It looks like termamp in a terminal: one monospace font, boxes with their title in the
-   top border, and the colours of termamp's Phosphor theme. Green marks what you can press. */
+   top border, and the colours of termamp's Phosphor theme. Green marks what you can press,
+   and "term" in termamp's name, as in the app. Written for phones first: wider screens get
+   the @media (min-width: 640px) parts. */
 :root {
   color-scheme: dark;
   --page: #0b0f0c;
@@ -35,6 +37,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* The top line, like termamp's header: ◉ termamp on the left. */
 .top { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--weak); }
 .brand { color: var(--text); font-weight: 700; text-decoration: none; }
+.term { color: var(--accent); }
 .brand:hover { text-decoration: underline; }
 .top .end { margin-left: auto; }
 
@@ -61,10 +64,11 @@ footer strong { color: var(--text); }
 }
 .hero h1 { font-size: 32px; line-height: 1.2; letter-spacing: -0.5px; margin: 0 0 16px; }
 .lead { font-size: 18px; color: var(--weak); margin: 0 0 32px; }
+/* On a phone the buttons go across, one under the other; side by side when there's room. */
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .button {
-  display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px;
-  border-radius: 4px; font-weight: 700; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; flex: 1 1 100%;
+  min-height: 48px; padding: 0 20px; border-radius: 4px; font-weight: 700; text-decoration: none;
 }
 .primary { background: var(--accent); color: var(--on-accent); }
 .primary:hover { filter: brightness(1.1); }
@@ -72,7 +76,7 @@ footer strong { color: var(--text); }
 .secondary { border: 2px solid var(--accent); color: var(--accent); }
 .secondary:hover { background: var(--hover); }
 .secondary:active { background: var(--press); }
-.part { margin-top: 64px; }
+.part { margin-top: 48px; }
 .part p { margin: 0 0 16px; }
 .part > :last-child { margin-bottom: 0; }
 .part ul, .part ol { margin: 0 0 16px; padding-left: 24px; }
@@ -84,67 +88,61 @@ kbd { font: inherit; border: 1px solid var(--control); border-bottom-width: 2px;
 @media (min-width: 640px) {
   .hero { padding-top: 48px; }
   .hero h1 { font-size: 44px; }
+  .button { flex: 0 0 auto; }
   .box { padding: 32px 24px 24px; }
   .part { margin-top: 80px; }
 }
 
-/* The player, like termamp's: the station's name, its tags, the equalizer, and the
-   buttons with how long it has played after them. It stays at the top while the
-   stations scroll under it, clear of the iPhone's status bar; the ring in the page's
-   colour hides them around its corners. */
+/* The player, like termamp's: the station's name, its tags and format, the buttons, and
+   how long it has played. It stays at the top while the stations scroll under it, clear
+   of the iPhone's status bar; the ring in the page's colour hides them around its corners. */
 #now {
   position: sticky; top: calc(8px + env(safe-area-inset-top)); z-index: 1;
-  background: var(--page); box-shadow: 0 0 0 8px var(--page); margin: 8px 0 48px;
+  background: var(--page); box-shadow: 0 0 0 8px var(--page); margin: 8px 0 40px;
 }
-#now-name { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; }
-.about { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; margin: 8px 0 0; color: var(--weak); font-size: 14px; }
-/* The equalizer. Live radio from another site can't be measured in a browser, so it
-   only shows whether the sound is on: it moves while it plays and rests otherwise. */
-.eq { display: flex; align-items: flex-end; gap: 4px; height: 40px; margin: 16px 0; }
-.eq span {
-  flex: 1; height: 100%; transform-origin: bottom; transform: scaleY(0.08);
-  background: linear-gradient(to top, var(--control), var(--weak));
-}
-#now.playing .eq span { animation: bounce 1.1s ease-in-out infinite alternate; }
-#now.playing .eq span:nth-child(3n+1) { animation-duration: 0.8s; }
-#now.playing .eq span:nth-child(3n+2) { animation-duration: 1.4s; }
-#now.playing .eq span:nth-child(4n) { animation-delay: -0.5s; }
-#now.playing .eq span:nth-child(5n+2) { animation-delay: -0.9s; }
-@keyframes bounce { from { transform: scaleY(0.15); } to { transform: scaleY(1); } }
-@media (prefers-reduced-motion: reduce) {
-  #now.playing .eq span { animation: none; transform: scaleY(0.6); }
-  #now.playing .eq span:nth-child(odd) { transform: scaleY(0.35); }
-}
-.controls { display: flex; gap: 8px; align-items: center; }
+#now-name { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+/* The tags, then where and how it streams: a line each on a phone. */
+.about { margin: 8px 0 0; color: var(--weak); font-size: 14px; }
+.about span { display: block; }
+.about span:empty { display: none; }
+/* Previous, play or pause, and next, across the box. */
+.controls { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; max-width: 360px; margin-top: 24px; }
 .controls button {
   display: inline-flex; gap: 8px; align-items: center; justify-content: center;
-  min-width: 56px; min-height: 48px; padding: 0 12px; border-radius: 4px;
+  min-height: 56px; border-radius: 4px;
 }
 .controls svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .skip { border: 2px solid var(--accent); color: var(--accent); }
 .skip:hover { background: var(--hover); }
 .skip:active { background: var(--press); }
-#toggle { min-width: 120px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+#toggle { background: var(--accent); color: var(--on-accent); font-weight: 700; }
 #toggle:hover { filter: brightness(1.1); }
 #toggle:active { filter: brightness(0.9); }
-#now-time { font-weight: 700; margin-left: 4px; }
-#now-state { color: var(--weak); margin-left: 4px; }
-#now-time:empty, #now-state:empty { display: none; }
-#now-note { margin: 16px 0 0; color: var(--weak); }
+/* Under the buttons: how long it has played, or connecting, buffering, paused. */
+.status { margin: 12px 0 0; font-size: 14px; }
+.status:not(:has(span:not(:empty))) { display: none; }
+#now-time { font-weight: 700; }
+#now-state { color: var(--weak); }
+#now-note { margin: 16px 0 0; color: var(--weak); font-size: 14px; }
 #now-note:empty { display: none; }
 #now-note.problem { color: var(--warn); }
+@media (min-width: 640px) {
+  #now-name { font-size: 32px; }
+  .about { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+}
 
 /* The stations, like My stations in termamp: a number, the name, where and how it
-   streams; ▶ and a bar on the left mark the one in the player. */
+   streams; ▶ and a bar on the left mark the one in the player. A line between rows. */
 #list { list-style: none; margin: 0 -8px; padding: 0; }
-#list li + li { margin-top: 8px; }
+#list li + li { border-top: 1px solid var(--line); }
 #list button {
-  width: 100%; min-height: 48px; padding: 8px; border-radius: 4px; text-align: left;
+  width: 100%; min-height: 56px; padding: 12px 8px; border-radius: 4px; text-align: left;
   display: grid; grid-template-columns: 2ch 1fr auto; gap: 12px; align-items: baseline;
 }
 #list button:hover { background: var(--hover); }
 #list button:active { background: var(--press); }
 #list button[aria-current="true"] { box-shadow: inset 4px 0 var(--accent); }
+#list button[aria-current="true"] .name { font-weight: 700; }
 .num, .short { color: var(--weak); font-size: 14px; }
 .num { text-align: right; }
 .name { overflow-wrap: anywhere; }

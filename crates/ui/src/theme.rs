@@ -1,7 +1,7 @@
-//! Colours. The default is phosphor green on the terminal's own background, a nod to
-//! Winamp and old green-screen terminals. The built-in themes are TOML files in
-//! `assets/themes/`, the same kind you can write yourself, and terminals with only 256
-//! colours get the nearest match.
+//! Colours. The default is phosphor green on near-black, a nod to Winamp and old
+//! green-screen terminals. The built-in themes are TOML files in `assets/themes/`, the
+//! same kind you can write yourself, and terminals with only 256 colours get the
+//! nearest match.
 
 use std::path::Path;
 use std::sync::LazyLock;
@@ -223,8 +223,8 @@ impl Theme {
 
     /// The colours behind a popup: most of the way to the background's, like a page
     /// dimmed under a dialog. A terminal can't make things see-through, so this is how
-    /// it looks. The terminal's own colours can't be known: the themes that use them
-    /// are dark, so it takes black and a light grey.
+    /// it looks. The terminal's own colours can't be known: a theme of yours that uses
+    /// them gets black and a light grey.
     pub fn faded(&self) -> Self {
         let p = &self.palette;
         let to = p.background.unwrap_or(Rgb(0, 0, 0));
@@ -310,8 +310,8 @@ mod tests {
             assert!(key.eq_ignore_ascii_case(name), "{key} is called {name}");
         }
         let phosphor = named("Phosphor");
-        assert_eq!((phosphor.accent, phosphor.background), (Rgb(57, 255, 120), None));
-        assert_eq!(named("Amber").background, None, "from Phosphor, its base");
+        assert_eq!((phosphor.accent, phosphor.background), (Rgb(57, 255, 120), Some(Rgb(11, 15, 12))));
+        assert_eq!(named("Amber").text, Some(Rgb(242, 232, 216)), "its own, over its base's");
         assert_eq!(named("Classic").equalizer.len(), 4);
     }
 
