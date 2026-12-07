@@ -428,7 +428,7 @@ fn boxes_stand_on_the_page_in_the_apps_frame() {
     // The app's frame: the header on its top edge, the hints on its bottom one.
     let (header, hints) = (text.lines().next().unwrap(), text.lines().last().unwrap());
     assert!(header.starts_with("╭─ ◉ ─") && header.ends_with(" 00:00 ─╮"), "{text}");
-    assert!(hints.starts_with("╰─ ⏎ play ") && hints.contains(" q quit ──") && hints.ends_with("─╯"), "{text}");
+    assert!(hints.starts_with("╰─ ⏎ play ") && hints.contains(" ? help ──") && hints.ends_with("─╯"), "{text}");
     // Every box in a thin rounded frame on the page, a column of the page from the
     // app's: the box you're in, in the focus colour; the others, faint.
     let cell = |x, y| (buffer[(x, y)].symbol().to_string(), buffer[(x, y)].fg, buffer[(x, y)].bg);
@@ -584,6 +584,19 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     state.on_key(key(KeyCode::Char('a')), Instant::now());
     assert_eq!(state.pane(), Pane::Box(MINE));
     assert_eq!(state.message.as_ref().map(|(text, _)| text.as_str()), Some("That box shows in a bigger window."));
+}
+
+#[test]
+fn the_hints_end_in_help_however_narrow() {
+    let mut state = browsing();
+    playing(&mut state);
+    state.on_key(key(KeyCode::Char('y')), Instant::now()); // My stations: the most keys
+    state.message = None;
+    for width in [40, 60, 132] {
+        let text = screen(&mut state, width, 30);
+        let hints = text.lines().last().unwrap();
+        assert!(hints.contains("⏎ play") && hints.contains("? help"), "{hints}");
+    }
 }
 
 #[test]
@@ -933,12 +946,16 @@ fn the_mouse_does_everything_the_keys_do() {
     assert!(steps >= 1 && steps <= deepest);
     assert!(screen(&mut state, 60, 30).contains("Library"), "all the way back");
 
-    // The hints at the bottom are buttons.
+    // The hints at the bottom are buttons: the box's keys, then ? help.
     let text = screen(&mut state, 132, 30);
     let hints = text.lines().last().unwrap().to_string();
-    assert!(hints.contains("/ search"), "{hints}");
-    click(&mut state, find(&text, "/ search"), later);
-    assert!(state.search_active, "/ search");
+    assert!(hints.contains("· ? help ─") && !hints.contains("q quit") && !hints.contains("/ search"), "{hints}");
+    click(&mut state, find(&text, "? help"), later);
+    assert!(state.help, "? help");
+    state.help = false;
+    // The search's box starts a search.
+    click(&mut state, find(&text, "/ search stations"), later);
+    assert!(state.search_active, "the search's box");
     state.on_key(key(KeyCode::Char('j')), later);
     state.on_key(key(KeyCode::Char('a')), later);
     let text = screen(&mut state, 132, 30);

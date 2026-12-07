@@ -93,7 +93,7 @@ This crate builds the `termamp` command.
   - `player.rs` and `playing.rs`: the top of the screen (the player, the search over My stations, the globe), and what's playing in the player, row by row: the name and its tags at the top, the buttons at the bottom.
   - `map.rs`: the globe's box, with where the station is and its time and weather on two lines under the globe.
   - `lists.rs`: the search box, the columns and the boxes. A box's title underlines the letter that jumps to it (Libr**a**ry, M**y** stations, Recent stat**i**ons, Playe**d**, Mo**r**e like this). Text too long for its column is cut with "…" (`truncate` in `ui.rs`), so you can tell.
-  - `hints.rs`: the keys at the bottom, a dim `·` between them (`key_hints` draws the popups' and the player's key rows too).
+  - `hints.rs`: the keys at the bottom: the box you're in's, then `? help`, which always shows (the box's last keys make way); a dim `·` between them (`key_hints` draws the popups' and the player's key rows too).
   - `popups.rs`: the introduction, help, ffmpeg's popup, the menu that looks a song up, and the QR code for your phone. Behind a popup the screen is drawn in faded colours (`Theme::faded`): a terminal can't make things see-through, so the colours go most of the way to the background's.
 - `browse.rs`: the Finder-style columns: what each list holds (My stations, a genre, a country, search results) and how it's sorted.
 - `theme.rs`: colours and themes, and matching colours for terminals that only have 256. The built-in themes are TOML files in `crates/ui/assets/themes/`, read by the same code as your own: a theme's colours are laid over its base theme's, then checked.

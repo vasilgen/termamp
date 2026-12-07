@@ -62,7 +62,7 @@ Options:
 | ?                     | All the keys                             |
 | q                     | Quit                                     |
 
-Every key hint on screen is also a button.
+The line at the bottom shows the keys of the box you're in, then `? help` for the rest. Every key hint on screen is also a button.
 
 ## Your files
 

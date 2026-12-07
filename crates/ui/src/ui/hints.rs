@@ -15,93 +15,40 @@ pub(super) fn draw_hints(frame: &mut Frame, area: Rect, state: &mut State, t: &T
     });
     let message_width = message.as_ref().map_or(0, |message| message.width() + 1);
 
+    // The keys of the box you're in, then ? help. The keys that work everywhere (space,
+    // /, q) aren't here: they're in the help, and space has its button.
     let focused = state.focused();
     let keys: &[(&str, &str)] = if state.search_active {
         &[("type", "search"), ("#tag", "tags"), ("⏎", "done"), ("esc", "close"), ("↑↓", "move")]
     } else if state.results.is_some() && state.pane() == Pane::Box(MINE) {
-        &[
-            ("⏎", "play"),
-            ("f", "add"),
-            ("s", "sort"),
-            ("esc", "clear"),
-            ("/", "search"),
-            ("space", "pause"),
-            ("?", "help"),
-            ("q", "quit"),
-        ]
+        &[("⏎", "play"), ("f", "add"), ("s", "sort"), ("esc", "clear")]
     } else if focused.is_some_and(|column| column.source.is_favorites()) {
-        &[
-            ("⏎", "play"),
-            ("←→", "station"),
-            ("f", "remove"),
-            ("J/K", "reorder"),
-            ("u", "undo"),
-            ("space", "pause"),
-            ("/", "search"),
-            ("?", "help"),
-            ("q", "quit"),
-        ]
+        &[("⏎", "play"), ("←→", "station"), ("f", "remove"), ("J/K", "reorder"), ("u", "undo")]
     } else if focused.is_some_and(|column| column.source == Source::Played) {
-        &[
-            ("⏎", "open the song"),
-            ("L", "like"),
-            ("v", "liked only"),
-            ("tab", "next"),
-            ("esc", "back"),
-            ("space", "pause"),
-            ("?", "help"),
-            ("q", "quit"),
-        ]
+        &[("⏎", "open the song"), ("L", "like"), ("v", "liked only"), ("tab", "next"), ("esc", "back")]
     } else if state.pane() == Pane::Box(RECENT) {
-        &[
-            ("⏎", "play"),
-            ("f", "add"),
-            ("s", "sort"),
-            ("tab", "next"),
-            ("esc", "back"),
-            ("space", "pause"),
-            ("?", "help"),
-            ("q", "quit"),
-        ]
+        &[("⏎", "play"), ("f", "add"), ("s", "sort"), ("tab", "next"), ("esc", "back")]
     } else if focused.is_some_and(|column| column.source == Source::Similar) {
-        &[
-            ("⏎", "play"),
-            ("f", "add"),
-            ("r", "refresh"),
-            ("tab", "next"),
-            ("esc", "back"),
-            ("space", "pause"),
-            ("?", "help"),
-            ("q", "quit"),
-        ]
+        &[("⏎", "play"), ("f", "add"), ("r", "refresh"), ("tab", "next"), ("esc", "back")]
     } else if focused.is_some_and(|column| column.source.is_liked()) {
-        &[
-            ("⏎", "open the song"),
-            ("L", "unlike"),
-            ("v", "all played"),
-            ("u", "undo"),
-            ("space", "pause"),
-            ("/", "search"),
-            ("?", "help"),
-            ("q", "quit"),
-        ]
+        &[("⏎", "open the song"), ("L", "unlike"), ("v", "all played"), ("u", "undo")]
     } else if focused.is_some_and(Column::lists_stations) {
-        &[
-            ("⏎", "play"),
-            ("f", "add"),
-            ("←→", "columns"),
-            ("s", "sort"),
-            ("space", "pause"),
-            ("n/p", "station"),
-            ("/", "search"),
-            ("?", "help"),
-            ("q", "quit"),
-        ]
+        &[("⏎", "play"), ("f", "add"), ("←→", "columns"), ("s", "sort"), ("n/p", "station")]
     } else {
-        &[("↑↓", "move"), ("→", "open"), ("n/p", "station"), ("/", "search"), ("?", "help"), ("q", "quit")]
+        &[("↑↓", "move"), ("→", "open"), ("n/p", "station")]
     };
     let room = width.saturating_sub(message_width + 2);
-    let (mut line, spots) = key_hints(keys, room, " ", t);
+    let mut keys = keys.to_vec();
+    if !state.search_active {
+        // ? help always shows: the box's last keys make way for it.
+        keys.push(("?", "help"));
+        let wide =
+            |keys: &[(&str, &str)]| 1 + keys.iter().map(|(key, label)| key.width() + label.width() + 4).sum::<usize>();
+        while keys.len() > 1 && wide(&keys) > room + 3 {
+            keys.remove(keys.len() - 2);
+        }
+    }
+    let (mut line, spots) = key_hints(&keys, room, " ", t);
     line.push_span(" "); // before the frame's line goes on
     frame.render_widget(Paragraph::new(line), area);
     clickable(&mut state.hits.keys, area, spots);
