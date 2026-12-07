@@ -1,17 +1,17 @@
 # Paper: light, dark green on a light grey. Every colour reads on the page and on the
-# selected row (4.5:1 for text, 3:1 for the star).
+# selected rows (4.5:1 for text, 3:1 for the star).
 name = "Paper"
 background = "#dcdedb"
 text = "#262e28"
-accent = "#106b32"
+accent = "#0f6730"
 dim = "#525c53"
 border = "#b4bab2"
 border_focus = "#356f47"
 selection = "#c4dcc9"
 selection_dim = "#cdd2cb"
-star = "#a66c00"
-matched = "#8c4d00"
-warn = "#885800"
+star = "#9f6800"
+matched = "#864a00"
+warn = "#7b5000"
 error = "#b3251c"
 on_accent = "#f6f3ea"
 equalizer = ["#8cc09b", "#3c9c5e", "#106b32"]

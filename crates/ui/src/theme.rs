@@ -335,24 +335,28 @@ mod tests {
     }
 
     #[test]
-    fn built_in_colours_read_on_the_page() {
-        // 4.5:1 for text, 3:1 for the star (a symbol).
+    fn built_in_colours_read_on_the_page_and_the_selected_rows() {
+        // 4.5:1 for text, 3:1 for the star (a symbol). Rows have the text colours and
+        // the star; the error shows only in the header, on the page.
         for p in Palette::builtin() {
             let page = p.background.expect("the built-in themes paint their own page");
             let text = p.text.expect("and their own text");
+            let backgrounds = [("the page", page), ("the selected row", p.selection), ("a faint row", p.selection_dim)];
             let colours = [
                 ("text", text, 4.5),
                 ("dim", p.dim, 4.5),
                 ("accent", p.accent, 4.5),
                 ("matched", p.matched, 4.5),
                 ("warn", p.warn, 4.5),
-                ("error", p.error, 4.5),
                 ("star", p.star, 3.0),
             ];
-            for (what, colour, needed) in colours {
-                let ratio = contrast(colour, page);
-                assert!(ratio >= needed, "{}'s {what}: {ratio:.2}:1 on the page, {needed} needed", p.name);
+            for ((what, colour, needed), (on, background)) in colours.iter().flat_map(|c| backgrounds.map(|b| (*c, b)))
+            {
+                let ratio = contrast(colour, background);
+                assert!(ratio >= needed, "{}'s {what}: {ratio:.2}:1 on {on}, {needed} needed", p.name);
             }
+            let ratio = contrast(p.error, page);
+            assert!(ratio >= 4.5, "{}'s error: {ratio:.2}:1 on the page", p.name);
         }
     }
 
