@@ -284,8 +284,8 @@ pub(super) fn format_line(now: &NowPlaying, ffmpeg: &Ffmpeg, t: &Theme) -> Line<
 }
 
 /// Equalizer bars in `area`, from its left edge: `bar` columns wide, `gap` apart and
-/// at most `most` of them, graded in the theme's colours, with marks that hold recent
-/// peaks. Returns where they are.
+/// at most `most` of them, graded in the theme's colours, with a fading afterglow where
+/// they fell from and marks that hold recent peaks. Returns where they are.
 pub(super) fn draw_bars(
     frame: &mut Frame,
     area: Rect,
@@ -306,28 +306,42 @@ pub(super) fn draw_bars(
     let left = area.x;
     let bottom = area.bottom() - 1;
     let buffer = frame.buffer_mut();
-    for (i, (level, peak)) in state.meter.bars(count).into_iter().enumerate() {
+    let eighths = |share: f32| (share * (rows * 8) as f32).round() as usize;
+    for (i, heights) in state.meter.bars(count).into_iter().enumerate() {
         let x = left + (i * step) as u16;
-        let top = (level * (rows * 8) as f32).round() as usize;
-        let peak = (peak * (rows * 8) as f32).round() as usize;
+        let (top, glow, peak) = (eighths(heights.level), eighths(heights.glow), eighths(heights.peak));
         for row in 0..rows {
             let fill = top.saturating_sub(row * 8).min(8);
+            let glow_fill = glow.saturating_sub(row * 8).min(8);
             let peak_here = peak > top + 2 && peak > row * 8 && peak <= (row + 1) * 8;
+            let height = (row as f32 + 0.5) / rows as f32;
+            // Brightest right above the bar, fading to nothing at the afterglow's top.
+            let strength = (heights.glow - row as f32 / rows as f32) / (heights.glow - heights.level).max(f32::EPSILON);
+            // Where the bar's top cuts a cell and the afterglow fills the rest of it, the
+            // afterglow is the cell's background.
+            let mut under = None;
             let (symbol, color) = if segments {
                 // A segment, a sliver of gap above it: lit from half full; unlit, still
                 // there, dim, as on a hi-fi.
                 let color = if fill >= 4 {
-                    t.equalizer((row as f32 + 0.5) / rows as f32)
+                    t.equalizer(height)
                 } else if peak_here {
                     t.peak
+                } else if glow_fill >= 4 {
+                    t.afterglow(height, strength)
                 } else {
                     t.border
                 };
                 ("▆", color)
             } else if fill > 0 {
-                (BLOCKS[fill], t.equalizer((row as f32 + 0.5) / rows as f32))
+                if fill < 8 && glow >= (row + 1) * 8 {
+                    under = Some(t.afterglow(height, strength));
+                }
+                (BLOCKS[fill], t.equalizer(height))
             } else if peak_here {
                 (if peak - row * 8 >= 5 { "▔" } else { "▁" }, t.peak)
+            } else if glow_fill > 0 {
+                (BLOCKS[glow_fill], t.afterglow(height, strength))
             } else if row == 0 {
                 ("▁", t.border)
             } else {
@@ -336,6 +350,9 @@ pub(super) fn draw_bars(
             for dx in 0..bar {
                 if let Some(cell) = buffer.cell_mut((x + dx, bottom - row as u16)) {
                     cell.set_symbol(symbol).set_fg(color);
+                    if let Some(under) = under {
+                        cell.set_bg(under);
+                    }
                 }
             }
         }

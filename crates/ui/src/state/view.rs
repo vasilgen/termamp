@@ -138,6 +138,7 @@ impl State {
             sort: self.sort,
             streams: self.streams(),
             middle_row: self.middle_row,
+            lists: self.lists,
             waiting,
         }
     }
@@ -230,7 +231,10 @@ impl State {
         if self.box_focus.is_some_and(|i| !shown.contains(&i)) {
             self.box_focus = None;
         }
-        self.lists = lists;
+        if lists != self.lists {
+            self.lists = lists;
+            self.refresh_where(|source| source.is_favorites());
+        }
         if !lists && self.box_focus.is_none() {
             self.focus_pane(Pane::Box(MINE));
         }

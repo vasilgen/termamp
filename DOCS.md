@@ -98,7 +98,7 @@ This crate builds the `termamp` command.
 - `browse.rs`: the Finder-style columns: what each list holds (My stations, a genre, a country, search results) and how it's sorted.
 - `theme.rs`: colours and themes, and matching colours for terminals that only have 256. The built-in themes are TOML files in `crates/ui/assets/themes/`, read by the same code as your own: a theme's colours are laid over its base theme's, then checked.
 - `bigtext.rs`: the station's name in big letters, in three styles, all four rows tall: blocks, dots, and slim dots.
-- `equalizer.rs`: the equalizer's styles (thin bars, wide bars, LED segments, off) and how its bars rise and fall.
+- `equalizer.rs`: the equalizer's styles (thin bars, wide bars, LED segments, off) and how its bars rise and fall, with the faint afterglow a falling bar leaves.
 - `globe.rs`: the globe: projecting places onto it, turning it smoothly, and where it's day or night. The coastlines are a data file, `assets/coastline.txt`.
 - `settings.rs`: what the app remembers between runs (theme, equalizer, volume…, and the build whose introduction you've seen).
 

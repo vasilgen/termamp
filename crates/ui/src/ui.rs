@@ -54,7 +54,7 @@ use termamp_app::config::Clock;
 use termamp_app::files::Song;
 use termamp_app::jobs::Service;
 use termamp_core::index::{StationRef, Streams, match_positions};
-use termamp_core::station::LOSSLESS;
+use termamp_core::station::{LOSSLESS, Station};
 use termamp_core::weather::clock;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 

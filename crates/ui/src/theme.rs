@@ -230,6 +230,8 @@ const STRIPE: f32 = 0.02;
 const FAINT: f32 = 0.5;
 /// And their scroll bars: half as far, so they show on the frame (about 1.2:1 against it).
 const SCROLL: f32 = 0.25;
+/// The afterglow at its brightest, as a share of the bar's own colour.
+const AFTERGLOW: f32 = 0.45;
 
 impl Theme {
     pub fn new(palette: &Palette, depth: Depth) -> Self {
@@ -291,10 +293,22 @@ impl Theme {
 
     /// The equalizer's colour at `height`, from 0 (bottom) to 1 (top).
     pub fn equalizer(&self, height: f32) -> Color {
+        self.depth.color(self.equalizer_rgb(height))
+    }
+
+    fn equalizer_rgb(&self, height: f32) -> Rgb {
         let stops = &self.palette.equalizer;
         let position = height.clamp(0.0, 1.0) * (stops.len() - 1) as f32;
         let i = (position.floor() as usize).min(stops.len() - 2);
-        self.depth.color(mix(stops[i], stops[i + 1], position - i as f32))
+        mix(stops[i], stops[i + 1], position - i as f32)
+    }
+
+    /// The afterglow where a bar has just fallen from: the bar's colour at that
+    /// height, faded toward the box's. `strength` 1 is right above the bar, 0 where
+    /// the afterglow ends.
+    pub fn afterglow(&self, height: f32, strength: f32) -> Color {
+        let inside = self.palette.panel.or(self.palette.background).unwrap_or(Rgb(0, 0, 0));
+        self.depth.color(mix(self.equalizer_rgb(height), inside, 1.0 - AFTERGLOW * strength.clamp(0.0, 1.0)))
     }
 
     /// The accent colour, `amount` of the way (0 to 1) to the page's: the dot before

@@ -350,6 +350,22 @@ pub(super) fn menu_rows(
     (rows, vec![Constraint::Fill(1)])
 }
 
+/// The format column's width: `AAC+ 128` fits.
+const FORMAT_WIDTH: usize = 8;
+
+/// A station's format in its column: the codec on the left, the bitrate on the right, so
+/// the numbers line up down the list (`MP3   64`, `MP3  128`).
+pub(super) fn format_cell(station: &Station) -> String {
+    let label = station.format_label();
+    match label.rsplit_once(' ').filter(|_| station.bitrate > 0) {
+        Some((codec, rate)) => {
+            let room = FORMAT_WIDTH.saturating_sub(codec.width()).max(rate.len() + 1);
+            format!("{codec}{rate:>room$}")
+        }
+        None => label,
+    }
+}
+
 pub(super) fn station_rows(
     state: &State,
     t: &Theme,
@@ -391,7 +407,7 @@ pub(super) fn station_rows(
             name.extend(highlighted(text, style, &matched, t));
             let mut cells = vec![Line::from(star), Line::from(name), Line::from(station.countrycode.clone().fg(t.dim))];
             if with_format {
-                cells.push(Line::from(station.format_label().fg(t.dim)));
+                cells.push(Line::from(format_cell(station).fg(t.dim)));
             }
             if with_ffmpeg {
                 cells.push(Line::from(if station.likely_needs_ffmpeg() { "ff".fg(t.warn) } else { "".into() }));
@@ -401,7 +417,7 @@ pub(super) fn station_rows(
         .collect();
     let mut widths = vec![Constraint::Length(1), Constraint::Fill(1), Constraint::Length(2)];
     if with_format {
-        widths.push(Constraint::Length(8));
+        widths.push(Constraint::Length(FORMAT_WIDTH as u16));
     }
     if with_ffmpeg {
         widths.push(Constraint::Length(2));

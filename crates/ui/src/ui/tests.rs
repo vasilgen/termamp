@@ -385,6 +385,34 @@ fn the_panel_buttons_act_on_the_station_playing() {
 }
 
 #[test]
+fn a_falling_bar_leaves_an_afterglow() {
+    let mut state = browsing();
+    playing(&mut state);
+    let settings = Settings { equalizer: equalizer::Style::Big, intro: Some(String::new()), ..Settings::default() };
+    state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
+    render(&mut state, 130, 40);
+    let bars = state.eq_bars;
+    state.on_spectrum(Some(&vec![1.0; bars]), 0.03);
+    for _ in 0..8 {
+        state.on_spectrum(Some(&vec![0.0; bars]), 0.04); // silence: the bars fall halfway
+    }
+    let buffer = render(&mut state, 130, 40);
+    let eq = state.hits.equalizer;
+    let (bar, glow) = (&buffer[(eq.x, eq.bottom() - 2)], &buffer[(eq.x, eq.bottom() - 3)]);
+    let brightness = |color: Color| match color {
+        Color::Rgb(r, g, b) => u32::from(r) + u32::from(g) + u32::from(b),
+        _ => 0,
+    };
+    assert_eq!(bar.symbol(), "█");
+    assert!(glow.symbol() != " " && brightness(glow.fg) < brightness(bar.fg) * 2 / 3, "{bar:?} {glow:?}");
+    for _ in 0..50 {
+        state.on_spectrum(Some(&vec![0.5; bars]), 0.04); // the peak mark falls too
+    }
+    let buffer = render(&mut state, 130, 40);
+    assert_eq!(buffer[(eq.x, eq.bottom() - 3)].symbol(), " ", "the afterglow is gone once the bar stops");
+}
+
+#[test]
 fn clicking_the_equalizer_goes_through_its_styles() {
     let mut state = browsing();
     playing(&mut state);
@@ -579,6 +607,11 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     let tiny = screen(&mut state, 132, 29);
     assert!(row(&tiny, 27).starts_with("╰─") && row(&tiny, 27).ends_with("─╯"), "{tiny}");
     assert!(tiny.contains("╭ My stations") && !tiny.contains("╭ Library") && state.hits.map.is_empty(), "{tiny}");
+    // Empty, My stations doesn't send you to the Library that isn't there; taller, it does.
+    assert!(state.boxes[MINE].empty.contains("make the window taller"), "{}", state.boxes[MINE].empty);
+    render(&mut state, 132, 40);
+    assert!(state.boxes[MINE].empty.contains("browse the Library"), "{}", state.boxes[MINE].empty);
+    render(&mut state, 132, 29);
     // The keys stay there: Tab has nowhere else to go, and a's Library isn't on screen.
     state.on_key(key(KeyCode::Tab), Instant::now());
     state.on_key(key(KeyCode::Char('a')), Instant::now());
@@ -597,6 +630,16 @@ fn the_hints_end_in_help_however_narrow() {
         let hints = text.lines().last().unwrap();
         assert!(hints.contains("⏎ play") && hints.contains("? help"), "{hints}");
     }
+}
+
+#[test]
+fn bitrates_line_up_on_the_right() {
+    let with = |codec: &str, bitrate: u32| Station { codec: codec.into(), bitrate, ..station("x") };
+    let cells: Vec<String> = [with("MP3", 64), with("MP3", 128), with("AAC+", 128), with("FLAC", 1411), with("OGG", 0)]
+        .iter()
+        .map(format_cell)
+        .collect();
+    assert_eq!(cells, ["MP3   64", "MP3  128", "AAC+ 128", "FLAC 1411", "OGG"]);
 }
 
 #[test]

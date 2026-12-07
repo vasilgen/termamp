@@ -190,6 +190,9 @@ pub struct Context<'a> {
     pub streams: Streams,
     /// The middle row is on screen, with Recent: otherwise the Library lists it last.
     pub middle_row: bool,
+    /// The lists are on screen: a very short window has only the player and My
+    /// stations, whose empty text then doesn't point to the Library.
+    pub lists: bool,
     /// Shown in columns that need the station list while it's on its way.
     pub waiting: &'a str,
 }
@@ -307,7 +310,12 @@ fn build(source: &Source, context: &Context) -> (String, Entries, String) {
             "My stations".to_string(),
             (
                 stations(context.favorites.to_vec()),
-                "Nothing here yet. Press / to search, or browse the Library (↑↓ move, → open, ⏎ play). Press f on a station to keep it here.".to_string(),
+                if context.lists {
+                    "Nothing here yet. Press / to search, or browse the Library (↑↓ move, → open, ⏎ play). Press f on a station to keep it here."
+                } else {
+                    "Nothing here yet. Press / to search, or make the window taller to browse. Press f on a station to keep it here."
+                }
+                .to_string(),
             ),
         ),
         Source::Section(Section::Recent) => {
