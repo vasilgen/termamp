@@ -222,12 +222,17 @@ impl State {
         }
     }
 
-    /// The boxes that are on screen, from [`crate::ui`] before it draws: keys stay off a
-    /// box that isn't (in a short or narrow window), and with no middle row Recent goes
-    /// back in the Library.
-    pub fn keep_focus_on_screen(&mut self, shown: &[usize]) {
+    /// The boxes that are on screen, and whether the `lists` are, from [`crate::ui`]
+    /// before it draws: keys stay off a box that isn't (in a short or narrow window),
+    /// with no lists they go to My stations, and with no middle row Recent goes back in
+    /// the Library.
+    pub fn keep_focus_on_screen(&mut self, shown: &[usize], lists: bool) {
         if self.box_focus.is_some_and(|i| !shown.contains(&i)) {
             self.box_focus = None;
+        }
+        self.lists = lists;
+        if !lists && self.box_focus.is_none() {
+            self.focus_pane(Pane::Box(MINE));
         }
         let middle_row = shown.contains(&RECENT);
         if middle_row != self.middle_row {
@@ -240,6 +245,9 @@ impl State {
     /// Played, `r` More like this): gives that box the keys. `r` in More like this brings stations like
     /// the one playing.
     pub(super) fn jump(&mut self, source: Source) {
+        if !self.lists && source != Source::Section(Section::Favorites) {
+            return self.say("That box shows in a bigger window.".into());
+        }
         let boxed = match source {
             Source::Played => PLAYED,
             Source::Similar => SIMILAR,
@@ -287,7 +295,9 @@ impl State {
         // Top to bottom: My stations, the middle row's boxes, the lists.
         let mut panes = vec![Pane::Box(MINE)];
         panes.extend(MIDDLE_ROW.map(Pane::Box).into_iter().filter(|&pane| self.hits.shows(pane)));
-        panes.push(Pane::List(self.focus()));
+        if self.lists {
+            panes.push(Pane::List(self.focus()));
+        }
         let at = panes.iter().position(|&pane| pane == self.pane()).unwrap_or(0);
         let next = panes[(at as isize + by).rem_euclid(panes.len() as isize) as usize];
         self.focus_pane(next);

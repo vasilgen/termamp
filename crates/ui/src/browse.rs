@@ -424,7 +424,7 @@ fn build(source: &Source, context: &Context) -> (String, Entries, String) {
             (format!("“{query}”"), (stations(list), format!("No stations match “{query}”.")))
         }
         Source::Played => (
-            "Played".to_string(),
+            "Played songs".to_string(),
             (Entries::Songs(context.played.to_vec()), "The songs you hear show here, newest first.".to_string()),
         ),
         Source::Similar => match (context.playing, index) {

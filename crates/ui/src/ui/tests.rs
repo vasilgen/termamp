@@ -310,7 +310,7 @@ fn big_equalizer_help_and_themes() {
 fn clicks_select_play_and_star() {
     let mut state = browsing();
     let now = Instant::now();
-    let text = screen(&mut state, 130, 16);
+    let text = screen(&mut state, 130, 30);
 
     let tokyo = find(&text, "Tokyo Jazz");
     assert!(play_command(&click(&mut state, tokyo, now)).is_none(), "first click selects");
@@ -319,13 +319,13 @@ fn clicks_select_play_and_star() {
     assert_eq!(play_command(&click(&mut state, tokyo, later)), Some("Tokyo Jazz"), "clicking it again plays");
 
     let star = (tokyo.0 - 2, tokyo.1);
-    let text = screen(&mut state, 130, 16);
+    let text = screen(&mut state, 130, 30);
     assert_eq!(click(&mut state, star, later), vec![Command::SaveFavorites]);
     assert!(state.is_favorite("Tokyo Jazz"));
-    assert!(screen(&mut state, 130, 16).contains("★ ▶ Tokyo Jazz") || text.contains("Tokyo"));
+    assert!(screen(&mut state, 130, 30).contains("★ ▶ Tokyo Jazz") || text.contains("Tokyo"));
 
     // Clicking Countries in the Library opens it in the next column.
-    let countries = find(&screen(&mut state, 130, 16), "Countries");
+    let countries = find(&screen(&mut state, 130, 30), "Countries");
     click(&mut state, countries, later);
     assert_eq!(names(&state.columns[1]), ["France", "Germany", "Japan"]);
 
@@ -357,10 +357,10 @@ fn the_player_bar_sets_the_volume() {
 fn the_panel_buttons_act_on_the_station_playing() {
     let mut state = browsing();
     let now = Instant::now();
-    assert!(!screen(&mut state, 130, 20).contains("Pause"), "nothing playing: no buttons");
+    assert!(!screen(&mut state, 130, 30).contains("Pause"), "nothing playing: no buttons");
     state.on_key(key(KeyCode::Enter), now); // Berlin Jazz
     state.on_key(key(KeyCode::Down), now); // the cursor moves on: the buttons don't follow it
-    let text = screen(&mut state, 130, 20);
+    let text = screen(&mut state, 130, 30);
     let star = |state: &State| {
         state.hits.buttons.iter().find(|(_, button)| *button == Button::Favorite).map(|&(area, _)| area).unwrap()
     };
@@ -368,19 +368,19 @@ fn the_panel_buttons_act_on_the_station_playing() {
     let at = star(&state);
     click(&mut state, (at.x, at.y), now); // the star after the name
     assert!(state.is_favorite("Berlin Jazz") && !state.is_favorite("Kamakura Wave"));
-    let buffer = render(&mut state, 130, 20);
+    let buffer = render(&mut state, 130, 30);
     let at = star(&state);
     assert_eq!(buffer[(at.x, at.y)].symbol(), "★");
     assert_eq!(click(&mut state, find(&text, "❚❚ Pause"), now), vec![Command::Stop]);
-    let text = screen(&mut state, 130, 20);
+    let text = screen(&mut state, 130, 30);
     assert!(text.contains("▶ Play"));
     assert_eq!(play_command(&click(&mut state, find(&text, "▶ Play"), now)), Some("Berlin Jazz"));
 
     // Next and previous: through My stations.
     state.on_key(key(KeyCode::Char('f')), now); // Kamakura Wave, under the cursor
-    let text = screen(&mut state, 130, 20);
+    let text = screen(&mut state, 130, 30);
     assert_eq!(play_command(&click(&mut state, find(&text, "▶|"), now)), Some("Kamakura Wave"));
-    let text = screen(&mut state, 130, 20);
+    let text = screen(&mut state, 130, 30);
     assert_eq!(play_command(&click(&mut state, find(&text, "|◀"), now)), Some("Berlin Jazz"));
 }
 
@@ -456,17 +456,21 @@ fn boxes_stand_on_the_page_in_the_apps_frame() {
 fn a_line_parts_the_librarys_groups() {
     // A small window has no middle row, so Recent is in the Library, after what you browse.
     let mut state = browsing();
-    let buffer = render(&mut state, 100, 26);
+    let buffer = render(&mut state, 100, 30);
     let text = text_of(&buffer);
     let (x, tags) = find(&text, "# All tags");
     let (_, recent) = find(&text, "◷ Recent");
     let lined = |y: u16| buffer[(x, y)].modifier.contains(Modifier::UNDERLINED);
     assert!(recent == tags + 1 && lined(tags) && !lined(recent) && !lined(tags - 1), "{text}");
-    // Shorter, the Library scrolls: its scroll bar, half a cell wide and a shade brighter
-    // than its faint frame.
-    let buffer = render(&mut state, 100, 18);
-    let edge = (0..18).map(|y| &buffer[(33, y)]).find(|cell| cell.symbol() == "▌" && cell.fg == state.theme.scroll);
-    assert!(edge.is_some(), "{}", text_of(&buffer));
+    // A long list scrolls: its scroll bar, half a cell wide and a shade brighter than its
+    // faint frame (here Played songs, a box you're not in).
+    playing(&mut state);
+    for n in 0..30 {
+        state.on_engine(Event::Title(format!("Artist - Song {n}")));
+    }
+    let buffer = render(&mut state, 132, 40);
+    let bar = buffer.content.iter().any(|cell| cell.symbol() == "▌" && cell.fg == state.theme.scroll);
+    assert!(bar, "{}", text_of(&buffer));
 }
 
 #[test]
@@ -487,7 +491,7 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     assert!(row(&wide, 0).starts_with("   ◉ ") && find(&wide, "termamp") == ((132 - 7) / 2, 0));
     assert!(row(&wide, 1).starts_with("╭─") && row(&wide, 15).starts_with("╰─"), "15 rows of 40");
     assert!(row(&wide, 16).starts_with("╭ Recent stations · 1") && row(&wide, 30).starts_with("╰─"), "then 15");
-    assert!(row(&wide, 16).contains("╭ Played · 1") && row(&wide, 16).contains("╭ More like Berlin Jazz"));
+    assert!(row(&wide, 16).contains("╭ Played songs · 1") && row(&wide, 16).contains("╭ More like Berlin Jazz"));
     assert!(row(&wide, 31).starts_with("╭ Library") && row(&wide, 38).starts_with("╰─"), "then 8");
     assert!(
         row(&wide, 2).starts_with("│  █▀▀▀▄ █▀▀▀▀ █▀▀▀▄") && row(&wide, 2).contains("☆"),
@@ -556,19 +560,40 @@ fn the_top_fits_wide_narrow_and_short_windows() {
         assert!(narrow.contains(needle), "{needle}");
     }
 
-    // Short: no padding or space between groups, the equalizer going first; the
-    // lists keep their rows.
-    let short = screen(&mut state, 60, 18);
-    println!("{short}");
-    assert!((2..=5).all(|y| !blank(&short, y)), "no padding, no space between groups");
+    // Short: the player keeps its song and buttons, the lists their rows.
+    let short = screen(&mut state, 60, 30);
     assert!(short.contains("♪ Clinic") && short.contains("❚❚ Pause"));
-    assert!(find(&short, "Top stations · 4").1 <= 12, "the lists keep three rows at least: {short}");
+    assert!(find(&short, "Top stations · 4").1 <= 21, "the lists keep their rows: {short}");
+    // Very short: only the player and My stations, which gets the keys.
+    let tiny = screen(&mut state, 60, 29);
+    assert!(tiny.contains("♪ Clinic") && tiny.contains("❚❚ Pause") && tiny.contains("╭ My stations"), "{tiny}");
+    assert!(!tiny.contains("Top stations") && state.pane() == Pane::Box(MINE), "{tiny}");
 
     // Short and wide: no middle row, and the main row and the lists share the window
     // evenly.
-    let low = screen(&mut state, 132, 24);
-    assert!(row(&low, 11).starts_with("╰─") && row(&low, 12).contains("Library"), "{low}");
+    let low = screen(&mut state, 132, 30);
+    assert!(row(&low, 14).starts_with("╰─") && row(&low, 15).contains("Library"), "{low}");
     assert!(!low.contains("Played"), "{low}");
+    // Very short and wide: the player and My stations take it all, side by side.
+    state.map_style = MapStyle::Globe;
+    let tiny = screen(&mut state, 132, 29);
+    assert!(row(&tiny, 27).starts_with("╰─") && row(&tiny, 27).ends_with("─╯"), "{tiny}");
+    assert!(tiny.contains("╭ My stations") && !tiny.contains("╭ Library") && state.hits.map.is_empty(), "{tiny}");
+    // The keys stay there: Tab has nowhere else to go, and a's Library isn't on screen.
+    state.on_key(key(KeyCode::Tab), Instant::now());
+    state.on_key(key(KeyCode::Char('a')), Instant::now());
+    assert_eq!(state.pane(), Pane::Box(MINE));
+    assert_eq!(state.message.as_ref().map(|(text, _)| text.as_str()), Some("That box shows in a bigger window."));
+}
+
+#[test]
+fn clicking_the_playing_song_looks_it_up() {
+    let mut state = browsing();
+    playing(&mut state);
+    let text = text_of(&render(&mut state, 132, 40));
+    let (x, y) = find(&text, "♪ Clinic - Energies");
+    click(&mut state, (x + 5, y), Instant::now());
+    assert_eq!(state.song_menu.as_deref(), Some("Clinic - Energies"));
 }
 
 #[test]
@@ -599,7 +624,7 @@ fn shows_a_path_to_columns_out_of_view() {
     for code in [left, KeyCode::Up, KeyCode::Up, right, KeyCode::Down, right, right] {
         state.on_key(key(code), now); // Library › Genres › Jazz › all its stations
     }
-    let text = screen(&mut state, 80, 24);
+    let text = screen(&mut state, 80, 30);
     println!("{text}");
     assert!(text.contains("‹ Genres › Jazz by"), "Library and Genres are out of view");
 }
@@ -694,7 +719,7 @@ fn the_globe_turns_to_the_station() {
         globe.width == 2 * globe.height && globe.height >= MAP_ROWS_MIN,
         "round, as big as its box allows: {globe:?}"
     );
-    render(&mut state, 132, 24);
+    render(&mut state, 132, 30);
     assert!(state.hits.map.height >= MAP_ROWS_MIN, "a short window gives up the padding for it");
     state.on_key(key(KeyCode::Char('m')), now);
     render(&mut state, 132, 44);
@@ -1068,7 +1093,7 @@ fn keeps_the_songs_played_and_stations_like_the_one_playing() {
     // window, a third of the width each: Recent, Played, More like this.
     let text = screen(&mut state, 132, 50);
     println!("{text}");
-    let (played_x, played_y) = find(&text, "╭ Played · 2");
+    let (played_x, played_y) = find(&text, "╭ Played songs · 2");
     let (similar_x, similar_y) = find(&text, "╭ More like Berlin Jazz · 1");
     assert_eq!(find(&text, "╭ Recent stations · 1"), (0, 20), "{text}");
     assert_eq!((played_x, played_y, similar_x, similar_y), (44, 20, 88, 20), "{text}");

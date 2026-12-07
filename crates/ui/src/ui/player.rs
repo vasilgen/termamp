@@ -34,7 +34,7 @@ pub(super) enum Part {
 /// goes over My stations, and its results in My stations' box. A narrow one stacks
 /// them, 2/2/1 as the wide one's rows: the player, My stations under it, then the
 /// lists, with no globe and no middle row. Where the station is goes in the player when
-/// there's no globe.
+/// there's no globe. A very short window has only the player and My stations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Top {
     /// The rows the player's box takes: in a wide window, the whole row of boxes.
@@ -48,11 +48,14 @@ pub(super) struct Top {
     /// The middle row's height (Recent, Played, More like this): none in a narrow or
     /// short window.
     pub(super) middle: u16,
+    /// Whether the lists show: not in a very short window.
+    pub(super) lists: bool,
 }
 
 impl Top {
     pub(super) fn plan(state: &State, area: Rect) -> Top {
         let search = search_rows(area.height);
+        let lists = area.height >= LISTS_FROM;
         if area.width >= TOP_ROW_FROM {
             // Under the header: two fifths for the main row, two for the middle row
             // (Recent, Played, More like this) and one for the lists, which keep at least
@@ -60,7 +63,9 @@ impl Top {
             // row and the lists share the window. The same for every station, and before
             // anything plays, so nothing jumps.
             let room = area.height.saturating_sub(2);
-            let (height, middle) = if area.height >= MIDDLE_FROM {
+            let (height, middle) = if !lists {
+                (room.max(3), 0) // all of it, for the player and My stations
+            } else if area.height >= MIDDLE_FROM {
                 let two_fifths = (room * 2 + 2) / 5;
                 (two_fifths, two_fifths.min(room.saturating_sub(two_fifths + LISTS_KEEP)))
             } else {
@@ -71,19 +76,23 @@ impl Top {
             let player = sixths(3);
             // The globe's box at its smallest: its borders, the globe and the caption.
             let map_least = 2 + MAP_ROWS_MIN + 2;
-            let map = if state.map_style != MapStyle::Off && height >= map_least { sixths(1) } else { 0 };
+            let map = if lists && state.map_style != MapStyle::Off && height >= map_least { sixths(1) } else { 0 };
             let rows = player_rows(state, player, player < PLAYER_NARROW, height - 2);
-            return Top { height, rows, widths: Some((player, map)), mine: 0, middle };
+            return Top { height, rows, widths: Some((player, map)), mine: 0, middle, lists };
         }
         // Stacked, 2/2/1 as in a wide window: two fifths for the player, two for the
         // search and My stations, one for the lists, which keep LISTS_KEEP rows when
         // they can (My stations makes way, down to three rows of its own).
         let room = area.height.saturating_sub(2);
         let two_fifths = (room * 2 + 2) / 5;
-        let height = two_fifths.max(3);
-        let mine = two_fifths.min(room.saturating_sub(height + LISTS_KEEP)).max(search + 3);
+        let height = if lists { two_fifths } else { room / 2 }.max(3);
+        let mine = if lists {
+            two_fifths.min(room.saturating_sub(height + LISTS_KEEP)).max(search + 3)
+        } else {
+            room.saturating_sub(height) // the rest, with no lists under it
+        };
         let rows = player_rows(state, area.width, area.width < PLAYER_NARROW, height - 2);
-        Top { height, rows, widths: None, mine, middle: 0 }
+        Top { height, rows, widths: None, mine, middle: 0, lists }
     }
 }
 

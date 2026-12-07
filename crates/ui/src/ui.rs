@@ -105,6 +105,9 @@ const EDGE: u16 = 2;
 /// From this many rows the search is a box like the lists (its borders and a line);
 /// in a shorter window, a line, to leave the player room for its buttons.
 const SEARCH_BOX_FROM: u16 = 20;
+/// From this many rows the lists show; a shorter window has only the player and My
+/// stations, side by side or one over the other.
+const LISTS_FROM: u16 = 30;
 /// From this many rows the window is roomy: a blank row at the top of each list.
 const ROOMY_FROM: u16 = 32;
 /// From this many columns the top is one row of boxes: the player, My stations and the
@@ -171,12 +174,15 @@ pub fn draw(frame: &mut Frame, state: &mut State) {
         Constraint::Length(1),
     ])
     .areas(area);
-    state.keep_focus_on_screen(if top.middle > 0 { &[MINE, RECENT, PLAYED, SIMILAR] } else { &[MINE] });
+    let shown: &[usize] = if top.middle > 0 { &[MINE, RECENT, PLAYED, SIMILAR] } else { &[MINE] };
+    state.keep_focus_on_screen(shown, top.lists);
 
     draw_header(frame, header, state, &under);
     draw_top(frame, inside(boxes), inside(mine), state, &under, &top);
     draw_middle(frame, inside(middle), state, &under);
-    draw_lists(frame, inside(body), state, &under);
+    if top.lists {
+        draw_lists(frame, inside(body), state, &under);
+    }
     draw_hints(frame, hints, state, &under);
     if state.popup.is_some() {
         draw_ffmpeg_popup(frame, state, &t);

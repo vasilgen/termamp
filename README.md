@@ -17,7 +17,7 @@ Internet radio in your terminal. About 60,000 stations from [radio-browser.info]
 - **More like this:** stations that share the playing station's genres and tags. The list stays while you try them; `r` brings a new one.
 - **The mouse for everything:** whatever can be clicked lights up under the pointer.
 - **Themes:** Phosphor, Amber, Classic, Paper, Catppuccin and Gruvbox, or your own.
-- **Fits any window:** wide, narrow or short; smaller windows show fewer boxes.
+- **Fits any window:** wide, narrow or short; smaller windows show fewer boxes, and a very short one (under 30 rows) just the player and your stations.
 - **A short introduction** on the first start (and after each update), with the few keys you need.
 - **Plays nearly everything:** MP3 and AAC in pure Rust; AAC+, HLS, Opus and the rest through ffmpeg. If ffmpeg isn't installed, termamp downloads a checked copy the first time a station needs it.
 
@@ -50,9 +50,9 @@ Options:
 | /                     | Search; `#jazz` searches tags            |
 | f                     | Add to or remove from My stations        |
 | 1 – 9                 | Play one of your first nine              |
-| a y i d r             | To the Library, My stations, Recent, Played, More like this (the underlined letters) |
+| a y i d r             | To the Library, My stations, Recent, Played songs, More like this (the underlined letters) |
 | L, o                  | Like the song; look it up                |
-| v                     | Played: only the songs you liked, or all |
+| v                     | Played songs: only the songs you liked, or all |
 | c                     | QR code: the station (in My stations, all of them) on your phone |
 | Tab                   | From box to box, top to bottom           |
 | s, b                  | Sort; only the best stream of each station |
@@ -66,7 +66,7 @@ Every key hint on screen is also a button.
 
 ## Your files
 
-My stations (`favorites.json`), Recent, Played, Liked songs and settings are plain JSON files in `~/Library/Application Support/termamp/` on macOS and `~/.local/share/termamp/` on Linux. The station list is cached in `~/Library/Caches/termamp/` or `~/.cache/termamp/`.
+My stations (`favorites.json`), Recent, Played songs, Liked songs and settings are plain JSON files in `~/Library/Application Support/termamp/` on macOS and `~/.local/share/termamp/` on Linux. The station list is cached in `~/Library/Caches/termamp/` or `~/.cache/termamp/`.
 
 - **`config.toml`**, written with comments on the first start: your city, °C or °F, a 24- or 12-hour clock, and whether to fetch the weather.
 - **Your own themes:** a `.toml` file in the `themes` folder, starting from a built-in theme and changing any colours you list:

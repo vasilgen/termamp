@@ -194,6 +194,8 @@ pub enum Button {
     Favorite,
     /// Like the song playing, or unlike it.
     Like,
+    /// The song playing: opens the menu that looks it up, as `o` does.
+    Song,
     /// The station before or after it in My stations.
     Previous,
     Next,
@@ -240,6 +242,9 @@ pub struct State {
     /// Whether the middle row (Recent, Played, More like this) is on screen: without
     /// it, as in a narrow or short window, Recent goes back in the Library.
     middle_row: bool,
+    /// Whether the lists are on screen: a very short window shows only the player and
+    /// My stations, which then has the keys.
+    lists: bool,
     /// The introduction, open on the first start of each build until a key or a click
     /// closes it.
     pub intro: bool,
@@ -318,6 +323,7 @@ impl State {
             boxes: Vec::new(),
             box_focus: None,
             middle_row: true,
+            lists: true,
             intro: false,
             build: String::new(),
             focus: 0,

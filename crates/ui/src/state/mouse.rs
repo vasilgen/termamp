@@ -194,6 +194,11 @@ impl State {
         match button {
             Button::Favorite => self.toggle_favorite(station),
             Button::Like => self.toggle_like(),
+            // The song playing, even when a liked song is selected (which `o` looks up).
+            Button::Song => {
+                self.song_menu = self.song_playing().map(str::to_string);
+                Vec::new()
+            }
             Button::Previous => self.step(-1),
             Button::Next => self.step(1),
             Button::Tag(n) => station.tag_list().nth(n).map(|tag| self.search_tag(&tag)).unwrap_or_default(),

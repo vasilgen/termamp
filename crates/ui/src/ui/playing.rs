@@ -120,15 +120,15 @@ pub(super) fn elapsed_label(elapsed: Duration) -> String {
     if hours > 0 { format!("{hours}:{minutes:02}:{seconds:02}") } else { format!("{minutes:02}:{seconds:02}") }
 }
 
-/// `♪ Song title  ♡` on the left, scrolling when it's too long: click the heart (or
-/// press L) to like the song. The format on the right.
+/// `♪ Song title  ♡` on the left, scrolling when it's too long: click the song to look
+/// it up (as `o`), the heart (or press L) to like it. The format on the right.
 pub(super) fn draw_song(frame: &mut Frame, row: Rect, state: &mut State, t: &Theme) {
     let Some(now) = &state.now else { return };
     let format = format_line(now, &state.ffmpeg, t);
     let beside = usize::from(row.width).saturating_sub(format.width() + 4);
     let (room, with_format) =
         if format.width() > 0 && beside >= 16 { (beside, true) } else { (usize::from(row.width), false) };
-    let mut heart = None;
+    let (mut song_at, mut heart) = (None, None);
     if let Some(title) = now.title.as_ref().filter(|_| now.playback == Playback::Playing) {
         // "♪ " before the title, "  ♡" after it.
         let (song, start) = marquee(title, room.saturating_sub(5), now.title_since.elapsed());
@@ -139,6 +139,7 @@ pub(super) fn draw_song(frame: &mut Frame, row: Rect, state: &mut State, t: &The
         spans.extend(["  ".into(), mark]);
         let line = Line::from(spans);
         frame.render_widget(Paragraph::new(line), Rect { width: room as u16, ..row });
+        song_at = Some(Rect { width: (2 + song.width() as u16).min(room as u16), ..row });
         if heart_x < row.x + room as u16 {
             heart = Some(Rect { x: heart_x, width: 1, ..row });
         }
@@ -146,6 +147,9 @@ pub(super) fn draw_song(frame: &mut Frame, row: Rect, state: &mut State, t: &The
     if with_format {
         let width = format.width() as u16;
         frame.render_widget(Paragraph::new(format), Rect { x: row.right() - width, width, ..row });
+    }
+    if let Some(song) = song_at {
+        state.hits.buttons.push((song, Button::Song));
     }
     if let Some(heart) = heart {
         state.hits.buttons.push((heart, Button::Like));
