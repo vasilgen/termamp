@@ -119,9 +119,6 @@ const LISTS_KEEP: u16 = 8;
 const MIDDLE_FROM: u16 = 36;
 /// The equalizer, across the player's width, this tall in every style.
 const EQ_ROWS: u16 = 4;
-/// The main row's boxes (the player, the search, My stations, the globe) have thicker
-/// borders, so the row stands out from the two under it.
-const MAIN_BORDER: BorderType = BorderType::Thick;
 const EQ_MAX_BARS: usize = 128;
 /// Song titles too long for the panel scroll by, after a pause.
 const MARQUEE_SPEED: f64 = 5.0;
@@ -198,6 +195,14 @@ fn draw_hover(frame: &mut Frame, state: &State, t: &Theme) {
 }
 
 /// The rows the search takes in a window this tall.
+/// A box: rounded, or thick in the focus colour around the box you're in, so focus
+/// doesn't rest on colour alone.
+fn framed(focused: bool, t: &Theme) -> Block<'static> {
+    Block::bordered()
+        .border_type(if focused { BorderType::Thick } else { BorderType::Rounded })
+        .border_style(Style::new().fg(if focused { t.border_focus } else { t.border }))
+}
+
 fn search_rows(height: u16) -> u16 {
     if height >= SEARCH_BOX_FROM { 3 } else { 1 }
 }

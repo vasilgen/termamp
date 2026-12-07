@@ -90,26 +90,26 @@ fn draws_the_main_screen() {
     let (x, y) = find(&text, letters[1].trim_end());
     let before: String = text.lines().nth(usize::from(y)).unwrap().chars().take(usize::from(x)).collect();
     assert_eq!(before.trim_matches(['│', '┃', ' ']), "", "nothing before the big letters: {before}");
-    let tags = text.lines().nth(usize::from(y) + 3).unwrap().split("┃┃").next().unwrap().trim_matches(['│', '┃', ' ']);
+    let tags = text.lines().nth(usize::from(y) + 3).unwrap().split("││").next().unwrap().trim_matches(['│', '┃', ' ']);
     assert!(text.contains(&format!("{}  ☆", letters[0])), "a small star after the name, at the top: {text}");
     assert!(tags.starts_with("ambient") && !tags.contains('☆'), "the name in big letters, its tags under it: {tags}");
     assert!(
-        text.contains("♪ Clinic - Energies  ♡") && text.contains("MP3 · 70 kbps    ┃"),
+        text.contains("♪ Clinic - Energies  ♡") && text.contains("MP3 · 70 kbps    │"),
         "the song, ♡ to like it; the format on the right"
     );
     let controls = text.lines().find(|line| line.contains("|◀")).unwrap();
     assert!(
-        controls.contains("┃     |◀   ❚❚ Pause   ▶|   01:51 "),
+        controls.contains("│     |◀   ❚❚ Pause   ▶|   01:51 "),
         "the buttons on the left, how long it has played: {controls}"
     );
-    assert!(controls.contains("vol ━━━━━━━━━━━━────────  60%    ┃"), "the volume on the right, a line that fills up");
+    assert!(controls.contains("vol ━━━━━━━━━━━━────────  60%    │"), "the volume on the right, a line that fills up");
     assert!(bars > 60 && text.contains(&"▆".repeat(bars)), "the thin equalizer, across the player");
     assert!(text.contains("★ Berlin Jazz"), "favorites are starred");
-    assert!(text.contains("│▌ ☆ ▶ Kamakura"), "the selection bar, then some room");
+    assert!(text.contains("┃▌ ☆ ▶ Kamakura"), "the selection bar, then some room");
     let header = text.lines().next().unwrap();
     assert!(header.contains("4 stations · ffmpeg"), "the station count and ffmpeg in the header: {header}");
     let search = text.lines().find(|line| line.contains("/ search")).unwrap();
-    assert!(search.starts_with("┃  / search stations   #tag for tags"), "the search in a box: {search}");
+    assert!(search.starts_with("│  / search stations   #tag for tags"), "the search in a box: {search}");
 
     let narrow = screen(&mut state, 60, 24);
     println!("{narrow}");
@@ -401,34 +401,42 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     let row = |text: &str, y: usize| text.lines().nth(y).unwrap_or_default().to_string();
     let blank = |text: &str, y: usize| row(text, y).trim_matches(['│', '┃', ' ']).is_empty();
 
-    // Wide and tall: under the header, the main row, with thick borders, two fifths of
-    // the window; the middle row two fifths, the lists one. In the player, the
+    // Wide and tall: under the header, the main row, two fifths of the window; the middle row two fifths, the lists one. In the player, the
     // station's name in big letters at the top, its tags under it and (no globe) where
     // it is; at the bottom the equalizer, the song and its format, then the buttons, how
     // long it has played and the volume.
     let wide = screen(&mut state, 132, 40);
     println!("{wide}");
     assert!(row(&wide, 0).starts_with(" ◉ termamp"));
-    assert!(row(&wide, 1).starts_with("┏━") && row(&wide, 15).starts_with("┗━"), "15 rows of 40");
+    assert!(row(&wide, 1).starts_with("╭─") && row(&wide, 15).starts_with("╰─"), "15 rows of 40");
     assert!(row(&wide, 16).starts_with("╭ Recent stations · 1") && row(&wide, 30).starts_with("╰─"), "then 15");
     assert!(row(&wide, 16).contains("╭ Played · 1") && row(&wide, 16).contains("╭ More like Berlin Jazz"));
     assert!(row(&wide, 31).starts_with("╭ Library") && row(&wide, 38).starts_with("╰─"), "then 8");
     assert!(
-        row(&wide, 2).starts_with("┃  █▀▀▀▄ █▀▀▀▀ █▀▀▀▄") && row(&wide, 2).contains("☆"),
+        row(&wide, 2).starts_with("│  █▀▀▀▄ █▀▀▀▀ █▀▀▀▄") && row(&wide, 2).contains("☆"),
         "the name, the star after it"
     );
-    assert!(row(&wide, 6).starts_with("┃  jazz  ") && row(&wide, 6).contains("DE  ┃"), "the tags under the name");
-    let player_blank = |y| row(&wide, y).chars().take(66).all(|ch| ch == '┃' || ch == ' ');
-    assert!((7..=9).all(player_blank) && row(&wide, 10).starts_with("┃  ▁▁▁▁▁▁▁▁▁▁"), "the equalizer, 4 rows");
+    assert!(row(&wide, 6).starts_with("│  jazz  ") && row(&wide, 6).contains("DE  │"), "the tags under the name");
+    let player_blank = |y| row(&wide, y).chars().take(66).all(|ch| ch == '│' || ch == ' ');
+    assert!((7..=9).all(player_blank) && row(&wide, 10).starts_with("│  ▁▁▁▁▁▁▁▁▁▁"), "the equalizer, 4 rows");
     assert!(player_blank(11) && player_blank(13), "room above and below the song");
-    assert!(row(&wide, 12).starts_with("┃  ♪ Clinic - Energies") && row(&wide, 12).contains("MP3 · 90 kbps  ┃"));
+    assert!(row(&wide, 12).starts_with("│  ♪ Clinic - Energies") && row(&wide, 12).contains("MP3 · 90 kbps  │"));
     assert!(
-        row(&wide, 14).starts_with("┃   |◀   ❚❚ Pause   ▶|   00:00")
-            && row(&wide, 14).contains("vol ━━━━━━━━━──────  60%  ┃"),
+        row(&wide, 14).starts_with("│   |◀   ❚❚ Pause   ▶|   00:00")
+            && row(&wide, 14).contains("vol ━━━━━━━━━──────  60%  │"),
         "the buttons, the time and the volume on one row, at the bottom"
     );
     // Beside the player, the search over My stations.
-    assert!(row(&wide, 2).contains("┃┃  / search ") && row(&wide, 4).contains("┏ My stations"));
+    assert!(row(&wide, 2).contains("││  / search ") && row(&wide, 4).contains("╭ My stations"));
+    // The box you're in has a thick border, in the focus colour; the others are rounded.
+    assert!(row(&wide, 31).contains("╮┏ Top stations · 4 ━") && row(&wide, 38).ends_with("━┛"), "{wide}");
+    let edge = &render(&mut state, 132, 40)[(44, 31)];
+    assert_eq!((edge.symbol(), edge.fg), ("┏", state.theme.border_focus));
+    // Typing a search: its box is the one you're in.
+    state.on_key(key(KeyCode::Char('/')), Instant::now());
+    let typing = screen(&mut state, 132, 40);
+    assert!(row(&typing, 1).contains("╮┏━") && row(&typing, 31).contains("╮╭ Top stations"), "{typing}");
+    state.on_key(key(KeyCode::Esc), Instant::now());
 
     // Wide bars: as many rows, across the player, which stays the same height.
     state.eq_style = equalizer::Style::Big;
@@ -450,11 +458,11 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     let narrow = screen(&mut state, 50, 60);
     println!("{narrow}");
     assert!(
-        blank(&narrow, 2) && row(&narrow, 23).starts_with("┗━") && row(&narrow, 25).contains("/ search"),
+        blank(&narrow, 2) && row(&narrow, 23).starts_with("╰─") && row(&narrow, 25).contains("/ search"),
         "the player, then the search's box"
     );
     assert!(row(&narrow, 27).contains("My stations") && narrow.contains("Press f on a station"), "{narrow}");
-    assert!(row(&narrow, 46).starts_with("┗━") && row(&narrow, 47).contains("Top stations"), "{narrow}");
+    assert!(row(&narrow, 46).starts_with("╰─") && row(&narrow, 47).contains("Top stations"), "{narrow}");
     for needle in ["☆ ", "00:00", "DE", "♪ Clinic - Energies", "MP3 · 90 kbps", "❚❚ Pause", "vol ━"] {
         assert!(narrow.contains(needle), "{needle}");
     }
@@ -470,7 +478,7 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     // Short and wide: no middle row, and the main row and the lists share the window
     // evenly.
     let low = screen(&mut state, 132, 24);
-    assert!(row(&low, 11).starts_with("┗━") && row(&low, 12).contains("Library"), "{low}");
+    assert!(row(&low, 11).starts_with("╰─") && row(&low, 12).contains("Library"), "{low}");
     assert!(!low.contains("Played"), "{low}");
 }
 
@@ -480,7 +488,7 @@ fn the_lists_follow_the_six_column_grid() {
     let now = Instant::now();
     let corners = |text: &str| -> Vec<usize> {
         let border = text.lines().find(|line| line.contains("╭ Library")).unwrap_or_default();
-        border.chars().enumerate().filter(|(_, ch)| *ch == '╮').map(|(x, _)| x).collect()
+        border.chars().enumerate().filter(|(_, ch)| matches!(ch, '╮' | '┓')).map(|(x, _)| x).collect()
     };
     // The Library two sixths (and never too narrow for its labels), the rest four.
     assert_eq!(corners(&screen(&mut state, 132, 40)), [43, 131]);
@@ -554,7 +562,7 @@ fn the_globe_turns_to_the_station() {
     // Under it, on two lines: the town and the country's code; the time there and the
     // weather. The town is looked up from the station's coordinates, once.
     let caption = |text: &str| {
-        let line = |y| cut(text, y, boxed, 132 - boxed).trim_matches(['┃', ' ']).to_string();
+        let line = |y| cut(text, y, boxed, 132 - boxed).trim_matches(['│', ' ']).to_string();
         format!("{} · {}", line(map.bottom() + 1), line(map.bottom() + 2))
     };
     assert_eq!(caption(&text), "JP · …", "while they're fetched");
@@ -1022,7 +1030,7 @@ fn keeps_the_songs_played_and_stations_like_the_one_playing() {
     // Narrow: no middle row either; Recent is in the Library, where `i` goes.
     let narrow = screen(&mut state, 60, 50);
     println!("{narrow}");
-    assert!(narrow.contains("┏ My stations") && !narrow.contains("╭ Played") && !narrow.contains("More like"));
+    assert!(narrow.contains("╭ My stations") && !narrow.contains("╭ Played") && !narrow.contains("More like"));
     state.on_key(key(KeyCode::Char('i')), now);
     assert_eq!(state.focused().map(|column| column.source.clone()), Some(Source::Section(Section::Recent)));
     assert!(screen(&mut state, 60, 50).contains("‹ Recent stations · "));

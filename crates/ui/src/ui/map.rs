@@ -98,10 +98,7 @@ pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption
 /// The globe's box: the globe in the middle, and under it where the station is, the time
 /// there and the weather.
 pub(super) fn draw_map_box(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme) {
-    let block = Block::bordered()
-        .border_type(MAIN_BORDER)
-        .border_style(Style::new().fg(t.border))
-        .padding(Padding::horizontal(2));
+    let block = framed(false, t).padding(Padding::horizontal(2));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     let aspect = GLOBE_ASPECT;

@@ -8,10 +8,7 @@ use super::*;
 pub(super) fn draw_search(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme) {
     state.hits.search = area;
     let area = if area.height >= 3 {
-        let block = Block::bordered()
-            .border_type(MAIN_BORDER)
-            .border_style(Style::new().fg(if state.search_active { t.border_focus } else { t.border }))
-            .padding(Padding::horizontal(LIST_PADDING));
+        let block = framed(state.search_active, t).padding(Padding::horizontal(LIST_PADDING));
         let inner = block.inner(area);
         frame.render_widget(block, area);
         inner
@@ -179,9 +176,8 @@ pub(super) fn draw_column(
     }
     title.push(" ".into());
     let top = u16::from(area.height >= ROOMY_FROM / 2);
-    let block = Block::bordered()
-        .border_type(if pane == Pane::Box(MINE) { MAIN_BORDER } else { BorderType::Rounded })
-        .border_style(Style::new().fg(if focused { t.border_focus } else { t.border }))
+    // While you type a search, its box is the one you're in.
+    let block = framed(focused && !state.search_active, t)
         .padding(Padding::new(LIST_PADDING, LIST_PADDING, top, 0))
         .title(Line::from(title));
     let inner = block.inner(area);
@@ -281,11 +277,12 @@ pub(super) fn draw_scroll_thumb(frame: &mut Frame, area: Rect, offset: usize, le
     let thumb = (height * height / len).max(1);
     let start = offset * (height - thumb) / (len - height);
     let x = area.right() - 1;
-    let color = if focused { t.border_focus } else { t.dim };
+    // Thicker than the border it sits on: the box you're in has a thick one.
+    let (symbol, color) = if focused { ("█", t.border_focus) } else { ("┃", t.dim) };
     for y in start..start + thumb {
         let position = (x, area.y + y as u16);
         if let Some(cell) = frame.buffer_mut().cell_mut(position) {
-            cell.set_symbol("┃").set_fg(color);
+            cell.set_symbol(symbol).set_fg(color);
         }
     }
 }
