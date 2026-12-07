@@ -231,8 +231,9 @@ pub(super) fn draw_column(
     let mut window_state = TableState::default().with_selected(selected.map(|row| row - range.start));
     frame.render_stateful_widget(table, inner, &mut window_state);
     if let Some(row) = selected {
-        // The highlight runs from border to border, with an accent bar in the column
-        // you're in.
+        // The highlight runs from border to border, with a bar on its left: in the accent
+        // colour in the column you're in, dim in the others, so you see where you came
+        // from (their faint highlight alone barely shows).
         let y = inner.y + (row - range.start) as u16;
         let buffer = frame.buffer_mut();
         for x in area.x + 1..area.right().saturating_sub(1) {
@@ -240,8 +241,8 @@ pub(super) fn draw_column(
                 cell.set_bg(selection);
             }
         }
-        if focused && let Some(cell) = buffer.cell_mut((area.x + 1, y)) {
-            cell.set_symbol("▌").set_fg(t.accent);
+        if let Some(cell) = buffer.cell_mut((area.x + 1, y)) {
+            cell.set_symbol("▌").set_fg(if focused { t.accent } else { t.dim });
         }
     }
     draw_scroll_thumb(frame, Rect { y: inner.y, height: inner.height, ..area }, range.start, column.len(), focused, t);

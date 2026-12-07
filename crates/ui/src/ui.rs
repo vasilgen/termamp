@@ -3,12 +3,12 @@
 //! as it draws them.
 //!
 //! ```text
-//!  ◉ termamp                                                                                              14:32
+//!  ◉ 12:08                                           termamp                                              14:32
 //! ╭───────────────────────────────────────────────────────────────────────╮╭───────────────────────────────────╮
 //! │                                                                       ││                                   │
 //! │   ★ Onda Libera FM    italiana · pop · dance · hits                   ││            ⣀⣠⢤⣴⡶⣤⣤⢤⣀⡀             │
 //! │                                                                       ││          ⣠⠞⡡⣴⣿⣿⣄⢀⢽⣇⠈⠉⠳⣄           │
-//! │   ▶ LIVE  12:08                                                       ││         ⣠⣀⣤⣠⢠⠄⣀⠋⣫⣼⠟⠂⠓⠠⠈⢧          │
+//! │                                                                       ││         ⣠⣀⣤⣠⢠⠄⣀⠋⣫⣼⠟⠂⠓⠠⠈⢧          │
 //! │                                                                       ││        ⢸⡟⠁⠙⠁⡐⠉⣹⣼⣿⡆⠉⢀⡀ ⢈⢨⡇         │
 //! │   ▁▂▄▅▅▆▆▅▅▄▃▂▁       ▁▁▁▁▁           ▁▂▃▅▆▆▆▆▆▅▃▂▁          ▁▁▁▁     ││        ⠸⡇⠑⢄⠠⠂⢀⢼●•⣤⣾⡞⢟⢀⣤⣼⠃         │
 //! │   ██████████████▇▇▇▇█████████▇▆▅▅▅▅▆▆▇██████████████▇▆▆▆▆▆▇████████   ││        ⢸⢣ ⢀⠃⢠⠼⠉⠉⠻⠟⠛⣧⡘⣻⠁⠉⡇         │
@@ -34,6 +34,7 @@
 //! (see [`Top`]) the player takes four columns and the map two; a narrow or short window
 //! has no map. Below, the Library takes two columns and the lists four.
 
+use std::f32::consts::TAU;
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
@@ -124,6 +125,10 @@ const EQ_MAX_BARS: usize = 128;
 const MARQUEE_SPEED: f64 = 5.0;
 const MARQUEE_PAUSE: Duration = Duration::from_millis(1500);
 const MARQUEE_GAP: &str = "     ";
+/// The dot in the header pulses while the radio plays: a breath this many seconds long,
+/// fading this far towards the page.
+const PULSE: f32 = 2.0;
+const PULSE_DEPTH: f32 = 0.7;
 
 pub fn draw(frame: &mut Frame, state: &mut State) {
     state.hits = Default::default();
@@ -276,10 +281,35 @@ fn marquee(text: &str, width: usize, elapsed: Duration) -> (String, usize) {
 }
 
 /// The app's name on the left; your clock on the right.
+/// termamp's name in the middle. On the left the dot, pulsing slowly while the radio
+/// plays like a light on air, and how long the station has played or what's happening;
+/// on the right the station count, ffmpeg and the clock.
 fn draw_header(frame: &mut Frame, area: Rect, state: &State, t: &Theme) {
-    let name = Line::from(vec![" ◉ ".fg(t.accent), "term".fg(t.accent).bold(), "amp".fg(t.text).bold()]);
-    let room = usize::from(area.width).saturating_sub(name.width() + 4);
-    split_row(frame, area, name, status_line(state, t, room));
+    let name = Line::from(vec!["term".fg(t.accent).bold(), "amp".fg(t.text).bold()]);
+    let width = (name.width() as u16).min(area.width);
+    let name_area = Rect { x: area.x + (area.width - width) / 2, width, ..area };
+    frame.render_widget(Paragraph::new(name), name_area);
+
+    let dot = match &state.now {
+        Some(now) if now.playback == Playback::Playing => {
+            let seconds = now.started.map_or(0.0, |started| started.elapsed().as_secs_f32());
+            t.accent_toward_page((1.0 - (seconds * TAU / PULSE).cos()) / 2.0 * PULSE_DEPTH)
+        }
+        _ => t.accent,
+    };
+    let mut left = vec![" ◉".fg(dot)];
+    let status = status(state, t);
+    if status.width() > 0 {
+        left.push(" ".into());
+        left.extend(status.spans);
+    }
+    // Two columns clear on each side of the name.
+    let room = name_area.x.saturating_sub(area.x + 2);
+    frame.render_widget(Paragraph::new(truncate(Line::from(left), usize::from(room))), Rect { width: room, ..area });
+    let room = area.right().saturating_sub(name_area.right() + 2 + 1);
+    let right = truncate(status_line(state, t, usize::from(room)), usize::from(room));
+    let width = right.width() as u16;
+    frame.render_widget(Paragraph::new(right), Rect { x: area.right() - 1 - width, width, ..area });
 }
 
 /// `66,964 stations · ffmpeg ✓ · 09:45`: the station count (or the list loading, or

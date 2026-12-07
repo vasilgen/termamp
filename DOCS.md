@@ -89,8 +89,8 @@ This crate builds the `termamp` command.
   - `library.rs`: My stations and liked songs, as you see them. Liked songs are the Played box with "liked only" ticked (`v`). (In the code and in the file `favorites.json` they're still "favorites": the name on screen changed, the data didn't.)
   - `search.rs`: searching, and the station list as it loads.
   - `playback.rs`: playing; `n` and `p` (and the player's buttons, and ← → in My stations), which go through My stations wherever you are, like a radio's tuning buttons; the volume; ffmpeg.
-- `ui.rs`: draws the screen from the `State`: the layout, the header and what's under the pointer. The rest is split by screen area in `ui/`:
-  - `player.rs` and `playing.rs`: the top of the screen (the player, the search over My stations, the globe), and what's playing in the player, row by row: the name and its tags at the top, the buttons at the bottom with how long it has played after them.
+- `ui.rs`: draws the screen from the `State`: the layout, the header (a dot that pulses while the radio plays, how long the station has played or what's happening, and termamp's name in the middle) and what's under the pointer. The rest is split by screen area in `ui/`:
+  - `player.rs` and `playing.rs`: the top of the screen (the player, the search over My stations, the globe), and what's playing in the player, row by row: the name and its tags at the top, the buttons at the bottom.
   - `map.rs`: the globe's box, with where the station is and its time and weather on two lines under the globe.
   - `lists.rs`: the search box, the columns and the boxes. A box's title underlines the letter that jumps to it (Libr**a**ry, M**y** stations, Recent stat**i**ons, Playe**d**, Mo**r**e like this). Text too long for its column is cut with "…" (`truncate` in `ui.rs`), so you can tell.
   - `hints.rs`: the keys at the bottom.

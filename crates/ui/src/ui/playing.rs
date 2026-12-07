@@ -1,5 +1,5 @@
-//! What's playing, row by row: the name (in big letters), its tags, how long it has
-//! played, the equalizer, the song, the buttons and the volume.
+//! What's playing, row by row: the name (in big letters), its tags, the equalizer, the
+//! song, the buttons and the volume. And how long it has played, for the header.
 
 use super::*;
 
@@ -95,9 +95,9 @@ pub(super) fn draw_star(frame: &mut Frame, at: Rect, state: &mut State, t: &Them
     state.hits.buttons.push((at, Button::Favorite));
 }
 
-/// After the buttons: how long it has played (dim while paused: the button says Play),
-/// or what's happening, like a classic player's display.
-fn status(state: &State, t: &Theme) -> Line<'static> {
+/// In the header, after the dot: how long it has played (dim while paused: the
+/// button says Play), or what's happening, like a classic player's display.
+pub(super) fn status(state: &State, t: &Theme) -> Line<'static> {
     let Some(now) = &state.now else { return Line::default() };
     let busy = |what: String| Line::from(vec![spinner(state).fg(t.accent), format!(" {what}").fg(t.dim)]);
     match &now.playback {
@@ -187,8 +187,9 @@ pub(super) fn song_spans(title: &str, shown: &str, start: usize, t: &Theme) -> V
 /// that fills up, on the right. Before anything plays: Play, for the station you played
 /// last.
 pub(super) fn draw_controls(frame: &mut Frame, row: Rect, state: &mut State, t: &Theme, with_volume: bool) {
-    // The buttons, a space, the status, two spaces, the volume.
-    let bar = row.right().saturating_sub(row.x + BUTTONS_WIDTH + 2 + STATUS_ROOM + 2 + VOLUME_LABEL).min(VOLUME_BAR);
+    // The buttons, a space, the station Play plays (before anything has), two spaces,
+    // the volume. The room stays when something plays, so nothing moves.
+    let bar = row.right().saturating_sub(row.x + BUTTONS_WIDTH + 2 + LAST_ROOM + 2 + VOLUME_LABEL).min(VOLUME_BAR);
     let mut left_end = row.right();
     if with_volume && bar >= VOLUME_MIN {
         let start = row.right() - (VOLUME_LABEL + bar);
@@ -221,22 +222,17 @@ pub(super) fn draw_controls(frame: &mut Frame, row: Rect, state: &mut State, t: 
         state.hits.buttons.push((area, button));
         x += width + 1;
     }
-    // How long it has played, or what's happening; before anything has, which station
-    // Play plays.
-    let after = match (&state.now, state.library.recent.first()) {
-        (Some(_), _) => status(state, t),
-        (None, Some(last)) => Line::from(last.display_name().to_string().fg(t.dim)),
-        (None, None) => return,
-    };
+    // Before anything has played, which station Play plays.
+    let Some(last) = state.library.recent.first().filter(|_| state.now.is_none()) else { return };
+    let after = Line::from(last.display_name().to_string().fg(t.dim));
     let x = x + 1;
     let after = truncate(after, usize::from(left_end.saturating_sub(x)));
     let width = after.width() as u16;
     frame.render_widget(Paragraph::new(after), Rect { x, width, ..row });
 }
 
-/// The columns kept after the buttons for how long it has played, or what's happening:
-/// `⠋ connecting`.
-const STATUS_ROOM: u16 = 12;
+/// The columns kept after the buttons for the station Play plays.
+const LAST_ROOM: u16 = 12;
 
 /// The columns `vol ` and ` 100%` take around the volume's line.
 pub(super) const VOLUME_LABEL: u16 = 4 + 5;

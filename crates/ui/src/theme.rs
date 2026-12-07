@@ -228,11 +228,7 @@ impl Theme {
     pub fn faded(&self) -> Self {
         let p = &self.palette;
         let to = p.background.unwrap_or(Rgb(0, 0, 0));
-        let fade = |Rgb(r, g, b): Rgb| {
-            let mix =
-                |from: u8, to: u8| (f32::from(to) + (f32::from(from) - f32::from(to)) * SEEN_THROUGH).round() as u8;
-            Rgb(mix(r, to.0), mix(g, to.1), mix(b, to.2))
-        };
+        let fade = |rgb: Rgb| mix(to, rgb, SEEN_THROUGH);
         let faded = Palette {
             name: p.name.clone(),
             background: p.background,
@@ -259,11 +255,21 @@ impl Theme {
         let stops = &self.palette.equalizer;
         let position = height.clamp(0.0, 1.0) * (stops.len() - 1) as f32;
         let i = (position.floor() as usize).min(stops.len() - 2);
-        let t = position - i as f32;
-        let mix = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * t).round() as u8;
-        let (from, to) = (stops[i], stops[i + 1]);
-        self.depth.color(Rgb(mix(from.0, to.0), mix(from.1, to.1), mix(from.2, to.2)))
+        self.depth.color(mix(stops[i], stops[i + 1], position - i as f32))
     }
+
+    /// The accent colour, `amount` of the way (0 to 1) to the page's: the dot before
+    /// termamp's name, pulsing while the radio plays.
+    pub fn accent_toward_page(&self, amount: f32) -> Color {
+        let page = self.palette.background.unwrap_or(Rgb(0, 0, 0));
+        self.depth.color(mix(self.palette.accent, page, amount.clamp(0.0, 1.0)))
+    }
+}
+
+/// The colour `t` of the way (0 to 1) from `a` to `b`.
+fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
+    let one = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * t).round() as u8;
+    Rgb(one(a.0, b.0), one(a.1, b.1), one(a.2, b.2))
 }
 
 impl Default for Theme {
@@ -313,6 +319,41 @@ mod tests {
         assert_eq!((phosphor.accent, phosphor.background), (Rgb(57, 255, 120), Some(Rgb(11, 15, 12))));
         assert_eq!(named("Amber").text, Some(Rgb(242, 232, 216)), "its own, over its base's");
         assert_eq!(named("Classic").equalizer.len(), 4);
+    }
+
+    /// The contrast between two colours, as WCAG measures it: from 1 to 21.
+    fn contrast(a: Rgb, b: Rgb) -> f64 {
+        let luminance = |Rgb(r, g, b): Rgb| {
+            let linear = |c: u8| {
+                let c = f64::from(c) / 255.0;
+                if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+            };
+            0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+        };
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn built_in_colours_read_on_the_page() {
+        // 4.5:1 for text, 3:1 for the star (a symbol).
+        for p in Palette::builtin() {
+            let page = p.background.expect("the built-in themes paint their own page");
+            let text = p.text.expect("and their own text");
+            let colours = [
+                ("text", text, 4.5),
+                ("dim", p.dim, 4.5),
+                ("accent", p.accent, 4.5),
+                ("matched", p.matched, 4.5),
+                ("warn", p.warn, 4.5),
+                ("error", p.error, 4.5),
+                ("star", p.star, 3.0),
+            ];
+            for (what, colour, needed) in colours {
+                let ratio = contrast(colour, page);
+                assert!(ratio >= needed, "{}'s {what}: {ratio:.2}:1 on the page, {needed} needed", p.name);
+            }
+        }
     }
 
     #[test]

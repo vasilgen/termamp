@@ -83,9 +83,10 @@ fn draws_the_main_screen() {
     println!("{text}");
     let header = text.lines().next().unwrap();
     assert!(
-        header.starts_with(" ◉ termamp") && header.ends_with(" ffmpeg ✗ · 00:00"),
-        "the clock, and a warning: {header}"
+        header.starts_with(" ◉ 01:51  ") && header.ends_with(" ffmpeg ✗ · 00:00"),
+        "how long it has played on the left; the clock, and a warning, on the right: {header}"
     );
+    assert_eq!(find(&text, "termamp"), ((110 - 7) / 2, 0), "the name in the middle: {header}");
     let letters = bigtext::render("Kamakura Wave", 200, bigtext::Style::Large).unwrap();
     let (x, y) = find(&text, letters[1].trim_end());
     let before: String = text.lines().nth(usize::from(y)).unwrap().chars().take(usize::from(x)).collect();
@@ -98,10 +99,7 @@ fn draws_the_main_screen() {
         "the song, ♡ to like it; the format on the right"
     );
     let controls = text.lines().find(|line| line.contains("|◀")).unwrap();
-    assert!(
-        controls.contains("│     |◀   ❚❚ Pause   ▶|   01:51 "),
-        "the buttons on the left, how long it has played: {controls}"
-    );
+    assert!(controls.contains("│     |◀   ❚❚ Pause   ▶|  "), "the buttons on the left: {controls}");
     assert!(controls.contains("vol ━━━━━━━━━━━━────────  60%    │"), "the volume on the right, a line that fills up");
     assert!(bars > 60 && text.contains(&"▆".repeat(bars)), "the thin equalizer, across the player");
     assert!(text.contains("★ Berlin Jazz"), "favorites are starred");
@@ -114,7 +112,7 @@ fn draws_the_main_screen() {
     let narrow = screen(&mut state, 60, 24);
     println!("{narrow}");
     let controls = narrow.lines().find(|line| line.contains("|◀")).unwrap();
-    assert!(controls.contains("01:51") && controls.contains("vol ━━━━━"), "one row, a shorter bar: {narrow}");
+    assert!(controls.contains("vol ━━━━━") && narrow.starts_with(" ◉ 01:51"), "a shorter bar: {narrow}");
     assert!(narrow.contains("♪ Clinic - Energies"));
 }
 
@@ -152,9 +150,25 @@ fn shows_how_long_it_has_played() {
     let later = Instant::now() + Duration::from_secs(60);
     assert_eq!(state.now.as_ref().unwrap().elapsed(later).map(|time| time.as_secs()), Some(111), "the clock stops");
     let text = screen(&mut state, 130, 30);
-    assert!(text.contains("▶ Play    ▶|   01:51"), "after the buttons: {text}");
+    assert!(text.starts_with(" ◉ 01:51  "), "in the header, after the dot: {text}");
     state.on_key(key(KeyCode::Char(' ')), Instant::now()); // play: live again, from now
     assert_eq!(state.now.as_ref().unwrap().elapsed(later), None, "starts again with the sound");
+}
+
+#[test]
+fn the_dot_pulses_while_the_radio_plays() {
+    let mut state = browsing();
+    let dot = |state: &mut State| render(state, 132, 40)[(1, 0)].fg;
+    assert_eq!(dot(&mut state), state.theme.accent, "steady before anything plays");
+    playing(&mut state);
+    state.now.as_mut().unwrap().started = Some(Instant::now());
+    assert_eq!(dot(&mut state), state.theme.accent, "bright as the sound starts");
+    state.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs_f32(PULSE / 2.0));
+    assert_eq!(dot(&mut state), state.theme.accent_toward_page(PULSE_DEPTH), "faded half a breath later");
+    state.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs_f32(PULSE));
+    assert_eq!(dot(&mut state), state.theme.accent, "bright again");
+    state.on_key(key(KeyCode::Char(' ')), Instant::now()); // pause
+    assert_eq!(dot(&mut state), state.theme.accent, "steady while paused");
 }
 
 #[test]
@@ -407,7 +421,7 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     // long it has played and the volume.
     let wide = screen(&mut state, 132, 40);
     println!("{wide}");
-    assert!(row(&wide, 0).starts_with(" ◉ termamp"));
+    assert!(row(&wide, 0).starts_with(" ◉ ") && find(&wide, "termamp") == ((132 - 7) / 2, 0));
     assert!(row(&wide, 1).starts_with("╭─") && row(&wide, 15).starts_with("╰─"), "15 rows of 40");
     assert!(row(&wide, 16).starts_with("╭ Recent stations · 1") && row(&wide, 30).starts_with("╰─"), "then 15");
     assert!(row(&wide, 16).contains("╭ Played · 1") && row(&wide, 16).contains("╭ More like Berlin Jazz"));
@@ -422,16 +436,23 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     assert!(player_blank(11) && player_blank(13), "room above and below the song");
     assert!(row(&wide, 12).starts_with("│  ♪ Clinic - Energies") && row(&wide, 12).contains("MP3 · 90 kbps  │"));
     assert!(
-        row(&wide, 14).starts_with("│   |◀   ❚❚ Pause   ▶|   00:00")
+        row(&wide, 0).starts_with(" ◉ 00:00")
+            && row(&wide, 14).starts_with("│   |◀   ❚❚ Pause   ▶|  ")
             && row(&wide, 14).contains("vol ━━━━━━━━━──────  60%  │"),
-        "the buttons, the time and the volume on one row, at the bottom"
+        "the time by termamp's name; the buttons and the volume on one row, at the bottom"
     );
     // Beside the player, the search over My stations.
     assert!(row(&wide, 2).contains("││  / search ") && row(&wide, 4).contains("╭ My stations"));
     // The box you're in has a thick border, in the focus colour; the others are rounded.
     assert!(row(&wide, 31).contains("╮┏ Top stations · 4 ━") && row(&wide, 38).ends_with("━┛"), "{wide}");
-    let edge = &render(&mut state, 132, 40)[(44, 31)];
+    let buffer = render(&mut state, 132, 40);
+    let edge = &buffer[(44, 31)];
     assert_eq!((edge.symbol(), edge.fg), ("┏", state.theme.border_focus));
+    // Where you came from: a dim bar on the Library's row that opened the stations. A box
+    // you haven't been in has none.
+    let bar = &buffer[(1, 34)];
+    assert_eq!((bar.symbol(), bar.fg), ("▌", state.theme.dim), "{wide}");
+    assert!(row(&wide, 34).starts_with("│▌ ▲ Top stations") && row(&wide, 17).starts_with("│  ☆ ▶ Berlin Jazz"));
     // Typing a search: its box is the one you're in.
     state.on_key(key(KeyCode::Char('/')), Instant::now());
     let typing = screen(&mut state, 132, 40);
