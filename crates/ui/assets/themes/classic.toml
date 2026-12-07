@@ -1,7 +1,8 @@
 # Classic: a 90s desktop player. Green text on black, a blue selection, and
 # bars that go from green through yellow to red.
 name = "Classic"
-background = "#0e0e16"
+background = "#101018"
+panel = "#0e0e16"
 text = "#c8ccd6"
 accent = "#00e828"
 dim = "#8d91a2"

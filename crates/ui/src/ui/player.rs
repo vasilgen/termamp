@@ -230,6 +230,16 @@ pub(super) fn draw_player(
         }
     }
 
+    // A line between the station and the sound, in the middle of the spare rows between
+    // them (in a window 44 rows tall, there's one; under that, none).
+    let station_end =
+        rows.iter().rposition(|part| matches!(part, Part::Name | Part::NameMore | Part::Tags)).map_or(0, |i| i + 1);
+    let gaps = rows[station_end..].iter().take_while(|part| **part == Part::Gap).count();
+    if gaps > 0 {
+        let line = "─".repeat(usize::from(inner.width)).fg(t.border_faint);
+        frame.render_widget(Paragraph::new(line), row_at(station_end + gaps / 2));
+    }
+
     // The equalizer, across the whole width.
     let Some(eq_first) = rows.iter().position(|part| *part == Part::Eq) else { return };
     let eq_rows = rows.iter().filter(|part| **part == Part::Eq).count() as u16;

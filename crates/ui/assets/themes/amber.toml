@@ -1,6 +1,7 @@
 # Amber monochrome, like the other classic terminal, on a warm near-black.
 name = "Amber"
-background = "#0f0c08"
+background = "#120e0a"
+panel = "#0f0c08"
 text = "#f2e8d8"
 accent = "#ffb000"
 dim = "#b49055"

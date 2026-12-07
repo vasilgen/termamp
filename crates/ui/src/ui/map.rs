@@ -195,7 +195,7 @@ pub(super) fn draw_globe(frame: &mut Frame, area: Rect, state: &mut State, t: &T
         .x_bounds([-1.04, 1.04])
         .y_bounds([-1.04, 1.04])
         .marker(Marker::Braille)
-        .background_color(t.background.unwrap_or(Color::Reset))
+        .background_color(t.panel.unwrap_or(Color::Reset))
         .paint(|ctx| {
             ctx.draw(&Points { coords: &grid, color: t.selection });
             ctx.draw(&Circle { x: 0.0, y: 0.0, radius: 1.0, color: t.border });

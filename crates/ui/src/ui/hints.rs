@@ -3,12 +3,16 @@
 use super::*;
 
 pub(super) fn draw_hints(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme) {
+    // On the app frame's bottom edge, each part with a space either side.
+    let area = Rect { x: area.x + EDGE, width: area.width.saturating_sub(2 * EDGE), ..area };
     let width = usize::from(area.width);
     // Messages sit on the right, so the hints stay where they are.
-    let message = state
-        .message
-        .as_ref()
-        .map(|(message, _)| truncate(Line::from(message.clone().fg(t.accent)), width.saturating_sub(2)));
+    let message = state.message.as_ref().map(|(message, _)| {
+        let mut line = truncate(Line::from(message.clone().fg(t.accent)), width.saturating_sub(4));
+        line.spans.insert(0, " ".into());
+        line.push_span(" ");
+        line
+    });
     let message_width = message.as_ref().map_or(0, |message| message.width() + 1);
 
     let focused = state.focused();
@@ -97,17 +101,18 @@ pub(super) fn draw_hints(frame: &mut Frame, area: Rect, state: &mut State, t: &T
         &[("↑↓", "move"), ("→", "open"), ("n/p", "station"), ("/", "search"), ("?", "help"), ("q", "quit")]
     };
     let room = width.saturating_sub(message_width + 2);
-    let (line, spots) = key_hints(keys, room, INDENT, t);
+    let (mut line, spots) = key_hints(keys, room, " ", t);
+    line.push_span(" "); // before the frame's line goes on
     frame.render_widget(Paragraph::new(line), area);
     clickable(&mut state.hits.keys, area, spots);
     if let Some(message) = message {
-        let message_area =
-            Rect { x: area.right().saturating_sub(message_width as u16), width: message_width as u16, ..area };
+        let width = message.width() as u16;
+        let message_area = Rect { x: area.right().saturating_sub(width), width, ..area };
         frame.render_widget(Paragraph::new(message), message_area.intersection(area));
     }
 }
 
-/// `↑↓ move   ⏎ play   …` after `indent`, leaving out whole hints that don't fit in
+/// `↑↓ move · ⏎ play · …` after `indent`, leaving out whole hints that don't fit in
 /// `width`; and where their keys are, from the line's start, so they can be clicked:
 /// each key in a hint (`J` and `K` in `J/K reorder`), then the whole hint, for its first.
 pub(super) fn key_hints(
@@ -120,18 +125,22 @@ pub(super) fn key_hints(
     let mut used = indent.width();
     let mut spots = Vec::new();
     for (key, label) in keys {
+        // The hint, and the dot after it: the last one's hangs off the edge.
         let hint_width = key.width() + label.width() + 4;
         if used + hint_width > width.saturating_add(3) {
-            break; // the trailing gap may hang off the edge
+            break;
         }
         let keys_here = label_keys(key);
         spots.extend(keys_here.iter().map(|&(x, width, code)| (used as u16 + x, width, code)));
         if let Some(&(_, _, code)) = keys_here.first() {
             spots.push((used as u16, (key.width() + 1 + label.width()) as u16, code));
         }
+        if used > indent.width() {
+            spans.push(" · ".fg(t.dim));
+        }
         used += hint_width;
         spans.push(key.to_string().fg(t.accent));
-        spans.push(format!(" {label}   ").fg(t.dim));
+        spans.push(format!(" {label}").fg(t.dim));
     }
     (Line::from(spans), spots)
 }

@@ -24,8 +24,8 @@ pub(super) fn popup_block(title: &str, t: &Theme) -> Block<'static> {
         .border_style(Style::new().fg(t.accent))
         .padding(Padding::horizontal(LIST_PADDING))
         .title(Line::from(format!(" {title} ").fg(t.accent).bold()));
-    if let Some(background) = t.background {
-        block = block.style(Style::new().bg(background).fg(t.text));
+    if let Some(panel) = t.panel {
+        block = block.style(Style::new().bg(panel).fg(t.text));
     }
     block
 }

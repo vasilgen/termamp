@@ -229,20 +229,39 @@ pub(super) fn draw_column(
     let selection = if focused { t.selection } else { t.selection_dim };
     let table = Table::new(rows, widths).column_spacing(1).row_highlight_style(Style::new().bg(selection));
     let mut window_state = TableState::default().with_selected(selected.map(|row| row - range.start));
-    frame.render_stateful_widget(table, inner, &mut window_state);
-    if let Some(row) = selected {
-        // The highlight runs from border to border, with a bar on its left: in the accent
-        // colour in the column you're in, dim in the others, so you see where you came
-        // from (their faint highlight alone barely shows).
-        let y = inner.y + (row - range.start) as u16;
-        let buffer = frame.buffer_mut();
+    // A row's colour runs from edge to edge of the box.
+    let row_y = |row: usize| inner.y + (row - range.start) as u16;
+    let paint = |frame: &mut Frame, y: u16, color: Color| {
         for x in area.x + 1..area.right().saturating_sub(1) {
-            if let Some(cell) = buffer.cell_mut((x, y)) {
-                cell.set_bg(selection);
+            if let Some(cell) = frame.buffer_mut().cell_mut((x, y)) {
+                cell.set_bg(color);
             }
         }
-        if let Some(cell) = buffer.cell_mut((area.x + 1, y)) {
+    };
+    // Every other row a shade off the box, counted from the top of the list, so the
+    // stripes stay put as it scrolls.
+    if let Some(stripe) = t.stripe {
+        for row in range.clone().filter(|row| row % 2 == 1) {
+            paint(frame, row_y(row), stripe);
+        }
+    }
+    frame.render_stateful_widget(table, inner, &mut window_state);
+    if let Some(row) = selected {
+        // The highlight, with a bar on its left: in the accent colour in the column
+        // you're in, dim in the others, so you see where you came from (their faint
+        // highlight alone barely shows).
+        let y = row_y(row);
+        paint(frame, y, selection);
+        if let Some(cell) = frame.buffer_mut().cell_mut((area.x + 1, y)) {
             cell.set_symbol("▌").set_fg(if focused { t.accent } else { t.dim });
+        }
+    }
+    // In the Library, a line between what you browse and your own (Recent, when there's
+    // no middle row for it).
+    if let Entries::Menu(items) = &column.entries {
+        let own = items.iter().position(|item| item.opens == Source::Section(Section::Recent));
+        if let Some(last) = own.and_then(|own| own.checked_sub(1)).filter(|last| range.contains(last)) {
+            underline(frame, Rect { x: area.x + 1, y: row_y(last), width: area.width.saturating_sub(2), height: 1 }, t);
         }
     }
     draw_scroll_thumb(frame, Rect { y: inner.y, height: inner.height, ..area }, range.start, column.len(), focused, t);
@@ -251,6 +270,13 @@ pub(super) fn draw_column(
         column.table = table_state; // keep the scroll position
     }
     state.hits.columns.push((inner, pane));
+}
+
+/// A line across `row`: its underline, faint like the boxes' frames. A terminal that
+/// can't colour an underline draws it in each letter's colour.
+fn underline(frame: &mut Frame, row: Rect, t: &Theme) {
+    let row = row.intersection(frame.area());
+    frame.buffer_mut().set_style(row, Style::new().underlined().underline_color(t.border_faint));
 }
 
 /// The rows that fit, scrolled so the selection is visible. Updates the offset.
@@ -278,8 +304,10 @@ pub(super) fn draw_scroll_thumb(frame: &mut Frame, area: Rect, offset: usize, le
     let thumb = (height * height / len).max(1);
     let start = offset * (height - thumb) / (len - height);
     let x = area.right() - 1;
-    // Thicker than the border it sits on: the box you're in has a thick one.
-    let (symbol, color) = if focused { ("█", t.border_focus) } else { ("┃", t.dim) };
+    // On the box's right edge, half a cell wide, from the frame's line inwards: the focus
+    // colour in the box you're in; in the others, a shade brighter than their faint frame,
+    // so it shows but stays quiet.
+    let (symbol, color) = ("▌", if focused { t.border_focus } else { t.scroll });
     for y in start..start + thumb {
         let position = (x, area.y + y as u16);
         if let Some(cell) = frame.buffer_mut().cell_mut(position) {

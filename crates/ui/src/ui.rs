@@ -33,6 +33,10 @@
 //! A six-column grid: the top two fifths of the window, the lists three. At the top
 //! (see [`Top`]) the player takes four columns and the map two; a narrow or short window
 //! has no map. Below, the Library takes two columns and the lists four.
+//!
+//! The boxes are a darker colour than the page, in faint frames; the box you're in has
+//! one in the focus colour (see [`framed`]). The whole app has a frame too, with the
+//! header and the hints on its top and bottom edges.
 
 use std::f32::consts::TAU;
 use std::ops::Range;
@@ -95,6 +99,9 @@ const FORMAT_FROM: u16 = 44;
 const LIST_PADDING: u16 = 2;
 /// The key hints start where the lists' text does.
 const INDENT: &str = "   ";
+/// The header and the hints start this far in, and end this far from the right: the app
+/// frame's corner and a stroke of its line.
+const EDGE: u16 = 2;
 /// From this many rows the search is a box like the lists (its borders and a line);
 /// in a shorter window, a line, to leave the player room for its buttons.
 const SEARCH_BOX_FROM: u16 = 20;
@@ -143,7 +150,18 @@ pub fn draw(frame: &mut Frame, state: &mut State) {
         }
         frame.render_widget(Block::new().style(style), area);
     }
-    let top = Top::plan(state, area);
+    // Boxes without frames of their own: the whole app gets one, with the header and the
+    // hints on its top and bottom edges.
+    let cased = under.panel != under.background;
+    if cased {
+        let edge = Style::new().fg(under.border);
+        frame.render_widget(Block::bordered().border_type(BorderType::Rounded).border_style(edge), area);
+    }
+    // Inside the app's frame, a column of the page each side of the boxes.
+    let inner =
+        if cased { Rect { x: area.x + EDGE, width: area.width.saturating_sub(2 * EDGE), ..area } } else { area };
+    let inside = |rect: Rect| Rect { x: inner.x, width: inner.width, ..rect };
+    let top = Top::plan(state, inner);
     let [header, boxes, mine, middle, body, hints] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(top.height),
@@ -156,9 +174,9 @@ pub fn draw(frame: &mut Frame, state: &mut State) {
     state.keep_focus_on_screen(if top.middle > 0 { &[MINE, RECENT, PLAYED, SIMILAR] } else { &[MINE] });
 
     draw_header(frame, header, state, &under);
-    draw_top(frame, boxes, mine, state, &under, &top);
-    draw_middle(frame, middle, state, &under);
-    draw_lists(frame, body, state, &under);
+    draw_top(frame, inside(boxes), inside(mine), state, &under, &top);
+    draw_middle(frame, inside(middle), state, &under);
+    draw_lists(frame, inside(body), state, &under);
     draw_hints(frame, hints, state, &under);
     if state.popup.is_some() {
         draw_ffmpeg_popup(frame, state, &t);
@@ -199,13 +217,18 @@ fn draw_hover(frame: &mut Frame, state: &State, t: &Theme) {
     }
 }
 
-/// The rows the search takes in a window this tall.
-/// A box: rounded, or thick in the focus colour around the box you're in, so focus
-/// doesn't rest on colour alone.
+/// A box: the panel colour inside, on the page, in a thin rounded frame: faint around
+/// the boxes you're not in (see [`Palette::faded_border`]), in the focus colour around
+/// the one you're in. The two differ by 3:1 or more, so focus shows by brightness, not
+/// only by hue.
+///
+/// [`Palette::faded_border`]: crate::theme::Palette::faded_border
 fn framed(focused: bool, t: &Theme) -> Block<'static> {
-    Block::bordered()
-        .border_type(if focused { BorderType::Thick } else { BorderType::Rounded })
-        .border_style(Style::new().fg(if focused { t.border_focus } else { t.border }))
+    let mut frame = Style::new().fg(if focused { t.border_focus } else { t.border_faint });
+    frame.bg = t.background;
+    let mut inside = Style::new();
+    inside.bg = t.panel;
+    Block::bordered().border_type(BorderType::Rounded).border_style(frame).style(inside)
 }
 
 fn search_rows(height: u16) -> u16 {
@@ -285,7 +308,8 @@ fn marquee(text: &str, width: usize, elapsed: Duration) -> (String, usize) {
 /// plays like a light on air, and how long the station has played or what's happening;
 /// on the right the station count, ffmpeg and the clock.
 fn draw_header(frame: &mut Frame, area: Rect, state: &State, t: &Theme) {
-    let name = Line::from(vec!["term".fg(t.accent).bold(), "amp".fg(t.text).bold()]);
+    // Each part with a space either side, so the app's frame runs between them.
+    let name = Line::from(vec![" ".into(), "term".fg(t.accent).bold(), "amp".fg(t.text).bold(), " ".into()]);
     let width = (name.width() as u16).min(area.width);
     let name_area = Rect { x: area.x + (area.width - width) / 2, width, ..area };
     frame.render_widget(Paragraph::new(name), name_area);
@@ -297,19 +321,32 @@ fn draw_header(frame: &mut Frame, area: Rect, state: &State, t: &Theme) {
         }
         _ => t.accent,
     };
-    let mut left = vec![" ◉".fg(dot)];
+    // After the frame's corner and a stroke of it; two columns of it before the name. The
+    // dot stays; what follows it is cut to fit.
+    let room = name_area.x.saturating_sub(area.x + EDGE + 2);
+    let mut left = Line::from(vec![" ".into(), "◉".fg(dot)]);
     let status = status(state, t);
-    if status.width() > 0 {
-        left.push(" ".into());
-        left.extend(status.spans);
+    let rest = usize::from(room).saturating_sub(left.width() + 1);
+    if status.width() > 0 && rest >= 2 {
+        let mut after = vec![" ".into()];
+        after.extend(status.spans);
+        left.spans.extend(truncate(Line::from(after), rest).spans);
     }
-    // Two columns clear on each side of the name.
-    let room = name_area.x.saturating_sub(area.x + 2);
-    frame.render_widget(Paragraph::new(truncate(Line::from(left), usize::from(room))), Rect { width: room, ..area });
-    let room = area.right().saturating_sub(name_area.right() + 2 + 1);
-    let right = truncate(status_line(state, t, usize::from(room)), usize::from(room));
+    left.push_span(" ");
+    frame.render_widget(Paragraph::new(left), Rect { x: area.x + EDGE, width: room, ..area }.intersection(area));
+    // Between the name and the corner: the frame's line, two columns before the status
+    // and one after, unless the clock needs them.
+    let between = area.right().saturating_sub(name_area.right() + 1);
+    let room = usize::from(between.saturating_sub(2));
+    let mut right = truncate(status_line(state, t, room.saturating_sub(3)), room);
+    right.spans.insert(0, " ".into());
+    right.push_span(" ");
     let width = right.width() as u16;
-    frame.render_widget(Paragraph::new(right), Rect { x: area.right() - 1 - width, width, ..area });
+    let after = u16::from(between >= width + 3);
+    frame.render_widget(
+        Paragraph::new(right),
+        Rect { x: area.right().saturating_sub(1 + after + width), width, ..area },
+    );
 }
 
 /// `66,964 stations · ffmpeg ✓ · 09:45`: the station count (or the list loading, or

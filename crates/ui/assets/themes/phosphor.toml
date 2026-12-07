@@ -6,11 +6,12 @@
 # a name, maybe a base (a built-in theme to start from; Phosphor if left out),
 # and the colours you want to change.
 name = "Phosphor"
-background = "#0b0f0c"                       # painted behind everything; "terminal" for the terminal's own
+background = "#0d110e"                       # painted behind everything; "terminal" for the terminal's own
+panel = "#0b0f0c"                             # inside the boxes and popups, darker; left out, the background's
 text = "#e2efe5"                              # ordinary text; "terminal" for the terminal's own
 accent = "#39ff78"                            # the focused selection, the LIVE badge, the song title, keys
 dim = "#80a389"                               # secondary text: counts, codecs, hints
-border = "#264e32"                            # the boxes' frames
+border = "#264e32"                            # frames: the app's; the boxes', halfway to the page's
 border_focus = "#28aa5a"                      # the frame of the box you're in
 selection = "#123a20"                         # the selected row in the box you're in
 selection_dim = "#16241b"                     # selected rows in the other columns, and quiet badges

@@ -1,7 +1,9 @@
-# Catppuccin Mocha (catppuccin.com, MIT). The dim is a little lighter than its overlay2
-# (#9399b2), so it reads on the page and on the selected row (4.5:1).
+# Catppuccin Mocha (catppuccin.com, MIT): its mantle inside the boxes, a few shades
+# lighter around them. The dim is a little lighter than its overlay2 (#9399b2), so it
+# reads on the page and on the selected row (4.5:1).
 name = "Catppuccin"
-background = "#1e1e2e"
+background = "#1a1a27"
+panel = "#181825"
 text = "#cdd6f4"
 accent = "#a6e3a1"
 dim = "#969cb5"

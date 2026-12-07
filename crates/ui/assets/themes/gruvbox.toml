@@ -1,9 +1,11 @@
-# Gruvbox dark (github.com/morhetz/gruvbox, MIT). A few colours are a little lighter
-# than Gruvbox's, so they read on the page and on the selected row (4.5:1 for text, 3:1
-# for the focus border against a plain one): the dim (fg4 is #a89984), the error (#fb4934)
-# and the focus border (#98971a).
+# Gruvbox dark (github.com/morhetz/gruvbox, MIT): its bg0_h inside the boxes, a few
+# shades lighter around them. A few colours are a little lighter than Gruvbox's, so
+# they read on the page and on the selected row (4.5:1 for text, 3:1 for the focus
+# border against a plain one): the dim (fg4 is #a89984), the error (#fb4934) and the
+# focus border (#98971a).
 name = "Gruvbox"
-background = "#282828"
+background = "#1f2222"
+panel = "#1d2021"
 text = "#ebdbb2"
 accent = "#b8bb26"
 dim = "#b0a18b"

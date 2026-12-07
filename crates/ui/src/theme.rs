@@ -81,6 +81,10 @@ pub struct Palette {
     /// Painted behind everything. None: the terminal's own background.
     #[serde(deserialize_with = "or_terminal")]
     pub background: Option<Rgb>,
+    /// Inside the boxes and popups: a step from the background, so they stand out from
+    /// it. None: the background's (flat boxes).
+    #[serde(default, deserialize_with = "or_terminal")]
+    pub panel: Option<Rgb>,
     /// Ordinary text. None: the terminal's own text colour.
     #[serde(deserialize_with = "or_terminal")]
     pub text: Option<Rgb>,
@@ -101,6 +105,18 @@ pub struct Palette {
 }
 
 impl Palette {
+    /// Every other row of a list: the box's colour, a shade towards the text's. None
+    /// with the terminal's own background.
+    pub fn stripe(&self) -> Option<Rgb> {
+        let panel = self.panel.or(self.background)?;
+        Some(mix(panel, self.text.unwrap_or(Rgb(204, 204, 204)), STRIPE))
+    }
+
+    /// The border colour, faded: `toward_page` of the way to the page's colour.
+    pub fn faded_border(&self, toward_page: f32) -> Rgb {
+        mix(self.border, self.background.unwrap_or(Rgb(0, 0, 0)), toward_page)
+    }
+
     /// The built-in themes, Phosphor first.
     pub fn builtin() -> Vec<Self> {
         static THEMES: LazyLock<Vec<Palette>> = LazyLock::new(|| {
@@ -128,6 +144,10 @@ impl Palette {
             }
         };
         let mut palette: toml::Table = base.parse()?;
+        // A background of your own, with no panel colour: flat boxes, not the base's.
+        if theme.contains_key("background") && !theme.contains_key("panel") {
+            palette.remove("panel");
+        }
         palette.extend(theme);
         let palette: Self = palette.try_into()?;
         if palette.equalizer.len() < 2 {
@@ -176,14 +196,22 @@ pub fn load_all(folder: &Path) -> (Vec<Palette>, Vec<String>) {
 pub struct Theme {
     pub name: String,
     pub background: Option<Color>,
+    /// Inside the boxes and popups. None: the terminal's own background.
+    pub panel: Option<Color>,
     /// `Color::Reset`: the terminal's own.
     pub text: Color,
     pub accent: Color,
     pub dim: Color,
     pub border: Color,
     pub border_focus: Color,
+    /// The frames of the boxes you're not in, and the lines inside them.
+    pub border_faint: Color,
+    /// The scroll bars of the boxes you're not in: between their faint frame and the border.
+    pub scroll: Color,
     pub selection: Color,
     pub selection_dim: Color,
+    /// Every other row of a list. None: no stripes.
+    pub stripe: Option<Color>,
     pub star: Color,
     pub matched: Color,
     pub warn: Color,
@@ -196,6 +224,12 @@ pub struct Theme {
 
 /// How much of a colour shows through a popup; the rest is the background's.
 const SEEN_THROUGH: f32 = 0.4;
+/// How far a list's striped rows go from the box's colour towards the text's.
+const STRIPE: f32 = 0.02;
+/// How far the frames of the boxes you're not in go from the border colour to the page's.
+const FAINT: f32 = 0.5;
+/// And their scroll bars: half as far, so they show on the frame (about 1.2:1 against it).
+const SCROLL: f32 = 0.25;
 
 impl Theme {
     pub fn new(palette: &Palette, depth: Depth) -> Self {
@@ -203,13 +237,17 @@ impl Theme {
         Self {
             name: palette.name.clone(),
             background: palette.background.map(c),
+            panel: palette.panel.or(palette.background).map(c),
             text: palette.text.map_or(Color::Reset, c),
             accent: c(palette.accent),
             dim: c(palette.dim),
             border: c(palette.border),
             border_focus: c(palette.border_focus),
+            border_faint: c(palette.faded_border(FAINT)),
+            scroll: c(palette.faded_border(SCROLL)),
             selection: c(palette.selection),
             selection_dim: c(palette.selection_dim),
+            stripe: palette.stripe().map(c),
             star: c(palette.star),
             matched: c(palette.matched),
             warn: c(palette.warn),
@@ -232,6 +270,7 @@ impl Theme {
         let faded = Palette {
             name: p.name.clone(),
             background: p.background,
+            panel: p.panel,
             text: Some(fade(p.text.unwrap_or(Rgb(204, 204, 204)))),
             accent: fade(p.accent),
             dim: fade(p.dim),
@@ -316,7 +355,7 @@ mod tests {
             assert!(key.eq_ignore_ascii_case(name), "{key} is called {name}");
         }
         let phosphor = named("Phosphor");
-        assert_eq!((phosphor.accent, phosphor.background), (Rgb(57, 255, 120), Some(Rgb(11, 15, 12))));
+        assert_eq!((phosphor.accent, phosphor.panel), (Rgb(57, 255, 120), Some(Rgb(11, 15, 12))));
         assert_eq!(named("Amber").text, Some(Rgb(242, 232, 216)), "its own, over its base's");
         assert_eq!(named("Classic").equalizer.len(), 4);
     }
@@ -335,13 +374,20 @@ mod tests {
     }
 
     #[test]
-    fn built_in_colours_read_on_the_page_and_the_selected_rows() {
+    fn built_in_colours_read_on_the_page_the_boxes_and_the_selected_rows() {
         // 4.5:1 for text, 3:1 for the star (a symbol). Rows have the text colours and
         // the star; the error shows only in the header, on the page.
         for p in Palette::builtin() {
             let page = p.background.expect("the built-in themes paint their own page");
+            let panel = p.panel.expect("and their own boxes");
             let text = p.text.expect("and their own text");
-            let backgrounds = [("the page", page), ("the selected row", p.selection), ("a faint row", p.selection_dim)];
+            let backgrounds = [
+                ("the page", page),
+                ("a box", panel),
+                ("a striped row", p.stripe().unwrap()),
+                ("the selected row", p.selection),
+                ("a faint row", p.selection_dim),
+            ];
             let colours = [
                 ("text", text, 4.5),
                 ("dim", p.dim, 4.5),
@@ -357,6 +403,9 @@ mod tests {
             }
             let ratio = contrast(p.error, page);
             assert!(ratio >= 4.5, "{}'s error: {ratio:.2}:1 on the page", p.name);
+            // Every box has a frame: the one you're in shows by 3:1 against the others.
+            let ratio = contrast(p.border_focus, p.faded_border(FAINT));
+            assert!(ratio >= 3.0, "{}'s focus frame: {ratio:.2}:1 against a faint one", p.name);
         }
     }
 
@@ -391,6 +440,9 @@ mod tests {
         assert_eq!(palette.star, named("Classic").star, "the rest comes from the base");
         assert_eq!(palette.text, named("Classic").text);
         assert_eq!(palette.background, None, "\"terminal\" for the terminal's own");
+        assert_eq!(palette.panel, None, "a background of its own: flat boxes, not the base's");
+        let boxed = Palette::from_toml("name = \"x\"\nbase = \"gruvbox\"\naccent = \"#ff0000\"").unwrap();
+        assert_eq!((boxed.background, boxed.panel), (named("Gruvbox").background, named("Gruvbox").panel));
         assert_eq!(Palette::from_toml("name = \"x\"").unwrap().accent, named("Phosphor").accent, "no base: Phosphor");
 
         assert!(Palette::from_toml("name = \"x\"\naccent = \"green\"").is_err());
