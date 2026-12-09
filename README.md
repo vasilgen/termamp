@@ -2,7 +2,9 @@
 
 Internet radio in your terminal. About 60,000 stations from [radio-browser.info](https://www.radio-browser.info), browsed by genre and country, with a Winamp-style player, a live equalizer and a globe that turns to each station. In Rust, with [ratatui](https://ratatui.rs).
 
-> **Early version.** It runs on macOS, built from source. Builds for Linux and Windows, and a desktop app for people who don't use a terminal, are on the way.
+> **Early version.** For now you build it from source. It's used daily on macOS, and its tests run on Linux and Windows too. Ready-made downloads are on the way, and later a desktop app for people who don't use a terminal.
+
+Free and open source, under the MIT licence. No account, no ads, no tracking.
 
 ## Features
 
@@ -23,7 +25,13 @@ Internet radio in your terminal. About 60,000 stations from [radio-browser.info]
 
 ## Install
 
-From a clone of this repository, with Rust 1.88 or newer:
+With [Rust](https://rustup.rs) 1.88 or newer:
+
+```sh
+cargo install --git https://github.com/vasilgen/termamp termamp
+```
+
+That installs the `termamp` command. Or, from a clone of this repository:
 
 ```sh
 cargo install --path crates/ui     # installs the `termamp` command
@@ -82,6 +90,17 @@ My stations (`favorites.json`), Recent, Played songs, Liked songs and settings a
   The other colours are `panel` (inside the boxes), `text`, `dim`, `border`, `border_focus`, `selection`, `selection_dim`, `star`, `matched`, `warn`, `error`, `on_accent` and `peak`. The built-in themes are files like this too, in [`crates/ui/assets/themes`](crates/ui/assets/themes); [`phosphor.toml`](crates/ui/assets/themes/phosphor.toml) says what each colour is for.
 - **Your own genres:** a `genres.toml` replaces the [built-in list](crates/core/src/genres.toml).
 
+## Privacy
+
+No account, no telemetry, no ads. Your stations, songs and settings stay in the files above, on your computer. termamp connects only to:
+
+- **radio-browser.info,** for the station list, and to count a play when you start a station (its usage policy asks apps to do this; it feeds the "most played" lists).
+- **The stations themselves,** to play them.
+- **Open-Meteo and OpenStreetMap,** for the weather and the town under the globe. `weather = false` in `config.toml` turns both off.
+- **ffmpeg's download,** once, if a station needs ffmpeg and it isn't installed.
+
+Looking a song up opens Spotify, YouTube or Apple Music in your browser, only when you ask. The QR code's link holds only the stations' IDs.
+
 ## How it works
 
 - **`crates/core`:** the radio-browser client and a local copy of the whole station directory (about 38 MB, downloaded in the background on the first start and refreshed weekly), so every list is complete and search is instant. Also genres, song titles, weather and towns.
@@ -92,10 +111,23 @@ My stations (`favorites.json`), Recent, Played songs, Liked songs and settings a
 
 Threads and channels, no async. `cargo test --workspace` runs the tests. New to the code? [DOCS.md](DOCS.md) explains how it fits together, from the start.
 
+## Contributing
+
+Bug reports and ideas are welcome: open an issue, and say which terminal and system you use. Pull requests too, small and focused. Before sending one, run:
+
+```sh
+cargo fmt
+cargo clippy --workspace --all-targets
+cargo test --workspace
+```
+
+Two rules keep the code small: `core`, `audio` and `app` never import anything about the screen (that's `ui`'s job), and a new dependency needs a good reason. [DOCS.md](DOCS.md) explains the rest.
+
 ## Limitations
 
 - Only about a third of stations have coordinates. The others are placed in their region or country, so the town and local time can be off.
 - HLS stations show no song title.
+- On Windows, termamp can't download ffmpeg yet: stations that need it (AAC+, HLS, Ogg) play once you [install it](https://ffmpeg.org/download.html).
 - To select text with the mouse, hold Option (macOS) or Shift (most Linux terminals), or start with `--no-mouse`.
 - It looks best in Ghostty, iTerm2, WezTerm, kitty or Windows Terminal. Terminal.app gets 256 colours.
 - No recording, on purpose.
