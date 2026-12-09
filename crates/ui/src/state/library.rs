@@ -11,10 +11,10 @@ impl State {
             self.say(if number <= 9 {
                 format!("★ Added “{name}”. Press {number} to play it from anywhere.")
             } else {
-                format!("★ Added “{name}” to My stations.")
+                format!("★ Added “{name}” to the playlist.")
             });
         } else {
-            self.say(format!("Removed “{name}” from My stations. Press u to undo."));
+            self.say(format!("Removed “{name}” from the playlist. Press u to undo."));
         }
         self.refresh_where(|source| matches!(source, Source::Library) || source.is_favorites());
         vec![Command::SaveFavorites]
@@ -30,7 +30,7 @@ impl State {
                 return vec![Command::SaveLiked];
             }
             Undone::Favorite(station) => {
-                self.say(format!("★ “{}” is back in My stations.", station.display_name()));
+                self.say(format!("★ “{}” is back in the playlist.", station.display_name()));
                 self.refresh_where(|source| matches!(source, Source::Library) || source.is_favorites());
                 return vec![Command::SaveFavorites];
             }
@@ -42,7 +42,7 @@ impl State {
     pub(super) fn move_favorite(&mut self, by: isize) -> Vec<Command> {
         let in_favorites = self.focused().is_some_and(|column| column.source.is_favorites());
         if !in_favorites || self.sort != Sort::Natural {
-            self.say("Reorder in My stations, sorted by your order (s).".into());
+            self.say("Reorder in the playlist, sorted by your order (s).".into());
             return Vec::new();
         }
         let Some(row) = self.focused().and_then(Column::selected) else { return Vec::new() };
@@ -53,10 +53,10 @@ impl State {
         vec![Command::SaveFavorites]
     }
 
-    /// Plays station `number` (from 0) of My stations; their box's cursor follows.
+    /// Plays station `number` (from 0) of the playlist; its box's cursor follows.
     pub(super) fn play_favorite(&mut self, number: usize) -> Vec<Command> {
         let Some(station) = self.library.favorites.get(number).cloned() else {
-            self.say(format!("There's no station {} in My stations yet. Press f on a station to add it.", number + 1));
+            self.say(format!("There's no station {} in the playlist yet. Press f on a station to add it.", number + 1));
             return Vec::new();
         };
         if let Some(column) = self.boxes.get(MINE)

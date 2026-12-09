@@ -97,7 +97,7 @@ fn n_and_p_go_through_my_stations_from_anywhere() {
     assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some(top[2].as_str()));
     assert_eq!(play(&mut state, 'n'), Some(top[0].clone()), "from one that isn't: n plays the first");
 
-    // My stations' cursor follows.
+    // The playlist's cursor follows.
     state.on_key(key(KeyCode::Char('y')), now);
     assert_eq!(state.pane(), Pane::Box(MINE));
     assert_eq!(play(&mut state, 'n'), Some(top[1].clone()));
@@ -105,7 +105,7 @@ fn n_and_p_go_through_my_stations_from_anywhere() {
     assert_eq!(play(&mut state, '1'), Some(top[0].clone()));
     assert_eq!(state.selected_station().map(|s| s.name.clone()), Some(top[0].clone()), "and for 1–9");
 
-    // In My stations, ← and → do the same; elsewhere they move between columns.
+    // In the playlist, ← and → do the same; elsewhere they move between columns.
     let arrow = |state: &mut State, code| play_command(&state.on_key(key(code), now)).map(str::to_string);
     assert_eq!(arrow(&mut state, KeyCode::Right), Some(top[1].clone()));
     assert_eq!(arrow(&mut state, KeyCode::Left), Some(top[0].clone()));
@@ -129,10 +129,10 @@ fn letters_give_the_boxes_the_keys() {
         state.on_key(key(KeyCode::Char(letter)), now);
         assert_eq!(state.focused().unwrap().source, source, "{letter}");
     }
-    assert_eq!(state.selected_station().unwrap().name, "x", "My stations, as on start");
+    assert_eq!(state.selected_station().unwrap().name, "x", "The playlist, as on start");
 
-    // A search's results show in My stations' box, which has the keys; esc clears it,
-    // and My stations is back.
+    // A search's results show in the playlist's box, which has the keys; esc clears it,
+    // and the playlist is back.
     state.on_index(sample_index());
     state.on_key(key(KeyCode::Char('/')), now);
     "jazz".chars().for_each(|ch| _ = state.on_key(key(KeyCode::Char(ch)), now));
@@ -202,7 +202,7 @@ fn adds_removes_and_restores_favorites() {
     let now = Instant::now();
     assert_eq!(state.on_key(key(KeyCode::Char('f')), now), vec![Command::SaveFavorites]);
     assert!(state.is_favorite("a"));
-    assert_eq!(names(&state.boxes[MINE]), ["a"], "My stations' box follows");
+    assert_eq!(names(&state.boxes[MINE]), ["a"], "The playlist's box follows");
 
     state.on_key(key(KeyCode::Char('f')), now);
     assert!(!state.is_favorite("a"));

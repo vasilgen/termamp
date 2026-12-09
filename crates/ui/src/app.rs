@@ -256,7 +256,7 @@ impl App {
                     Ok(())
                 }
                 Command::SaveFavorites => files::save_stations(&self.paths.favorites, &library.favorites)
-                    .map_err(|error| format!("Couldn't save My stations: {error:#}")),
+                    .map_err(|error| format!("Couldn't save the playlist: {error:#}")),
                 Command::SaveRecent => files::save_stations(&self.paths.recent, &library.recent)
                     .map_err(|error| format!("Couldn't save the recently played list: {error:#}")),
                 Command::SaveLiked => files::save_json(&self.paths.liked, &library.liked)

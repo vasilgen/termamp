@@ -376,7 +376,7 @@ fn the_panel_buttons_act_on_the_station_playing() {
     assert!(text.contains("▶ Play"));
     assert_eq!(play_command(&click(&mut state, find(&text, "▶ Play"), now)), Some("Berlin Jazz"));
 
-    // Next and previous: through My stations.
+    // Next and previous: through the playlist.
     state.on_key(key(KeyCode::Char('f')), now); // Kamakura Wave, under the cursor
     let text = screen(&mut state, 130, 30);
     assert_eq!(play_command(&click(&mut state, find(&text, "▶|"), now)), Some("Kamakura Wave"));
@@ -536,8 +536,8 @@ fn the_top_fits_wide_narrow_and_short_windows() {
             && row(&wide, 14).contains("vol ━━━━━━━━━──────  60%  │"),
         "the time by termamp's name; the buttons and the volume on one row, at the bottom"
     );
-    // Beside the player, the search over My stations.
-    assert!(row(&wide, 2).contains("││  / search ") && row(&wide, 4).contains("╭ My stations"));
+    // Beside the player, the search over the playlist.
+    assert!(row(&wide, 2).contains("││  / search ") && row(&wide, 4).contains("╭ Playlist"));
     // Every box has a rounded frame: the box you're in, in the focus colour.
     assert!(row(&wide, 31).contains("╮╭ Top stations · 4 ─") && row(&wide, 38).ends_with("─╯"), "{wide}");
     let buffer = render(&mut state, 132, 40);
@@ -575,14 +575,14 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     assert_eq!(state.eq_style, equalizer::Style::Bar);
 
     // Tall and narrow: 2/2/1 too. The player two fifths, padded, the volume on a row of
-    // its own; the search and My stations two fifths; the lists one.
+    // its own; the search and the playlist two fifths; the lists one.
     let narrow = screen(&mut state, 50, 60);
     println!("{narrow}");
     assert!(
         blank(&narrow, 2) && row(&narrow, 23).starts_with("╰─") && row(&narrow, 25).contains("/ search"),
         "the player, then the search's box"
     );
-    assert!(row(&narrow, 27).contains("My stations") && narrow.contains("Press f on a station"), "{narrow}");
+    assert!(row(&narrow, 27).contains("Playlist") && narrow.contains("Press f on a station"), "{narrow}");
     assert!(row(&narrow, 46).starts_with("╰─") && row(&narrow, 47).contains("Top stations"), "{narrow}");
     for needle in ["☆ ", "00:00", "DE", "♪ Clinic - Energies", "MP3 · 90 kbps", "❚❚ Pause", "vol ━"] {
         assert!(narrow.contains(needle), "{needle}");
@@ -592,9 +592,9 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     let short = screen(&mut state, 60, 30);
     assert!(short.contains("♪ Clinic") && short.contains("❚❚ Pause"));
     assert!(find(&short, "Top stations · 4").1 <= 21, "the lists keep their rows: {short}");
-    // Very short: only the player and My stations, which gets the keys.
+    // Very short: only the player and the playlist, which gets the keys.
     let tiny = screen(&mut state, 60, 29);
-    assert!(tiny.contains("♪ Clinic") && tiny.contains("❚❚ Pause") && tiny.contains("╭ My stations"), "{tiny}");
+    assert!(tiny.contains("♪ Clinic") && tiny.contains("❚❚ Pause") && tiny.contains("╭ Playlist"), "{tiny}");
     assert!(!tiny.contains("Top stations") && state.pane() == Pane::Box(MINE), "{tiny}");
 
     // Short and wide: no middle row, and the main row and the lists share the window
@@ -602,12 +602,12 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     let low = screen(&mut state, 132, 30);
     assert!(row(&low, 14).starts_with("╰─") && row(&low, 15).contains("Library"), "{low}");
     assert!(!low.contains("Played"), "{low}");
-    // Very short and wide: the player and My stations take it all, side by side.
+    // Very short and wide: the player and the playlist take it all, side by side.
     state.map_style = MapStyle::Globe;
     let tiny = screen(&mut state, 132, 29);
     assert!(row(&tiny, 27).starts_with("╰─") && row(&tiny, 27).ends_with("─╯"), "{tiny}");
-    assert!(tiny.contains("╭ My stations") && !tiny.contains("╭ Library") && state.hits.map.is_empty(), "{tiny}");
-    // Empty, My stations doesn't send you to the Library that isn't there; taller, it does.
+    assert!(tiny.contains("╭ Playlist") && !tiny.contains("╭ Library") && state.hits.map.is_empty(), "{tiny}");
+    // Empty, the playlist doesn't send you to the Library that isn't there; taller, it does.
     assert!(state.boxes[MINE].empty.contains("make the window taller"), "{}", state.boxes[MINE].empty);
     render(&mut state, 132, 40);
     assert!(state.boxes[MINE].empty.contains("browse the Library"), "{}", state.boxes[MINE].empty);
@@ -623,7 +623,7 @@ fn the_top_fits_wide_narrow_and_short_windows() {
 fn the_hints_end_in_help_however_narrow() {
     let mut state = browsing();
     playing(&mut state);
-    state.on_key(key(KeyCode::Char('y')), Instant::now()); // My stations: the most keys
+    state.on_key(key(KeyCode::Char('y')), Instant::now()); // The playlist: the most keys
     state.message = None;
     for width in [40, 60, 132] {
         let text = screen(&mut state, width, 30);
@@ -883,7 +883,7 @@ fn welcomes_you_before_anything_plays() {
     assert!(text.contains("Good evening   pick a station to start"), "a greeting for the time of day");
     assert!(
         text.contains("★ 1 Onda Libera FM") && text.contains("★ 2 Radio Paradise"),
-        "My stations, beside the player"
+        "The playlist, beside the player"
     );
     assert!(text.contains("↑↓ ←→ browse · ⏎ play · n p station"), "the keys, a dot between");
     let controls = text.lines().find(|line| line.contains("▶ Play")).unwrap();
@@ -1007,7 +1007,7 @@ fn the_mouse_does_everything_the_keys_do() {
     let text = screen(&mut state, 132, 30);
     click(&mut state, find(&text, "esc clears"), later);
     assert!(state.search_text.is_empty() && state.results.is_none(), "esc clears");
-    assert_eq!(state.pane(), Pane::Box(MINE), "My stations, where the results were");
+    assert_eq!(state.pane(), Pane::Box(MINE), "The playlist, where the results were");
     // → open in the Library, until a list of stations, which can be sorted.
     state.on_key(key(KeyCode::Char('a')), later);
     let mut text = screen(&mut state, 132, 30);
@@ -1162,7 +1162,7 @@ fn keeps_the_songs_played_and_stations_like_the_one_playing() {
         "the time it played, under a blank row"
     );
 
-    // Tab goes top to bottom: from the lists round to My stations, Recent, then the
+    // Tab goes top to bottom: from the lists round to the playlist, Recent, then the
     // songs played, where L likes the one under the cursor, not the one playing.
     for pane in [Pane::Box(MINE), Pane::Box(RECENT), Pane::Box(PLAYED)] {
         state.on_key(key(KeyCode::Tab), now);
@@ -1197,7 +1197,7 @@ fn keeps_the_songs_played_and_stations_like_the_one_playing() {
     assert_eq!(state.song_menu.as_deref(), Some("Clinic - Energies"));
     state.song_menu = None;
 
-    // Short: no middle row, so Tab goes between My stations and the lists.
+    // Short: no middle row, so Tab goes between the playlist and the lists.
     render(&mut state, 132, 30);
     assert!(matches!(state.pane(), Pane::List(_)), "the keys leave a box that's gone");
     state.on_key(key(KeyCode::Tab), now);
@@ -1207,7 +1207,7 @@ fn keeps_the_songs_played_and_stations_like_the_one_playing() {
     // Narrow: no middle row either; Recent is in the Library, where `i` goes.
     let narrow = screen(&mut state, 60, 50);
     println!("{narrow}");
-    assert!(narrow.contains("╭ My stations") && !narrow.contains("╭ Played") && !narrow.contains("More like"));
+    assert!(narrow.contains("╭ Playlist") && !narrow.contains("╭ Played") && !narrow.contains("More like"));
     state.on_key(key(KeyCode::Char('i')), now);
     assert_eq!(state.focused().map(|column| column.source.clone()), Some(Source::Section(Section::Recent)));
     assert!(screen(&mut state, 60, 50).contains("‹ Recent stations · "));
@@ -1266,7 +1266,7 @@ fn a_tag_under_the_name_lists_its_stations() {
     let text = screen(&mut state, 130, 40);
     println!("{text}");
     assert_eq!(state.search_text, "#jazz", "as if you'd searched it");
-    assert_eq!(names(state.column(Pane::Box(MINE)).unwrap()), ["Berlin Jazz", "Tokyo Jazz"], "in My stations' box");
+    assert_eq!(names(state.column(Pane::Box(MINE)).unwrap()), ["Berlin Jazz", "Tokyo Jazz"], "in the playlist's box");
     state.on_key(key(KeyCode::Esc), now);
     assert!(state.results.is_none() && state.search_text.is_empty(), "esc goes back");
 }
@@ -1380,16 +1380,16 @@ fn shows_a_qr_code_to_take_stations_to_a_phone() {
     click(&mut state, (1, 1), now);
     assert!(state.qr.is_none());
 
-    // In My stations: all of them, in your order, as many as the window has room for.
+    // In the playlist: all of them, in your order, as many as the window has room for.
     let favorites = (1..=12).map(|n| termamp_core::Station { stationuuid: id(n), ..station(&format!("Favorite {n}")) });
     let mut state = State::new(0.6, true, favorites.collect(), Vec::new());
-    state.start(); // opens on My stations
+    state.start(); // opens on the playlist
     state.on_key(key(KeyCode::Char('c')), now);
     assert_eq!(state.qr.as_ref().map(Vec::len), Some(12));
     let buffer = render(&mut state, 132, 50);
     let text = text_of(&buffer);
     let all: Vec<String> = (1..=12).map(id).collect();
-    assert!(text.contains("All 12 of My stations"), "{text}");
+    assert!(text.contains("All 12 in the playlist"), "{text}");
     assert_eq!(read_qr(&buffer), qr_of(&termamp_app::share::session_link(all.iter().map(String::as_str))));
     let buffer = render(&mut state, 132, 30);
     let text = text_of(&buffer);

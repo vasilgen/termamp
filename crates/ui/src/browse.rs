@@ -9,11 +9,11 @@
 //!   ◷ Recent
 //! ```
 //!
-//! My stations, the songs played (or only the ones you liked) and More like this are
+//! The playlist, the songs played (or only the ones you liked) and More like this are
 //! columns too, in boxes of their own.
 //!
 //! A column remembers its [`Source`], so it can be rebuilt when the station list
-//! arrives, favorites change or the sort order changes.
+//! arrives, the playlist changes or the sort order changes.
 
 use std::cmp::Reverse;
 
@@ -42,13 +42,13 @@ pub enum Section {
 
 impl Section {
     /// In the Library's order: yours first, then the ways to browse.
-    /// The Library's sections. My stations, Recent and Liked songs aren't: they have
+    /// The Library's sections. The playlist, Recent and Liked songs aren't: they have
     /// boxes of their own (Liked songs is the Played box, ticked "liked only").
     pub const ALL: [Section; 4] = [Self::Genres, Self::Countries, Self::Top, Self::Tags];
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Favorites => "My stations",
+            Self::Favorites => "Playlist",
             Self::Recent => "Recent",
             Self::Liked => "Liked songs",
             Self::Top => "Top stations",
@@ -307,7 +307,7 @@ fn build(source: &Source, context: &Context) -> (String, Entries, String) {
     let (title, (entries, empty)) = match source {
         Source::Library => ("Library".to_string(), (Entries::Menu(library(context)), String::new())),
         Source::Section(Section::Favorites) => (
-            "My stations".to_string(),
+            "Playlist".to_string(),
             (
                 stations(context.favorites.to_vec()),
                 if context.lists {

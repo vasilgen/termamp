@@ -66,7 +66,7 @@ impl State {
         }
         let mut results = self.new_column(Source::Search(query.clone()));
         self.list_error = None;
-        // The results show in My stations' box, and it has the keys.
+        // The results show in the playlist's box, and it has the keys.
         self.box_focus = Some(MINE);
         if self.index.is_some() {
             if !results.is_empty() {

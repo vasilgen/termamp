@@ -1,4 +1,4 @@
-//! What's on screen (the columns, the boxes, the search results in My stations' box)
+//! What's on screen (the columns, the boxes, the search results in the playlist's box)
 //! and moving around them.
 
 use super::*;
@@ -30,7 +30,7 @@ impl State {
         }
     }
 
-    /// A column on screen. My stations' box shows the search results while there are any.
+    /// A column on screen. The playlist's box shows the search results while there are any.
     pub fn column(&self, pane: Pane) -> Option<&Column> {
         match pane {
             Pane::List(col) => self.columns.get(col),
@@ -225,7 +225,7 @@ impl State {
 
     /// The boxes that are on screen, and whether the `lists` are, from [`crate::ui`]
     /// before it draws: keys stay off a box that isn't (in a short or narrow window),
-    /// with no lists they go to My stations, and with no middle row Recent goes back in
+    /// with no lists they go to the playlist, and with no middle row Recent goes back in
     /// the Library.
     pub fn keep_focus_on_screen(&mut self, shown: &[usize], lists: bool) {
         if self.box_focus.is_some_and(|i| !shown.contains(&i)) {
@@ -245,7 +245,7 @@ impl State {
         }
     }
 
-    /// The letter in a box's title (`a` Library, `y` My stations, `i` Recent, `d`
+    /// The letter in a box's title (`a` Library, `y` Playlist, `i` Recent, `d`
     /// Played, `r` More like this): gives that box the keys. `r` in More like this brings stations like
     /// the one playing.
     pub(super) fn jump(&mut self, source: Source) {
@@ -296,7 +296,7 @@ impl State {
     /// Tab (`by` 1) or Shift-Tab (−1): from the lists to the boxes under them and back,
     /// the ones on screen.
     pub(super) fn cycle_pane(&mut self, by: isize) {
-        // Top to bottom: My stations, the middle row's boxes, the lists.
+        // Top to bottom: the playlist, the middle row's boxes, the lists.
         let mut panes = vec![Pane::Box(MINE)];
         panes.extend(MIDDLE_ROW.map(Pane::Box).into_iter().filter(|&pane| self.hits.shows(pane)));
         if self.lists {
@@ -331,7 +331,7 @@ impl State {
     }
 
     /// → in the lists: into the next column (Finder's →). In the middle row: to the box
-    /// on the right. In My stations, nothing (keys.rs gives ← → stations there).
+    /// on the right. In the playlist, nothing (keys.rs gives ← → stations there).
     pub(super) fn go_right(&mut self) {
         if let Some(i) = self.box_focus {
             self.next_in_row(i, 1);

@@ -46,7 +46,7 @@ impl State {
                 return self.text_changed(now);
             }
             KeyCode::Esc if self.box_focus.is_some() && self.lists => self.box_focus = None,
-            // In My stations, ← → change station, like a radio's tuning buttons.
+            // In the playlist, ← → change station, like a radio's tuning buttons.
             KeyCode::Right if self.pane() == Pane::Box(MINE) && self.results.is_none() => return self.step(1),
             KeyCode::Left if self.pane() == Pane::Box(MINE) && self.results.is_none() => return self.step(-1),
             KeyCode::Enter => return self.enter(),

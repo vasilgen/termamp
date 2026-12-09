@@ -316,7 +316,7 @@ async function start() {
   $("stations").hidden = true;
   const ids = idsFrom(location.hash);
   if (!ids.length) {
-    message("No stations in this link.", "In termamp, press c on a station or in My stations, then scan the code with your phone's camera.");
+    message("No stations in this link.", "In termamp, press c on a station or in the playlist, then scan the code with your phone's camera.");
     return;
   }
   message("Looking up the stations…");

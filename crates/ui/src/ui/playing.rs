@@ -83,8 +83,8 @@ pub(super) fn draw_tags(frame: &mut Frame, row: Rect, state: &mut State, t: &The
     state.hits.buttons.extend(tags);
 }
 
-/// The ☆ after the station's name, ★ once it's a favorite: a button that adds it to
-/// favorites or takes it out.
+/// The ☆ after the station's name, ★ once it's in the playlist: a button that adds it to
+/// the playlist or takes it out.
 pub(super) fn draw_star(frame: &mut Frame, at: Rect, state: &mut State, t: &Theme) {
     let Some(now) = &state.now else { return };
     if at.is_empty() {

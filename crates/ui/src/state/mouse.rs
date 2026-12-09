@@ -100,7 +100,7 @@ impl State {
     }
 
     /// Click selects; clicking the selected station (or double-clicking) plays it;
-    /// clicking the star column adds or removes a favorite.
+    /// clicking the star column adds it to the playlist or takes it out.
     pub(super) fn on_click(&mut self, at: Position, now: Instant) -> Vec<Command> {
         if let Some(&(_, code)) = self.hits.keys.iter().find(|(area, _)| area.contains(at)) {
             return self.on_key(KeyEvent::from(code), now);

@@ -4,13 +4,13 @@
 use super::*;
 
 impl State {
-    /// n p (and the player's buttons): the previous (`by` −1) or next (1) of My stations,
+    /// n p (and the player's buttons): the previous (`by` −1) or next (1) of the playlist,
     /// round from the end to the start, wherever you are. From a station that
     /// isn't one of them, → starts at the first and ← at the last.
     pub(super) fn step(&mut self, by: isize) -> Vec<Command> {
         let count = self.library.favorites.len();
         if count == 0 {
-            self.say("Add stations to My stations with f; then n and p go through them.".into());
+            self.say("Add stations to the playlist with f; then n and p go through them.".into());
             return Vec::new();
         }
         let playing = self.now.as_ref().map(|now| now.station.stationuuid.clone());

@@ -70,8 +70,8 @@ The first three know nothing about the screen: they never use ratatui. That keep
 
 ### `crates/app`: everything but the screen
 
-- `files.rs`: where your files are (`Paths`), and reading and writing them: My stations, Recent, liked songs, the songs played, settings, and caches.
-- `library.rs`: your `Library`: My stations in your order, the stations played lately, liked songs and the songs you've heard. It keeps the lists right (no duplicates, limits, undo) but doesn't save them itself.
+- `files.rs`: where your files are (`Paths`), and reading and writing them: the playlist, Recent, liked songs, the songs played, settings, and caches.
+- `library.rs`: your `Library`: the playlist in your order, the stations played lately, liked songs and the songs you've heard. It keeps the lists right (no duplicates, limits, undo) but doesn't save them itself.
 - `places.rs`: `Places`: where you are, the weather there and where the station is, and the station's town. It decides what to fetch and when (weather stays fresh for 15 minutes; OpenStreetMap gets at most one request a second), and keeps the answers.
 - `jobs.rs`: `Jobs` runs slow work on threads: searches, downloading the station list and ffmpeg, the weather, towns, opening a song in Spotify or YouTube. `Job` is the work to do; `Done` is what comes back.
 - `config.rs`: `config.toml`, the settings you write by hand (your city, units, 12- or 24-hour clock).
@@ -84,18 +84,18 @@ This crate builds the `termamp` command.
 - `main.rs`: reads the command-line options, opens the audio output and the terminal, and starts the `App`.
 - `app.rs`: `App`, which runs everything (see [The main loop](#the-main-loop)).
 - `state.rs`: `State`, everything the screen shows, and the `Command`s it returns. How keys, clicks and events change it is split by area in `state/`:
-  - `view.rs`: the columns, the boxes and moving around them. While you search, My stations' box shows the results instead (`column()` hands out the results for that box). Recent has a box of its own; when it isn't on screen (a narrow or short window), it goes back in the Library.
+  - `view.rs`: the columns, the boxes and moving around them. While you search, the playlist's box shows the results instead (`column()` hands out the results for that box). Recent has a box of its own; when it isn't on screen (a narrow or short window), it goes back in the Library.
   - `keys.rs` and `mouse.rs`: what each key and click does. While a popup is open (`State::modal`), keys and clicks go to it. The introduction opens once in each build: `app::build_stamp` names the build by when the program file was written, and the `intro` setting keeps the one whose introduction you closed.
-  - `library.rs`: My stations and liked songs, as you see them. Liked songs are the Played songs box with "liked only" ticked (`v`). (In the code and in the file `favorites.json` they're still "favorites": the name on screen changed, the data didn't.)
+  - `library.rs`: the playlist and liked songs, as you see them. Liked songs are the Played songs box with "liked only" ticked (`v`). (In the code and in the file `favorites.json` they're still "favorites": the name on screen changed, the data didn't.)
   - `search.rs`: searching, and the station list as it loads.
-  - `playback.rs`: playing; `n` and `p` (and the player's buttons, and ← → in My stations), which go through My stations wherever you are, like a radio's tuning buttons; the volume; ffmpeg.
+  - `playback.rs`: playing; `n` and `p` (and the player's buttons, and ← → in the playlist), which go through the playlist wherever you are, like a radio's tuning buttons; the volume; ffmpeg.
 - `ui.rs`: draws the screen from the `State`: the layout, the header (a dot that pulses while the radio plays, how long the station has played or what's happening, and termamp's name in the middle) and what's under the pointer. The rest is split by screen area in `ui/`:
-  - `player.rs` and `playing.rs`: the top of the screen (the player, the search over My stations, the globe), and what's playing in the player, row by row: the name and its tags at the top, the buttons at the bottom.
+  - `player.rs` and `playing.rs`: the top of the screen (the player, the search over the playlist, the globe), and what's playing in the player, row by row: the name and its tags at the top, the buttons at the bottom.
   - `map.rs`: the globe's box, with where the station is and its time and weather on two lines under the globe.
   - `lists.rs`: the search box, the columns and the boxes. A box's title underlines the letter that jumps to it (Libr**a**ry, M**y** stations, Recent stat**i**ons, Playe**d**, Mo**r**e like this). Text too long for its column is cut with "…" (`truncate` in `ui.rs`), so you can tell.
   - `hints.rs`: the keys at the bottom: the box you're in's, then `? help`, which always shows (the box's last keys make way); a dim `·` between them (`key_hints` draws the popups' and the player's key rows too).
   - `popups.rs`: the introduction, help, ffmpeg's popup, the menu that looks a song up, and the QR code for your phone. Behind a popup the screen is drawn in faded colours (`Theme::faded`): a terminal can't make things see-through, so the colours go most of the way to the background's.
-- `browse.rs`: the Finder-style columns: what each list holds (My stations, a genre, a country, search results) and how it's sorted.
+- `browse.rs`: the Finder-style columns: what each list holds (the playlist, a genre, a country, search results) and how it's sorted.
 - `theme.rs`: colours and themes, and matching colours for terminals that only have 256. The built-in themes are TOML files in `crates/ui/assets/themes/`, read by the same code as your own: a theme's colours are laid over its base theme's, then checked.
 - `bigtext.rs`: the station's name in big letters, in three styles, all four rows tall: blocks, dots, and slim dots.
 - `equalizer.rs`: the equalizer's styles (thin bars, wide bars, LED segments, off) and how its bars rise and fall, with the faint afterglow a falling bar leaves.
@@ -131,13 +131,13 @@ Why do it this way? Because `State` does no input or output, a test can press ke
 
 ## Drawing the screen
 
-ratatui redraws the whole screen each frame, from scratch, as text cells with colours. termamp's `ui::draw` works out the layout from the window's size, then draws each part. A wide window has three rows under the header. The main row, two fifths of the height: the player (three sixths), the search over My stations (two) and the globe (one). The middle row, two fifths: Recent stations, Played songs and More like this, a third each. A window under 30 rows has only the player and My stations, which then has the keys (the `lists` flag in `Top` and in `State`). Then the Library's columns, a fifth. The whole app sits in a frame of its own, with the header on its top edge and the key hints on its bottom edge. Inside it, the boxes are a darker colour than the page around them (the theme's `panel`), two columns in from its sides. Every box has a thin rounded frame: faint (the border colour, halfway to the page's) around the boxes you're not in, the focus colour around the one you're in. The two differ by at least 3:1, so you can see where the keys go by brightness, not only by hue (a test checks this for every built-in theme). Inside the boxes, shades and dots stand in for more lines: every other row of a list is a shade off the box's colour (the theme's `stripe`, worked out from its box and text colours), the key hints have a dim `·` between them, the player has one faint line between the station and the sound when it has a spare row, and when Recent is in the Library (a small window), a faint underline parts it from what you browse. A list's scroll bar is a half-cell-wide bar (`▌`) on its frame's right side: in the focus colour in the box you're in, and in the others a shade brighter than their faint frame (the border colour a quarter of the way to the page's). In a theme whose boxes are the page's colour, the app has no frame of its own. The player always keeps room for a station's name in big letters and its tags, even before anything plays, so the equalizer, the song and the buttons don't move when a station starts. A narrow one stacks the player, the search and My stations, and the columns, in the same 2/2/1; a short one shows fewer boxes.
+ratatui redraws the whole screen each frame, from scratch, as text cells with colours. termamp's `ui::draw` works out the layout from the window's size, then draws each part. A wide window has three rows under the header. The main row, two fifths of the height: the player (three sixths), the search over the playlist (two) and the globe (one). The middle row, two fifths: Recent stations, Played songs and More like this, a third each. A window under 30 rows has only the player and the playlist, which then has the keys (the `lists` flag in `Top` and in `State`). Then the Library's columns, a fifth. The whole app sits in a frame of its own, with the header on its top edge and the key hints on its bottom edge. Inside it, the boxes are a darker colour than the page around them (the theme's `panel`), two columns in from its sides. Every box has a thin rounded frame: faint (the border colour, halfway to the page's) around the boxes you're not in, the focus colour around the one you're in. The two differ by at least 3:1, so you can see where the keys go by brightness, not only by hue (a test checks this for every built-in theme). Inside the boxes, shades and dots stand in for more lines: every other row of a list is a shade off the box's colour (the theme's `stripe`, worked out from its box and text colours), the key hints have a dim `·` between them, the player has one faint line between the station and the sound when it has a spare row, and when Recent is in the Library (a small window), a faint underline parts it from what you browse. A list's scroll bar is a half-cell-wide bar (`▌`) on its frame's right side: in the focus colour in the box you're in, and in the others a shade brighter than their faint frame (the border colour a quarter of the way to the page's). In a theme whose boxes are the page's colour, the app has no frame of its own. The player always keeps room for a station's name in big letters and its tags, even before anything plays, so the equalizer, the song and the buttons don't move when a station starts. A narrow one stacks the player, the search and the playlist, and the columns, in the same 2/2/1; a short one shows fewer boxes.
 
 While drawing, it also records where the clickable things ended up (`Hits`: buttons, list rows, keys in the hint line). When you click, `State` looks the position up in `Hits` to know what you clicked.
 
 ## The website and the phone page
 
-Press `c` and termamp shows a QR code. Scanning it opens a small player on the phone that looks like termamp: the station's name and tags, play and pause, previous and next with how long it has played under them, the list of stations, and controls on the lock screen. In My stations, `c` takes all of them (as many as fit the window).
+Press `c` and termamp shows a QR code. Scanning it opens a small player on the phone that looks like termamp: the station's name and tags, play and pause, previous and next with how long it has played under them, the list of stations, and controls on the lock screen. In the playlist, `c` takes all of them (as many as fit the window).
 
 There's no server of ours behind it, and nothing is stored. Here's how:
 
@@ -167,11 +167,11 @@ To try the site on your computer, serve the folder with `python3 -m http.server 
 
 `Paths::locate()` in `crates/app/src/files.rs` decides where files go:
 
-- **Data** (My stations, Recent, liked songs, settings, `config.toml`, your themes): `~/Library/Application Support/termamp/` on macOS, `~/.local/share/termamp/` on Linux.
+- **Data** (the playlist, Recent, liked songs, settings, `config.toml`, your themes): `~/Library/Application Support/termamp/` on macOS, `~/.local/share/termamp/` on Linux.
 - **Caches** (the station list, your city's coordinates, town names): `~/Library/Caches/termamp/` or `~/.cache/termamp/`.
 - `TERMAMP_HOME=/some/folder` puts everything in one folder, handy for testing.
 
-The files are JSON, readable and editable. If My stations or another of your lists is damaged, it's set aside (renamed) rather than overwritten, so nothing is lost. Damaged settings or caches just start over.
+The files are JSON, readable and editable. If the playlist or another of your lists is damaged, it's set aside (renamed) rather than overwritten, so nothing is lost. Damaged settings or caches just start over.
 
 ## Running, testing and checking
 

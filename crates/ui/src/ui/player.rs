@@ -1,5 +1,5 @@
 //! The player's box, and how the top of the screen is laid out: which rows the player
-//! gets, and My stations and the globe beside it. Before anything plays, a greeting.
+//! gets, and the playlist and the globe beside it. Before anything plays, a greeting.
 
 use super::*;
 
@@ -29,12 +29,12 @@ pub(super) enum Part {
 }
 
 /// The top of the screen, under the header, planned from the window's size. A wide
-/// window has a main row of boxes: the player three sixths, My stations two, the globe
-/// one (My stations takes its place when it's off, or the window is short). The search
-/// goes over My stations, and its results in My stations' box. A narrow one stacks
-/// them, 2/2/1 as the wide one's rows: the player, My stations under it, then the
+/// window has a main row of boxes: the player three sixths, the playlist two, the globe
+/// one (the playlist takes its place when it's off, or the window is short). The search
+/// goes over the playlist, and its results in the playlist's box. A narrow one stacks
+/// them, 2/2/1 as the wide one's rows: the player, the playlist under it, then the
 /// lists, with no globe and no middle row. Where the station is goes in the player when
-/// there's no globe. A very short window has only the player and My stations.
+/// there's no globe. A very short window has only the player and the playlist.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Top {
     /// The rows the player's box takes: in a wide window, the whole row of boxes.
@@ -43,7 +43,7 @@ pub(super) struct Top {
     pub(super) rows: Vec<Part>,
     /// Wide: the player's width and the globe's (0 with no globe). Narrow: None.
     pub(super) widths: Option<(u16, u16)>,
-    /// Narrow: the rows the search and My stations take, under the player. Wide: 0.
+    /// Narrow: the rows the search and the playlist take, under the player. Wide: 0.
     pub(super) mine: u16,
     /// The middle row's height (Recent, Played, More like this): none in a narrow or
     /// short window.
@@ -64,7 +64,7 @@ impl Top {
             // anything plays, so nothing jumps.
             let room = area.height.saturating_sub(2);
             let (height, middle) = if !lists {
-                (room.max(3), 0) // all of it, for the player and My stations
+                (room.max(3), 0) // all of it, for the player and the playlist
             } else if area.height >= MIDDLE_FROM {
                 let two_fifths = (room * 2 + 2) / 5;
                 (two_fifths, two_fifths.min(room.saturating_sub(two_fifths + LISTS_KEEP)))
@@ -81,8 +81,8 @@ impl Top {
             return Top { height, rows, widths: Some((player, map)), mine: 0, middle, lists };
         }
         // Stacked, 2/2/1 as in a wide window: two fifths for the player, two for the
-        // search and My stations, one for the lists, which keep LISTS_KEEP rows when
-        // they can (My stations makes way, down to three rows of its own).
+        // search and the playlist, one for the lists, which keep LISTS_KEEP rows when
+        // they can (the playlist makes way, down to three rows of its own).
         let room = area.height.saturating_sub(2);
         let two_fifths = (room * 2 + 2) / 5;
         let height = if lists { two_fifths } else { room / 2 }.max(3);
@@ -162,8 +162,8 @@ pub(super) fn player_rows(state: &State, width: u16, narrow: bool, budget: u16) 
     rows
 }
 
-/// The top of the screen: the player, the search over My stations, and the globe in a
-/// row; or in a narrow window the player, with the search and My stations in `below`.
+/// The top of the screen: the player, the search over the playlist, and the globe in a
+/// row; or in a narrow window the player, with the search and the playlist in `below`.
 pub(super) fn draw_top(frame: &mut Frame, area: Rect, below: Rect, state: &mut State, t: &Theme, top: &Top) {
     let search_rows = search_rows(frame.area().height);
     let Some((player, map)) = top.widths else {
@@ -182,7 +182,7 @@ pub(super) fn draw_top(frame: &mut Frame, area: Rect, below: Rect, state: &mut S
     }
 }
 
-/// The search, and under it My stations' box, where its results show.
+/// The search, and under it the playlist's box, where its results show.
 fn draw_search_and_mine(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme, search_rows: u16) {
     let [search, mine] = Layout::vertical([Constraint::Length(search_rows), Constraint::Fill(1)]).areas(area);
     draw_search(frame, search, state, t);

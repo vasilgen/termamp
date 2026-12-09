@@ -38,7 +38,7 @@ pub const LOCAL_SEARCH_DELAY: Duration = Duration::from_millis(120);
 pub const MIN_SEARCH_CHARS: usize = 2;
 
 /// The boxes, by their place in [`State::boxes`]: under the lists the songs played and
-/// stations like the one playing; at the top, beside or under the player, My stations.
+/// stations like the one playing; at the top, beside or under the player, the playlist.
 pub const PLAYED: usize = 0;
 pub const SIMILAR: usize = 1;
 pub const MINE: usize = 2;
@@ -190,13 +190,13 @@ pub enum Button {
     /// pause: it stops, and plays again from what's on air now.) Before anything plays,
     /// the station played last.
     Play,
-    /// Add it to My stations or remove it.
+    /// Add it to the playlist or remove it.
     Favorite,
     /// Like the song playing, or unlike it.
     Like,
     /// The song playing: opens the menu that looks it up, as `o` does.
     Song,
-    /// The station before or after it in My stations.
+    /// The station before or after it in the playlist.
     Previous,
     Next,
     /// The station's tag number n (from 0), under its name: lists the stations with
@@ -243,7 +243,7 @@ pub struct State {
     /// it, as in a narrow or short window, Recent goes back in the Library.
     middle_row: bool,
     /// Whether the lists are on screen: a very short window shows only the player and
-    /// My stations, which then has the keys.
+    /// The playlist, which then has the keys.
     lists: bool,
     /// The introduction, open on the first start of each build until a key or a click
     /// closes it.
@@ -410,7 +410,7 @@ impl State {
         self.popup.is_some() || self.intro || self.help || self.song_menu.is_some() || self.qr.is_some()
     }
 
-    /// Opens on My stations (it's what you come back for); the lists below on Genres,
+    /// Opens on the playlist (it's what you come back for); the lists below on Genres,
     /// which fill in once the station list is ready. With no stations of your own yet,
     /// the lists have the keys.
     pub fn start(&mut self) -> Vec<Command> {

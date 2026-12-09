@@ -131,7 +131,7 @@ kbd { font: inherit; border: 1px solid var(--control); border-bottom-width: 2px;
   .about { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
 }
 
-/* The stations, like My stations in termamp: a number, the name, where and how it
+/* The stations, like the playlist in termamp: a number, the name, where and how it
    streams; ▶ and a bar on the left mark the one in the player. A line between rows. */
 #list { list-style: none; margin: 0 -8px; padding: 0; }
 #list li + li { border-top: 1px solid var(--line); }

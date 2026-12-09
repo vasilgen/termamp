@@ -85,8 +85,8 @@ pub(super) fn draw_intro(frame: &mut Frame, state: &mut State, t: &Theme) {
         Line::default(),
         step("Find", "browse the Library with `↑↓` and `→`, or press `/` to search"),
         step("Play", "`⏎`, or click a station twice"),
-        step("Keep", "`f` adds it to My stations, at the top"),
-        step("Switch", "`n` and `p` go through My stations, like a radio's buttons"),
+        step("Keep", "`f` adds it to the playlist, at the top"),
+        step("Switch", "`n` and `p` go through the playlist, like a radio's buttons"),
         step("Listen", "`space` pauses, `+` and `-` change the volume"),
         Line::default(),
         marked("The mouse works too: what lights up can be clicked."),
@@ -183,7 +183,7 @@ pub(super) fn draw_qr(frame: &mut Frame, state: &mut State, t: &Theme) {
     let code_rows = size.div_ceil(2) as u16;
     let name = match (stations.len(), count) {
         (1, _) => stations[0].display_name().to_string(),
-        (all, shown) if shown == all => format!("All {all} of My stations"),
+        (all, shown) if shown == all => format!("All {all} in the playlist"),
         (all, shown) => format!("The first {shown} of {all}: a bigger window fits more"),
     };
     let (hints, spots) = key_hints(&[("esc", "close")], usize::MAX, "", t);
@@ -237,11 +237,11 @@ pub(super) fn draw_help(frame: &mut Frame, state: &mut State, t: &Theme) {
         heading("Play"),
         key("⏎", "play the station".into()),
         key("space", "pause / play".into()),
-        key("n  p", "My stations: next, prev.".into()),
+        key("n  p", "Playlist: next, prev.".into()),
         key("1 – 9", "play that one of yours".into()),
         key("+ −", "volume".into()),
         blank(),
-        heading("My stations and songs"),
+        heading("Playlist and songs"),
         key("f", "add / remove".into()),
         key("J K", "move down / up".into()),
         key("L", "like the song / unlike".into()),
@@ -253,7 +253,7 @@ pub(super) fn draw_help(frame: &mut Frame, state: &mut State, t: &Theme) {
         blank(),
         heading("Mouse"),
         note("click to select, again to play"),
-        note("☆ to add to My stations, ♡ to like"),
+        note("☆ to add to the playlist, ♡ to like"),
         note("‹ in a list's title to go back"),
         note("a tag under the name: its stations"),
         note("click any key, here or at the bottom"),

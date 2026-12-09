@@ -8,14 +8,14 @@ Free and open source, under the MIT licence. No account, no ads, no tracking.
 
 ## Features
 
-- **Your stations first:** add any station to My stations with `f`. `n` and `p` go through them from anywhere, like a radio's tuning buttons (in My stations, `←` `→` too), and `1`–`9` play your first nine. termamp opens on them, beside the player.
+- **Your playlist first:** add any station to the playlist with `f`. `n` and `p` go through it from anywhere, like a radio's tuning buttons (in the playlist, `←` `→` too), and `1`–`9` play its first nine. termamp opens on it, beside the player.
 - **Browse by genre and country** in Finder-style columns, in either order, with complete lists and counts.
-- **Instant search** by name, typos forgiven, or `#jazz` for a tag. The results show in My stations' box until you clear the search.
+- **Instant search** by name, typos forgiven, or `#jazz` for a tag. The results show in the playlist's box until you clear the search.
 - **One entry per station,** with its best stream.
 - **Now playing, Winamp-style:** the name in big letters (three styles), the artist and song, a live equalizer (three styles), how long it has played, and a globe with the station's town, local time and weather.
 - **Recent stations, played songs, more like this,** side by side under the player.
 - **Played songs:** every song you've heard, newest first, or tick "liked only". Like one with ♡, and look it up in Spotify, YouTube or Apple Music.
-- **Take it with you:** press `c` for a QR code. Scan it with your phone's camera and the station plays on your phone, at [termamp.com](https://termamp.com), with play, pause, previous and next. In My stations, `c` takes all of them. No account and nothing stored: the stations travel inside the link.
+- **Take it with you:** press `c` for a QR code. Scan it with your phone's camera and the station plays on your phone, at [termamp.com](https://termamp.com), with play, pause, previous and next. In the playlist, `c` takes all of them. No account and nothing stored: the stations travel inside the link.
 - **More like this:** stations that share the playing station's genres and tags. The list stays while you try them; `r` brings a new one.
 - **The mouse for everything:** whatever can be clicked lights up under the pointer.
 - **Themes:** Phosphor, Amber, Classic, Paper, Catppuccin and Gruvbox, or your own.
@@ -53,15 +53,15 @@ Options:
 | ↑ ↓ or j k            | Move                                     |
 | Enter                 | Play the station, or open the entry      |
 | ← → or h l, Backspace | Columns: forward, back                   |
-| n p                   | Next or previous of My stations (in My stations, ← → too) |
+| n p                   | Next or previous of the playlist (in the playlist, ← → too) |
 | Space                 | Pause or play                            |
 | /                     | Search; `#jazz` searches tags            |
-| f                     | Add to or remove from My stations        |
+| f                     | Add to or remove from the playlist        |
 | 1 – 9                 | Play one of your first nine              |
-| a y i d r             | To the Library, My stations, Recent, Played songs, More like this (the underlined letters) |
+| a y i d r             | To the Library, Playlist, Recent, Played songs, More like this (the underlined letters) |
 | L, o                  | Like the song; look it up                |
 | v                     | Played songs: only the songs you liked, or all |
-| c                     | QR code: the station (in My stations, all of them) on your phone |
+| c                     | QR code: the station (in the playlist, all of them) on your phone |
 | Tab                   | From box to box, top to bottom           |
 | s, b                  | Sort; only the best stream of each station |
 | + −                   | Volume                                   |
@@ -74,7 +74,7 @@ The line at the bottom shows the keys of the box you're in, then `? help` for th
 
 ## Your files
 
-My stations (`favorites.json`), Recent, Played songs, Liked songs and settings are plain JSON files in `~/Library/Application Support/termamp/` on macOS and `~/.local/share/termamp/` on Linux. The station list is cached in `~/Library/Caches/termamp/` or `~/.cache/termamp/`.
+The playlist (`favorites.json`), Recent, Played songs, Liked songs and settings are plain JSON files in `~/Library/Application Support/termamp/` on macOS and `~/.local/share/termamp/` on Linux. The station list is cached in `~/Library/Caches/termamp/` or `~/.cache/termamp/`.
 
 - **`config.toml`**, written with comments on the first start: your city, °C or °F, a 24- or 12-hour clock, and whether to fetch the weather.
 - **Your own themes:** a `.toml` file in the `themes` folder, starting from a built-in theme and changing any colours you list:

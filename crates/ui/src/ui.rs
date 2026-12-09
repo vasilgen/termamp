@@ -22,9 +22,9 @@
 //! ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 //! │  / search stations   #tag for tags                                                                       │
 //! ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-//! ╭ Library ───────────╮╭ My stations · 3 ─────────────────────────────────────────────────────────────────────╮
+//! ╭ Library ───────────╮╭ Playlist · 3 ────────────────────────────────────────────────────────────────────────╮
 //! │                    ││                                                                                      │
-//! │  ★ My stations  3  ││▌ ★ 1 ▶ Onda Libera FM                                                   IT MP3 128   │
+//! │  ★ Playlist     3  ││▌ ★ 1 ▶ Onda Libera FM                                                   IT MP3 128   │
 //! │  ◷ Recent      12  ││  ★ 2 Radio Paradise Main Mix                                            US AAC 320   │
 //! ╰────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────╯
 //!    ⏎ play   ←→ station   f remove   J/K reorder   …                                                ♥ Liked “Song Title”…
@@ -110,7 +110,7 @@ const SEARCH_BOX_FROM: u16 = 20;
 const LISTS_FROM: u16 = 30;
 /// From this many rows the window is roomy: a blank row at the top of each list.
 const ROOMY_FROM: u16 = 32;
-/// From this many columns the top is one row of boxes: the player, My stations and the
+/// From this many columns the top is one row of boxes: the player, the playlist and the
 /// globe. In a narrower window they stack (see [`Top`]).
 const TOP_ROW_FROM: u16 = 120;
 /// A player narrower than this puts the volume on a row of its own, under the buttons.
