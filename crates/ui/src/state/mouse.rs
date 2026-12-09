@@ -13,14 +13,17 @@ impl State {
 
     /// What's under the mouse pointer and can be clicked, from where things were on the
     /// last screen drawn: the smallest key, button or back arrow there (a key inside a
-    /// hint wins over the whole hint), or else a row of a list. While the help or the
-    /// ffmpeg box is open, only their keys.
+    /// hint wins over the whole hint), or else a row of a list. While a popup is open,
+    /// only its keys, and the QR picker's rows.
     pub fn hover(&self) -> Option<Hover> {
         let at = self.pointer?;
         let smallest =
             |areas: Vec<Rect>| areas.into_iter().filter(|area| area.contains(at)).min_by_key(|area| area.area());
         if self.modal() {
-            return smallest(self.hits.overlay_keys.iter().map(|&(area, _)| area).collect()).map(Hover::Button);
+            let key = smallest(self.hits.overlay_keys.iter().map(|&(area, _)| area).collect()).map(Hover::Button);
+            let cursor = self.qr.as_ref().and_then(|picker| picker.table.selected());
+            let row = self.hits.picks.iter().find(|&&(area, row)| area.contains(at) && Some(row) != cursor);
+            return key.or(row.map(|&(area, _)| Hover::Faint(area)));
         }
         let clickable = (self.hits.keys.iter().map(|&(area, _)| area))
             .chain(self.hits.titles.iter().map(|&(area, _)| area))
@@ -46,11 +49,11 @@ impl State {
         let at = Position::new(mouse.column, mouse.row);
         self.pointer = Some(at);
         if self.modal() {
-            if !matches!(mouse.kind, MouseEventKind::Down(_)) {
+            if self.qr.is_some() {
+                self.on_picker_mouse(mouse.kind, at, now);
                 return Vec::new();
             }
-            if self.qr.is_some() {
-                self.qr = None; // a click anywhere closes it
+            if !matches!(mouse.kind, MouseEventKind::Down(_)) {
                 return Vec::new();
             }
             let key = self.hits.overlay_keys.iter().find(|(area, _)| area.contains(at)).map(|&(_, code)| code);
@@ -96,6 +99,28 @@ impl State {
             }
             MouseEventKind::Down(MouseButton::Left) => self.on_click(at, now),
             _ => Vec::new(),
+        }
+    }
+
+    /// The mouse in the QR picker: a click on a station ticks or unticks it, a key does
+    /// what it says, a click anywhere else closes the picker; the wheel moves the cursor.
+    fn on_picker_mouse(&mut self, kind: MouseEventKind, at: Position, now: Instant) {
+        let key = self.hits.overlay_keys.iter().find(|(area, _)| area.contains(at)).map(|&(_, code)| code);
+        let row = self.hits.picks.iter().find(|(area, _)| area.contains(at)).map(|&(_, row)| row);
+        match (kind, row, key) {
+            (MouseEventKind::ScrollDown, ..) => self.on_picker_key(KeyCode::Down),
+            (MouseEventKind::ScrollUp, ..) => self.on_picker_key(KeyCode::Up),
+            (MouseEventKind::Down(_), Some(row), _) => {
+                if let Some(picker) = &mut self.qr {
+                    picker.table.select(Some(row));
+                }
+                self.tick(row);
+            }
+            (MouseEventKind::Down(_), None, Some(code)) => {
+                self.on_key(KeyEvent::from(code), now);
+            }
+            (MouseEventKind::Down(_), None, None) => self.qr = None,
+            _ => {}
         }
     }
 

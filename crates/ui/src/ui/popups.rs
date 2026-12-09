@@ -1,5 +1,5 @@
 //! Popups over the screen: ffmpeg's, the introduction on the first start, the menu that
-//! looks a song up, the QR code that takes a station to your phone, and help. Under a
+//! looks a song up, the QR picker that takes stations to your phone, and help. Under a
 //! popup the rest is drawn faded (see [`Theme::faded`]).
 
 use qrcode::{EcLevel, QrCode};
@@ -7,16 +7,16 @@ use termamp_app::share::session_link;
 
 use super::*;
 
-/// The QR code is black on white, whatever the theme, so any phone can read it.
-const QR_DARK: Color = Color::Indexed(16);
-const QR_LIGHT: Color = Color::Indexed(231);
-/// The white margin round the code, in squares: scanners need one.
+/// The margin round the code, in squares, in its light colour: scanners need one.
 const QR_MARGIN: usize = 2;
 /// A popup's borders and padding, both sides: the lists' padding.
 const POPUP_EDGES: u16 = 2 + 2 * LIST_PADDING;
-
-/// The most stations in one code: more would never fit a terminal.
-const QR_MOST: usize = 20;
+/// Between the code and the playlist beside it.
+const QR_GAP: u16 = 3;
+/// Under the code and the playlist: a blank row, the note, the link and the keys.
+const QR_FOOT: u16 = 4;
+/// The playlist's width in the QR picker, at least and at most.
+const PICKER_WIDTH: (u16, u16) = (38, 44);
 
 pub(super) fn popup_block(title: &str, t: &Theme) -> Block<'static> {
     let mut block = Block::bordered()
@@ -161,67 +161,147 @@ pub(super) fn draw_song_menu(frame: &mut Frame, state: &mut State, t: &Theme) {
     clickable(&mut state.hits.overlay_keys, keys_row, spots);
 }
 
-/// A QR code of a link to termamp's page for phones (`c`), with these stations: the
-/// phone's camera opens it, and the page plays them (see [`termamp_app::share`]). As
-/// many stations as the window has room for. Two rows of the code to a line of text, in
-/// half blocks.
+/// The QR picker (`c`): a code of a link to termamp's page for phones, and beside it
+/// (under it in a narrow window) the playlist, with the stations in the code ticked. The
+/// phone's camera opens the link, and the page plays them (see [`termamp_app::share`]).
+/// The code is two rows of squares to a line of text, in half blocks.
 pub(super) fn draw_qr(frame: &mut Frame, state: &mut State, t: &Theme) {
-    let Some(stations) = state.qr.clone() else { return };
-    let (rows_free, columns_free) =
-        (frame.area().height.saturating_sub(2 + 5), frame.area().width.saturating_sub(2 + POPUP_EDGES));
-    let mut count = stations.len().min(QR_MOST);
-    let (link, code, size) = loop {
-        let link = session_link(stations[..count].iter().map(|station| station.stationuuid.as_str()));
-        // The lowest error correction keeps the code small: a screen doesn't get scratched.
-        let code = QrCode::with_error_correction_level(&link, EcLevel::L).ok();
-        let size = code.as_ref().map_or(0, |code| code.width() + 2 * QR_MARGIN);
-        if count == 1 || (size.div_ceil(2) <= usize::from(rows_free) && size <= usize::from(columns_free)) {
-            break (link, code, size);
-        }
-        count -= 1;
+    let Some(picker) = &state.qr else { return };
+    let (ticked, mut table) = (picker.ticked.clone(), picker.table);
+    let playlist = state.library.favorites.clone();
+    let ids: Vec<String> = state.shared().iter().map(|station| station.stationuuid.clone()).collect();
+    let link = session_link(t.base(), ids.iter().map(String::as_str));
+    let qr = |link: &str| QrCode::with_error_correction_level(link, EcLevel::L).ok();
+    let width_of = |code: &QrCode| code.width() + 2 * QR_MARGIN;
+    let code = qr(&link).filter(|_| !ids.is_empty());
+    // Room for the biggest code as many stations can make (IDs that only fit a code
+    // byte by byte), so the picker keeps its size as you tick and untick.
+    let most = ticked.len().min(SHARE_MOST);
+    let biggest = session_link(t.base(), std::iter::repeat_n("ffffffff-ffff-ffff-ffff-ffffffffffff", most));
+    let size = qr(&biggest).as_ref().map_or(0, width_of);
+    let (size, code_rows) = (size as u16, size.div_ceil(2) as u16);
+
+    let http = playlist.iter().any(|station| plain_http(station));
+    let legend = if http { 2 } else { 0 }; // a blank row, and what ↗ means
+    let longest = playlist.iter().map(|station| station.display_name().width()).max().unwrap_or(0) as u16;
+    // The cursor's bar, the tick, the mark, the name and the scroll bar.
+    let list_width = (longest + 7).clamp(PICKER_WIDTH.0, PICKER_WIDTH.1);
+    let list_height = 1 + playlist.len() as u16 + legend;
+    let screen = frame.area();
+    let wide = size + QR_GAP + list_width + POPUP_EDGES <= screen.width.saturating_sub(2);
+    let (width, body) = if wide {
+        (size + QR_GAP + list_width, code_rows.max(list_height))
+    } else {
+        (size.max(list_width), code_rows + 1 + list_height)
     };
-    let code_rows = size.div_ceil(2) as u16;
-    let name = match (stations.len(), count) {
-        (1, _) => stations[0].display_name().to_string(),
-        (all, shown) if shown == all => format!("All {all} in the playlist"),
-        (all, shown) => format!("The first {shown} of {all}: a bigger window fits more"),
-    };
-    let (hints, spots) = key_hints(&[("esc", "close")], usize::MAX, "", t);
-    // Wide enough for one station's link, so it can be typed in; longer ones are cut short.
-    let width = (size.max(name.width()).max(link.width().min(60)) as u16 + POPUP_EDGES).max(48);
-    let area = centered(frame.area(), width, code_rows + 2 + 5);
+    let area = centered(screen, width + POPUP_EDGES, body + QR_FOOT + 2);
     frame.render_widget(Clear, area);
     let block = popup_block("Listen on your phone", t);
     let inner = block.inner(area);
     frame.render_widget(block, area);
-    let fits = inner.height >= code_rows + 5 && usize::from(inner.width) >= size;
+    let [body, _, note_row, link_row, keys_row] = Layout::vertical([
+        Constraint::Fill(1),
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Length(1),
+    ])
+    .areas(inner);
+    let (picture, list) = if wide {
+        let [picture, _, list] =
+            Layout::horizontal([Constraint::Length(size), Constraint::Length(QR_GAP), Constraint::Fill(1)]).areas(body);
+        (picture, list)
+    } else {
+        // The code on top while it leaves the list three rows, or all of a shorter one.
+        let room = body.height >= code_rows + 2 + (playlist.len() as u16).min(3) + legend;
+        let [picture, list] =
+            Layout::vertical([Constraint::Length(if room { code_rows + 1 } else { 0 }), Constraint::Fill(1)])
+                .areas(body);
+        (picture, list)
+    };
+    let [heading, rows, legend_row] =
+        Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(legend)]).areas(list);
+
+    let heading_line = Line::from(vec![
+        format!("Tick up to {SHARE_MOST}").fg(t.text).bold(),
+        format!(" · {} ticked", ids.len()).fg(t.dim),
+    ]);
+    frame.render_widget(Paragraph::new(heading_line), heading);
+    let range = if rows.height == 0 { 0..0 } else { window(&mut table, playlist.len(), usize::from(rows.height)) };
+    for row in range.clone() {
+        let station = &playlist[row];
+        let on = ticked.get(row).copied().unwrap_or(false);
+        let line_area = Rect { y: rows.y + (row - range.start) as u16, height: 1, ..rows };
+        let tick = if on { "✓".fg(t.accent).bold() } else { "·".fg(t.dim) };
+        let mark = if plain_http(station) { "↗" } else { "▶" };
+        let name = station.display_name().to_string().fg(if on { t.text } else { t.dim });
+        let line = Line::from(vec!["  ".into(), tick, " ".into(), mark.fg(t.dim), " ".into(), name]);
+        let cursor = table.selected() == Some(row);
+        let buffer = frame.buffer_mut();
+        if cursor {
+            buffer.set_style(line_area, Style::new().bg(t.selection));
+        }
+        buffer.set_line(
+            line_area.x,
+            line_area.y,
+            &truncate(line, usize::from(rows.width.saturating_sub(2))),
+            rows.width,
+        );
+        if cursor {
+            buffer[(line_area.x, line_area.y)].set_symbol("▌").set_fg(t.accent);
+        }
+        state.hits.picks.push((line_area, row));
+    }
+    draw_scroll_thumb(frame, rows, range.start, playlist.len(), true, t);
+    let legend_lines = vec![Line::default(), Line::from("↗ plain http: may open in a new tab".fg(t.dim))];
+    frame.render_widget(Paragraph::new(legend_lines), legend_row);
+
+    let fits = code.as_ref().is_some_and(|code| {
+        let size = width_of(code);
+        size <= usize::from(picture.width) && size.div_ceil(2) <= usize::from(picture.height)
+    });
+    let note = match (&state.message, &code) {
+        (Some((message, _)), _) => message.clone().fg(t.accent),
+        (None, None) => "Tick a station to share it.".fg(t.dim),
+        (None, Some(_)) if !fits => "Make the window bigger to see the code.".fg(t.dim),
+        (None, Some(_)) => "Scan it with your phone's camera.".fg(t.dim),
+    };
     let room = usize::from(inner.width);
-    let note = if fits { "Scan it with your phone's camera." } else { "Make the window bigger to see the code." };
-    let lines = vec![
-        truncate(Line::from(name.fg(t.text).bold()), room),
-        Line::from(note.fg(t.dim)),
-        truncate(Line::from(link.fg(t.dim)), room),
-    ];
-    let [picture, text, keys_row] =
-        Layout::vertical([Constraint::Fill(1), Constraint::Length(4), Constraint::Length(1)]).areas(inner);
-    frame.render_widget(Paragraph::new(lines), text);
+    frame.render_widget(Paragraph::new(truncate(Line::from(note), room)), note_row);
+    if code.is_some() {
+        frame.render_widget(Paragraph::new(truncate(Line::from(link.fg(t.dim)), room)), link_row);
+    }
+    let keys = [("↑↓", "move"), ("space", "tick"), ("esc", "close")];
+    let (hints, spots) = key_hints(&keys, usize::MAX, "", t);
     frame.render_widget(Paragraph::new(hints), keys_row);
     clickable(&mut state.hits.overlay_keys, keys_row, spots);
+    if let Some(picker) = &mut state.qr {
+        picker.table = table; // keep the scroll position
+    }
+
     let Some(code) = code.filter(|_| fits) else { return };
-    let dark = |x: usize, y: usize| {
+    let (dark, light) = t.qr_colours();
+    let is_dark = |x: usize, y: usize| {
         // Below zero wraps round to a huge number, which is outside the code too.
         let (x, y) = (x.wrapping_sub(QR_MARGIN), y.wrapping_sub(QR_MARGIN));
         x < code.width() && y < code.width() && code[(x, y)] == qrcode::Color::Dark
     };
-    let color = |x, y| if dark(x, y) { QR_DARK } else { QR_LIGHT };
-    let left = picture.x + (picture.width - size as u16) / 2;
+    let color = |x, y| if is_dark(x, y) { dark } else { light };
+    // At the top left of the room kept for the biggest code, level with the playlist.
+    let (width, left, top) = (width_of(&code), picture.x, picture.y);
     let buffer = frame.buffer_mut();
-    for row in 0..code_rows {
-        for x in 0..size {
-            let (top, bottom) = (color(x, 2 * usize::from(row)), color(x, 2 * usize::from(row) + 1));
-            buffer[(left + x as u16, picture.y + row)].set_char('▀').set_fg(top).set_bg(bottom);
+    for row in 0..width.div_ceil(2) {
+        for x in 0..width {
+            let (upper, lower) = (color(x, 2 * row), color(x, 2 * row + 1));
+            buffer[(left + x as u16, top + row as u16)].set_char('▀').set_fg(upper).set_bg(lower);
         }
     }
+}
+
+/// Whether a station streams only over plain http, which a secure web page can't play:
+/// the phone's player tries it over https, and else offers to open it in a new tab.
+fn plain_http(station: &Station) -> bool {
+    station.stream_url().get(..7).is_some_and(|start| start.eq_ignore_ascii_case("http://"))
 }
 
 /// Every key in the help can be clicked, as if pressed (see [`State::on_mouse`]).

@@ -1323,14 +1323,14 @@ fn draws_the_ffmpeg_popup() {
     assert!(!text.contains("try again"), "nothing to try yet");
 }
 
-/// The code drawn on screen, read back square by square as a phone would: black on
-/// white, two rows of the code to a line, with a white margin.
-fn read_qr(buffer: &Buffer) -> Vec<Vec<bool>> {
-    let (dark, light) = (Color::Indexed(16), Color::Indexed(231));
+/// The code drawn on screen, read back square by square as a phone would: in the
+/// theme's colours, two rows of the code to a line, with a light margin.
+fn read_qr(buffer: &Buffer, (dark, light): (Color, Color)) -> Vec<Vec<bool>> {
     let area = buffer.area;
+    let ours = |color: Color| color == dark || color == light;
     let cells: Vec<(u16, u16)> = (area.top()..area.bottom())
         .flat_map(|y| (area.left()..area.right()).map(move |x| (x, y)))
-        .filter(|&(x, y)| buffer[(x, y)].symbol() == "▀" && [dark, light].contains(&buffer[(x, y)].bg))
+        .filter(|&(x, y)| buffer[(x, y)].symbol() == "▀" && ours(buffer[(x, y)].fg) && ours(buffer[(x, y)].bg))
         .collect();
     let Some(&(left, top)) = cells.first() else { return Vec::new() };
     let size = cells.iter().filter(|&&(_, y)| y == top).count();
@@ -1354,51 +1354,99 @@ fn qr_of(link: &str) -> Vec<Vec<bool>> {
 }
 
 #[test]
-fn shows_a_qr_code_to_take_stations_to_a_phone() {
-    let mut state = browsing();
+fn picks_stations_from_the_playlist_for_a_qr_code() {
     let now = Instant::now();
     let id = |n: usize| format!("d1a54d2e-623e-4970-ab11-{n:012}");
-    let with_id =
-        |n: usize, name: &str| std::sync::Arc::new(termamp_core::Station { stationuuid: id(n), ..station(name) });
+    let link = |numbers: &[usize]| {
+        let ids: Vec<String> = numbers.iter().map(|&n| id(n)).collect();
+        termamp_app::share::session_link("phosphor", ids.iter().map(String::as_str))
+    };
 
-    // One station: the code is a link to termamp's page, with its ID after the #.
+    // An empty playlist: nothing to share.
+    let mut state = browsing();
     state.on_key(key(KeyCode::Char('c')), now);
-    assert_eq!(state.qr.as_ref().map(Vec::len), Some(1), "c on a station: that station");
-    state.qr = Some(vec![with_id(1, "Berlin Jazz")]);
+    assert!(state.qr.is_none());
+    assert!(state.message.as_ref().is_some_and(|(message, _)| message.contains("playlist is empty")));
+
+    // The playlist: the first five ticked, the code says them, in your order.
+    let favorites = (1..=12).map(|n| termamp_core::Station {
+        stationuuid: id(n),
+        url_resolved: if n == 3 { "http://plain.example/live".into() } else { "https://safe.example/live".into() },
+        ..station(&format!("Favorite {n}"))
+    });
+    let mut state = State::new(0.6, true, favorites.collect(), Vec::new());
+    state.start();
+    let text = screen(&mut state, 132, 44);
+    click(&mut state, find(&text, "c share"), now); // the playlist's hint, as if pressed
+    assert!(state.qr.is_some(), "{text}");
+    let colours = state.theme.qr_colours();
     let buffer = render(&mut state, 132, 44);
     let text = text_of(&buffer);
     println!("{text}");
-    let link = termamp_app::share::session_link([id(1).as_str()]);
-    assert!(text.contains("Listen on your phone") && text.contains("Berlin Jazz") && text.contains(&link), "{text}");
-    assert!(text.contains("Scan it with your phone's camera."), "{text}");
-    assert_eq!(read_qr(&buffer), qr_of(&link), "the code says the link");
+    assert!(text.contains("Listen on your phone") && text.contains("Tick up to 5 · 5 ticked"), "{text}");
+    assert!(
+        text.contains("Scan it with your phone's camera.") && text.contains(&link(&[1, 2, 3, 4, 5])[..80]),
+        "{text}"
+    );
+    assert_eq!(read_qr(&buffer, colours), qr_of(&link(&[1, 2, 3, 4, 5])));
+    assert!(text.contains("▌ ✓ ▶ Favorite 1") && text.contains("  · ▶ Favorite 6"), "the cursor, ticks, marks");
+    assert!(text.contains("✓ ↗ Favorite 3") && text.contains("↗ plain http: may open in a new tab"), "{text}");
+    let (code_left, _) = find(&text, "▀");
+    let (list_left, list_top) = find(&text, "▶ Favorite 1");
+    assert!(list_left > code_left + 40, "the playlist beside the code");
 
-    // Esc closes it, and so does a click anywhere.
+    // A sixth is refused; space unticks the one under the cursor, and the code follows.
+    state.on_key(key(KeyCode::End), now);
+    state.on_key(key(KeyCode::Char(' ')), now);
+    let text = screen(&mut state, 132, 44);
+    assert!(text.contains("5 at most: untick one first.") && text.contains("5 ticked"), "{text}");
+    state.on_key(key(KeyCode::Home), now);
+    state.on_key(key(KeyCode::Char(' ')), now);
+    let buffer = render(&mut state, 132, 44);
+    assert!(text_of(&buffer).contains("4 ticked"));
+    assert_eq!(read_qr(&buffer, colours), qr_of(&link(&[2, 3, 4, 5])));
+    assert_eq!(find(&text_of(&buffer), "▶ Favorite 1"), (list_left, list_top), "the picker keeps its place");
+
+    // A click ticks; the keys at the bottom can be clicked too.
+    click(&mut state, find(&text_of(&buffer), "Favorite 12"), now);
+    let buffer = render(&mut state, 132, 44);
+    assert_eq!(read_qr(&buffer, colours), qr_of(&link(&[2, 3, 4, 5, 12])), "{}", text_of(&buffer));
+    click(&mut state, find(&text_of(&buffer), "Favorite 2"), now);
+    click(&mut state, find(&text_of(&buffer), "Favorite 3"), now);
+    click(&mut state, find(&text_of(&buffer), "Favorite 4"), now);
+    click(&mut state, find(&text_of(&buffer), "Favorite 5"), now);
+    click(&mut state, find(&text_of(&buffer), "Favorite 12"), now);
+    let text = screen(&mut state, 132, 44);
+    assert!(text.contains("Tick a station to share it.") && !text.contains("▀"), "none ticked: no code\n{text}");
+
+    // Narrow: the playlist under the code, scrolled to the cursor (on the last click).
+    state.on_key(key(KeyCode::Char(' ')), now);
+    let text = screen(&mut state, 70, 44);
+    println!("{text}");
+    assert!(find(&text, "Tick up to 5 · 1 ticked").1 > find(&text, "▀").1, "{text}");
+    assert!(text.contains("▌ ✓ ▶ Favorite 12") && !text.contains("▶ Favorite 2"), "{text}");
+    state.on_key(key(KeyCode::Home), now);
+    let text = screen(&mut state, 70, 44);
+    assert!(text.contains("▌ · ▶ Favorite 1") && !text.contains("Favorite 12"), "{text}");
+
+    // Too small for the code: the list still works, and a note says why.
+    let text = screen(&mut state, 60, 16);
+    println!("{text}");
+    assert!(text.contains("Make the window bigger") && text.contains("▌ · ▶ Favorite 1"), "{text}");
+
+    // Esc closes it, and so does a click outside the stations and the keys.
     state.on_key(key(KeyCode::Esc), now);
     assert!(state.qr.is_none());
     state.on_key(key(KeyCode::Char('c')), now);
+    screen(&mut state, 132, 44);
     click(&mut state, (1, 1), now);
     assert!(state.qr.is_none());
 
-    // In the playlist: all of them, in your order, as many as the window has room for.
-    let favorites = (1..=12).map(|n| termamp_core::Station { stationuuid: id(n), ..station(&format!("Favorite {n}")) });
-    let mut state = State::new(0.6, true, favorites.collect(), Vec::new());
-    state.start(); // opens on the playlist
+    // The theme goes along, so the phone's player wears the same colours.
+    state.on_key(key(KeyCode::Char('t')), now);
     state.on_key(key(KeyCode::Char('c')), now);
-    assert_eq!(state.qr.as_ref().map(Vec::len), Some(12));
-    let buffer = render(&mut state, 132, 50);
-    let text = text_of(&buffer);
-    let all: Vec<String> = (1..=12).map(id).collect();
-    assert!(text.contains("All 12 in the playlist"), "{text}");
-    assert_eq!(read_qr(&buffer), qr_of(&termamp_app::share::session_link(all.iter().map(String::as_str))));
-    let buffer = render(&mut state, 132, 30);
-    let text = text_of(&buffer);
-    println!("{text}");
-    let shown = (1..12).rev().find(|&n| text.contains(&format!("The first {n} of 12:"))).expect("fewer");
-    assert_eq!(read_qr(&buffer), qr_of(&termamp_app::share::session_link(all[..shown].iter().map(String::as_str))));
-
-    // Too small for even one: a note instead.
-    state.qr = Some(vec![with_id(1, "Berlin Jazz")]);
-    let text = screen(&mut state, 60, 14);
-    assert!(text.contains("Make the window bigger"), "{text}");
+    let text = screen(&mut state, 132, 44);
+    let theme = state.theme.base();
+    assert_ne!(theme, "phosphor");
+    assert!(text.contains(&format!("https://termamp.com/session#{theme}.")), "{text}");
 }

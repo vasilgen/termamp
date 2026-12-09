@@ -78,6 +78,10 @@ const BUILT_IN: [(&str, &str); 6] = [
 #[serde(deny_unknown_fields)]
 pub struct Palette {
     pub name: String,
+    /// The built-in theme this one is, or starts from (its file's `base`), by its name in
+    /// [`BUILT_IN`]: the colours the phone's player wears (see `termamp_app::share`).
+    #[serde(skip)]
+    pub base: &'static str,
     /// Painted behind everything. None: the terminal's own background.
     #[serde(deserialize_with = "or_terminal")]
     pub background: Option<Rgb>,
@@ -132,14 +136,14 @@ impl Palette {
         if !theme.contains_key("name") {
             bail!("a theme needs a name");
         }
-        let base = match theme.remove("base") {
-            None => BUILT_IN[0].1,
+        let (base_name, base) = match theme.remove("base") {
+            None => BUILT_IN[0],
             Some(base) => {
                 let base = base.as_str().unwrap_or_default();
                 BUILT_IN
                     .iter()
                     .find(|(name, _)| name.eq_ignore_ascii_case(base))
-                    .map(|(_, text)| *text)
+                    .copied()
                     .with_context(|| format!("there's no built-in theme called {base:?}"))?
             }
         };
@@ -149,7 +153,10 @@ impl Palette {
             palette.remove("panel");
         }
         palette.extend(theme);
-        let palette: Self = palette.try_into()?;
+        let mut palette: Self = palette.try_into()?;
+        // A built-in theme is its own base, and so is a file of yours named like one.
+        let own = BUILT_IN.iter().find(|(name, _)| name.eq_ignore_ascii_case(&palette.name));
+        palette.base = own.map_or(base_name, |(name, _)| name);
         if palette.equalizer.len() < 2 {
             bail!("equalizer needs at least two colours, bottom to top");
         }
@@ -232,6 +239,8 @@ const FAINT: f32 = 0.5;
 const SCROLL: f32 = 0.25;
 /// The afterglow at its brightest, as a share of the bar's own colour.
 const AFTERGLOW: f32 = 0.45;
+/// The least contrast between a QR code's dark and light squares.
+const QR_CONTRAST: f64 = 7.0;
 
 impl Theme {
     pub fn new(palette: &Palette, depth: Depth) -> Self {
@@ -271,6 +280,7 @@ impl Theme {
         let fade = |rgb: Rgb| mix(to, rgb, SEEN_THROUGH);
         let faded = Palette {
             name: p.name.clone(),
+            base: p.base,
             background: p.background,
             panel: p.panel,
             text: Some(fade(p.text.unwrap_or(Rgb(204, 204, 204)))),
@@ -311,12 +321,52 @@ impl Theme {
         self.depth.color(mix(self.equalizer_rgb(height), inside, 1.0 - AFTERGLOW * strength.clamp(0.0, 1.0)))
     }
 
+    /// The built-in theme this one is or starts from, by its name in the theme files:
+    /// the phone's player wears its colours.
+    pub fn base(&self) -> &'static str {
+        self.palette.base
+    }
+
+    /// The QR code's colours, the dark squares' and the light ones': the box's colour
+    /// and the text's, the darker of the two for the dark squares (a dark theme's box,
+    /// Paper's text). Black on white when they're less than 7:1 apart, so any phone
+    /// reads it, or when a theme uses the terminal's own colours, which can't be known.
+    pub fn qr_colours(&self) -> (Color, Color) {
+        let p = &self.palette;
+        let (dark, light) = match (p.panel.or(p.background), p.text) {
+            (Some(a), Some(b)) if contrast(a, b) >= QR_CONTRAST => {
+                if luminance(a) < luminance(b) {
+                    (a, b)
+                } else {
+                    (b, a)
+                }
+            }
+            _ => (Rgb(0, 0, 0), Rgb(255, 255, 255)),
+        };
+        (self.depth.color(dark), self.depth.color(light))
+    }
+
     /// The accent colour, `amount` of the way (0 to 1) to the page's: the dot before
     /// termamp's name, pulsing while the radio plays.
     pub fn accent_toward_page(&self, amount: f32) -> Color {
         let page = self.palette.background.unwrap_or(Rgb(0, 0, 0));
         self.depth.color(mix(self.palette.accent, page, amount.clamp(0.0, 1.0)))
     }
+}
+
+/// How bright a colour looks, as WCAG measures it: from 0 (black) to 1 (white).
+fn luminance(Rgb(r, g, b): Rgb) -> f64 {
+    let linear = |c: u8| {
+        let c = f64::from(c) / 255.0;
+        if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+}
+
+/// The contrast between two colours, as WCAG measures it: from 1 to 21.
+fn contrast(a: Rgb, b: Rgb) -> f64 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
 /// The colour `t` of the way (0 to 1) from `a` to `b`.
@@ -374,19 +424,6 @@ mod tests {
         assert_eq!(named("Classic").equalizer.len(), 4);
     }
 
-    /// The contrast between two colours, as WCAG measures it: from 1 to 21.
-    fn contrast(a: Rgb, b: Rgb) -> f64 {
-        let luminance = |Rgb(r, g, b): Rgb| {
-            let linear = |c: u8| {
-                let c = f64::from(c) / 255.0;
-                if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
-            };
-            0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
-        };
-        let (a, b) = (luminance(a), luminance(b));
-        (a.max(b) + 0.05) / (a.min(b) + 0.05)
-    }
-
     #[test]
     fn built_in_colours_read_on_the_page_the_boxes_and_the_selected_rows() {
         // 4.5:1 for text, 3:1 for the star (a symbol). Rows have the text colours and
@@ -424,6 +461,69 @@ mod tests {
     }
 
     #[test]
+    fn qr_codes_take_the_themes_colours() {
+        let rgb = |colour| match colour {
+            Color::Rgb(r, g, b) => Rgb(r, g, b),
+            other => panic!("{other:?}"),
+        };
+        let black_on_white = (Color::Rgb(0, 0, 0), Color::Rgb(255, 255, 255));
+        for p in Palette::builtin() {
+            let colours = Theme::new(&p, Depth::TrueColor).qr_colours();
+            assert_ne!(colours, black_on_white, "{} keeps its own colours", p.name);
+            let (dark, light) = (rgb(colours.0), rgb(colours.1));
+            assert!(luminance(dark) < luminance(light), "{}: dark squares on light", p.name);
+            let ratio = contrast(dark, light);
+            assert!(ratio >= QR_CONTRAST, "{}'s QR code: {ratio:.2}:1", p.name);
+        }
+        let colours = |p: &Palette| Theme::new(p, Depth::TrueColor).qr_colours();
+        let (phosphor, paper) = (named("Phosphor"), named("Paper"));
+        assert_eq!(colours(&phosphor), (rgb_colour(phosphor.panel), rgb_colour(phosphor.text)), "the box, the text");
+        assert_eq!(colours(&paper), (rgb_colour(paper.text), rgb_colour(paper.panel)), "Paper the other way round");
+        let own = Palette::from_toml("name = \"x\"\ntext = \"terminal\"").unwrap();
+        assert_eq!(colours(&own), black_on_white, "the terminal's own text");
+        let grey = Palette::from_toml("name = \"x\"\nbackground = \"#303030\"\ntext = \"#909090\"").unwrap();
+        assert_eq!(colours(&grey), black_on_white, "too close");
+    }
+
+    #[test]
+    fn the_web_player_wears_the_same_colours() {
+        // termamp.com's stylesheet: Phosphor in `:root`, each other theme in its own block.
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/style.css");
+        let css = std::fs::read_to_string(path).expect("web/style.css");
+        for p in Palette::builtin() {
+            let selector =
+                if p.base == "phosphor" { ":root {".to_string() } else { format!("[data-theme=\"{}\"] {{", p.base) };
+            let block = css.split_once(&selector).map(|(_, rest)| rest.split('}').next().unwrap_or_default());
+            let block = block.unwrap_or_else(|| panic!("no {selector} in style.css"));
+            let colour = |name: &str| {
+                let line = block.lines().find_map(|line| line.trim().strip_prefix(&format!("--{name}: ")));
+                let value = line.unwrap_or_else(|| panic!("{}: no --{name}", p.name)).trim_end_matches(';');
+                Rgb::try_from(value.to_string()).unwrap()
+            };
+            let expected = [
+                ("page", p.background.unwrap()),
+                ("box", p.panel.unwrap()),
+                ("text", p.text.unwrap()),
+                ("weak", p.dim),
+                ("accent", p.accent),
+                ("on-accent", p.on_accent),
+                ("line", p.border),
+                ("focus", p.border_focus),
+                ("selection", p.selection),
+                ("warn", p.warn),
+            ];
+            for (name, rgb) in expected {
+                assert_eq!(colour(name), rgb, "{}'s --{name} in style.css", p.name);
+            }
+        }
+    }
+
+    fn rgb_colour(rgb: Option<Rgb>) -> Color {
+        let Rgb(r, g, b) = rgb.unwrap();
+        Color::Rgb(r, g, b)
+    }
+
+    #[test]
     fn picks_the_nearest_of_256_colours() {
         assert_eq!(nearest_256(Rgb(0, 0, 0)), 16);
         assert_eq!(nearest_256(Rgb(255, 255, 255)), 231);
@@ -458,6 +558,11 @@ mod tests {
         let boxed = Palette::from_toml("name = \"x\"\nbase = \"gruvbox\"\naccent = \"#ff0000\"").unwrap();
         assert_eq!((boxed.background, boxed.panel), (named("Gruvbox").background, named("Gruvbox").panel));
         assert_eq!(Palette::from_toml("name = \"x\"").unwrap().accent, named("Phosphor").accent, "no base: Phosphor");
+        assert_eq!(
+            (palette.base, boxed.base, named("Amber").base, named("Phosphor").base),
+            ("classic", "gruvbox", "amber", "phosphor")
+        );
+        assert_eq!(Palette::from_toml("name = \"x\"").unwrap().base, "phosphor");
 
         assert!(Palette::from_toml("name = \"x\"\naccent = \"green\"").is_err());
         assert!(Palette::from_toml("name = \"x\"\nacent = \"#ffffff\"").is_err(), "typos are caught");

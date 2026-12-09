@@ -167,19 +167,59 @@ impl State {
         vec![Command::SavePlayed]
     }
 
-    /// `c`: a QR code that opens a player on your phone. In Favorites, all of them;
-    /// elsewhere the selected station, or the one playing; with neither, your favorites.
+    /// `c`: the QR picker, which takes stations from the playlist to your phone. The
+    /// first [`SHARE_MOST`] are ticked.
     pub(super) fn share(&mut self) {
-        let in_favorites = self.focused().is_some_and(|column| column.source.is_favorites());
-        let stations = match self.target_station() {
-            Some(station) if !in_favorites => vec![station],
-            _ => self.library.favorites.clone(),
-        };
-        if stations.is_empty() {
-            self.say("Select a station first, then press c.".into());
-        } else {
-            self.qr = Some(stations);
+        let count = self.library.favorites.len();
+        if count == 0 {
+            self.say("The playlist is empty. Press f on a station to add it, then c.".into());
+            return;
         }
+        self.message = None; // the picker shows what's said while it's open
+        let ticked = (0..count).map(|row| row < SHARE_MOST).collect();
+        self.qr = Some(Picker { ticked, table: TableState::default().with_selected(Some(0)) });
+    }
+
+    /// The stations ticked in the QR picker, in the playlist's order.
+    pub fn shared(&self) -> Vec<&StationRef> {
+        let Some(picker) = &self.qr else { return Vec::new() };
+        self.library.favorites.iter().zip(&picker.ticked).filter(|&(_, &on)| on).map(|(station, _)| station).collect()
+    }
+
+    /// A key in the QR picker: ↑↓ move, space ticks and unticks; esc closes it. Other
+    /// keys do nothing while it's open.
+    pub(super) fn on_picker_key(&mut self, code: KeyCode) {
+        let Some(picker) = &mut self.qr else { return };
+        let (row, last) = (picker.table.selected().unwrap_or(0), picker.ticked.len().saturating_sub(1));
+        let to = match code {
+            KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | 'c') => {
+                self.qr = None;
+                return;
+            }
+            KeyCode::Char(' ') => return self.tick(row),
+            KeyCode::Up | KeyCode::Char('k') => row.saturating_sub(1),
+            KeyCode::Down | KeyCode::Char('j') => row + 1,
+            KeyCode::PageUp => row.saturating_sub(PAGE),
+            KeyCode::PageDown => row + PAGE,
+            KeyCode::Home | KeyCode::Char('g') => 0,
+            KeyCode::End | KeyCode::Char('G') => last,
+            _ => return,
+        };
+        picker.table.select(Some(to.min(last)));
+    }
+
+    /// Ticks the station on `row` of the QR picker, or unticks it. One more than
+    /// [`SHARE_MOST`] is refused.
+    pub(super) fn tick(&mut self, row: usize) {
+        let Some(picker) = &mut self.qr else { return };
+        let full = picker.ticked.iter().filter(|&&on| on).count() >= SHARE_MOST;
+        let Some(ticked) = picker.ticked.get_mut(row) else { return };
+        if !*ticked && full {
+            self.say(format!("{SHARE_MOST} at most: untick one first."));
+            return;
+        }
+        *ticked = !*ticked;
+        self.message = None;
     }
 
     /// `o`: asks where to look the song up (Spotify, YouTube or Apple Music): the liked

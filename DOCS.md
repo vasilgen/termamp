@@ -29,7 +29,7 @@ When it starts, termamp loads a copy of the whole station list that it saved bef
 | [serde](https://serde.rs), serde_json, toml, csv | Reading and writing JSON, TOML and CSV. |
 | [nucleo-matcher](https://github.com/helix-editor/nucleo) | Fuzzy search by name, forgiving typos. |
 | [jiff](https://github.com/BurntSushi/jiff) | Your time zone and local time. |
-| [qrcode](https://github.com/kennytm/qrcode-rust) | The QR code that takes a station to your phone (`c`), drawn as text. |
+| [qrcode](https://github.com/kennytm/qrcode-rust) | The QR code that takes stations to your phone (`c`), drawn as text. |
 | [dirs](https://github.com/dirs-dev/dirs-rs) | Where each system keeps app data and caches. |
 | anyhow | Errors with a readable message. |
 
@@ -92,9 +92,9 @@ This crate builds the `termamp` command.
 - `ui.rs`: draws the screen from the `State`: the layout, the header (a dot that pulses while the radio plays, how long the station has played or what's happening, and termamp's name in the middle) and what's under the pointer. The rest is split by screen area in `ui/`:
   - `player.rs` and `playing.rs`: the top of the screen (the player, the search over the playlist, the globe), and what's playing in the player, row by row: the name and its tags at the top, the buttons at the bottom.
   - `map.rs`: the globe's box, with where the station is and its time and weather on two lines under the globe.
-  - `lists.rs`: the search box, the columns and the boxes. A box's title underlines the letter that jumps to it (Libr**a**ry, M**y** stations, Recent stat**i**ons, Playe**d**, Mo**r**e like this). Text too long for its column is cut with "…" (`truncate` in `ui.rs`), so you can tell.
+  - `lists.rs`: the search box, the columns and the boxes. A box's title underlines the letter that jumps to it (Libr**a**ry, Pla**y**list, Recent stat**i**ons, Playe**d**, Mo**r**e like this). Text too long for its column is cut with "…" (`truncate` in `ui.rs`), so you can tell.
   - `hints.rs`: the keys at the bottom: the box you're in's, then `? help`, which always shows (the box's last keys make way); a dim `·` between them (`key_hints` draws the popups' and the player's key rows too).
-  - `popups.rs`: the introduction, help, ffmpeg's popup, the menu that looks a song up, and the QR code for your phone. Behind a popup the screen is drawn in faded colours (`Theme::faded`): a terminal can't make things see-through, so the colours go most of the way to the background's.
+  - `popups.rs`: the introduction, help, ffmpeg's popup, the menu that looks a song up, and the QR picker for your phone. Behind a popup the screen is drawn in faded colours (`Theme::faded`): a terminal can't make things see-through, so the colours go most of the way to the background's.
 - `browse.rs`: the Finder-style columns: what each list holds (the playlist, a genre, a country, search results) and how it's sorted.
 - `theme.rs`: colours and themes, and matching colours for terminals that only have 256. The built-in themes are TOML files in `crates/ui/assets/themes/`, read by the same code as your own: a theme's colours are laid over its base theme's, then checked.
 - `bigtext.rs`: the station's name in big letters, in three styles, all four rows tall: blocks, dots, and slim dots.
@@ -137,18 +137,20 @@ While drawing, it also records where the clickable things ended up (`Hits`: butt
 
 ## The website and the phone page
 
-Press `c` and termamp shows a QR code. Scanning it opens a small player on the phone that looks like termamp: the station's name and tags, play and pause, previous and next with how long it has played under them, the list of stations, and controls on the lock screen. In the playlist, `c` takes all of them (as many as fit the window).
+Press `c` and termamp shows a QR code beside your playlist. The first five stations are ticked; tick and untick with space or a click, up to five, and the code changes at once. Scanning it opens a small player on the phone that looks like termamp, in your theme's colours: the station's logo (or its initials) and name, play and pause, and the stations under it, all on one screen. On a phone they're one column; on a computer, a grid of six boxes, the player first. The title in the player's top border says what's happening, with termamp's spinner while it connects. A line shows under the button only when something's wrong.
+
+The code is drawn in the theme's colours: the box colour and the text colour, the darker one for the dark squares. If they're less than 7:1 apart (a contrast a phone's camera reads at a glance), or a theme of yours uses the terminal's own colours, it's black on white. A station marked ↗ streams over plain http only (see below).
 
 There's no server of ours behind it, and nothing is stored. Here's how:
 
-1. **The link carries the stations.** `share.rs` writes each station's radio-browser ID (16 bytes) one after the other, in base64url, after a `#`: `https://termamp.com/session#0aVNLmI-SXCrETX3tWxeww`. That's 22 characters a station.
+1. **The link carries the stations.** `share.rs` writes your theme's name and a dot after a `#` (none for Phosphor, the default), then each station's radio-browser ID (16 bytes) one after the other, in base64url: `https://termamp.com/session#amber.0aVNLmI-SXCrETX3tWxeww`. That's 22 characters a station. A theme of your own sends the built-in theme it starts from.
 2. **The server never sees them.** Browsers keep the part after `#` to themselves. So termamp.com only hands out one fixed file, `web/session/index.html`, the same for everyone.
-3. **The page does the rest, on the phone.** Its script reads the IDs after the `#`, looks the stations up on radio-browser.info (which allows web pages to ask), and plays them with the browser's own audio player.
+3. **The page does the rest, on the phone.** Its script reads the theme and the IDs after the `#` (the first five), looks the stations up on radio-browser.info (which allows web pages to ask), and plays them with the browser's own audio player. The logos come from the stations' own sites, over https only.
 
 Some limits come with the browser:
 
-- A secure (https) page can't play a plain `http://` stream. The page tries the stream over https and, if that fails, offers to open it directly. (It often fails because the station's https certificate is made out to another name: the stream works over https only at that other address, which the directory doesn't list.)
-- The lock screen shows previous and next only because the page tells it live radio can't skip 10 seconds back or forward. Without that, an iPhone shows ±10 s buttons instead.
+- A secure (https) page can't play a plain `http://` stream (marked ↗). The page tries the stream over https and, if that fails, offers to open it in a new tab, which takes a tap: browsers open tabs only when you tap. (https often fails because the station's certificate is made out to another name: the stream works over https only at that other address, which the directory doesn't list.)
+- The lock screen gets play and pause only. The page tells it live radio can't skip, but an iPhone may still show ±10 s buttons: that's up to iOS.
 - HLS streams play only where the browser supports HLS (Safari does).
 - The link holds the stations as they were when you scanned it. Add a station later, and scan again.
 
@@ -156,7 +158,7 @@ The whole website is the `web/` folder:
 
 - `index.html`: the home page, termamp.com. Plain HTML, no script.
 - `session/index.html`: the phone player, termamp.com/session. HTML with its script inside.
-- `style.css`: the look both pages share, like termamp's: one monospace font, boxes with their title in the top border, and the colours of the Phosphor theme.
+- `style.css`: the look both pages share, like termamp's: one monospace font, boxes with their title in the top border, and termamp's six themes, Phosphor first. A test in `theme.rs` checks that their colours match the theme files.
 - `favicon.svg`: the icon in the browser tab.
 
 There's no framework and no build step: what's in the folder is what's published. On every push to `main` that changes `web/`, GitHub Actions publishes it on GitHub Pages (`.github/workflows/pages.yml`).

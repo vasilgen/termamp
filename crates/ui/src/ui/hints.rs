@@ -23,7 +23,7 @@ pub(super) fn draw_hints(frame: &mut Frame, area: Rect, state: &mut State, t: &T
     } else if state.results.is_some() && state.pane() == Pane::Box(MINE) {
         &[("⏎", "play"), ("f", "add"), ("s", "sort"), ("esc", "clear")]
     } else if focused.is_some_and(|column| column.source.is_favorites()) {
-        &[("⏎", "play"), ("←→", "station"), ("f", "remove"), ("J/K", "reorder"), ("u", "undo")]
+        &[("⏎", "play"), ("←→", "station"), ("f", "remove"), ("c", "share"), ("J/K", "reorder"), ("u", "undo")]
     } else if focused.is_some_and(|column| column.source == Source::Played) {
         &[("⏎", "open the song"), ("L", "like"), ("v", "liked only"), ("tab", "next"), ("esc", "back")]
     } else if state.pane() == Pane::Box(RECENT) {

@@ -27,7 +27,7 @@
 //! │  ★ Playlist     3  ││▌ ★ 1 ▶ Onda Libera FM                                                   IT MP3 128   │
 //! │  ◷ Recent      12  ││  ★ 2 Radio Paradise Main Mix                                            US AAC 320   │
 //! ╰────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────╯
-//!    ⏎ play   ←→ station   f remove   J/K reorder   …                                                ♥ Liked “Song Title”…
+//!    ⏎ play   ←→ station   f remove   c share   …                                                   ♥ Liked “Song Title”…
 //! ```
 //!
 //! A six-column grid: the top two fifths of the window, the lists three. At the top
@@ -63,7 +63,8 @@ use crate::browse::{Column, Entries, MenuItem, Section, Sort, Source};
 use crate::equalizer;
 use crate::globe::{self, MapStyle, Turn, View};
 use crate::state::{
-    Button, Ffmpeg, IndexStatus, MINE, NowPlaying, PLAYED, Pane, Playback, RECENT, SIMILAR, State, thousands,
+    Button, Ffmpeg, IndexStatus, MINE, NowPlaying, PLAYED, Pane, Playback, RECENT, SHARE_MOST, SIMILAR, State,
+    thousands,
 };
 use crate::theme::Theme;
 

@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
+use ratatui::widgets::TableState;
 use termamp_app::config::Config;
 use termamp_app::files::Song;
 use termamp_app::jobs::{Job, Service, song_query};
@@ -51,6 +52,8 @@ pub enum Pane {
     List(usize),
     Box(usize),
 }
+/// The most stations the QR code takes: the phone's player shows five.
+pub const SHARE_MOST: usize = 5;
 const VOLUME_STEP: f32 = 0.05;
 const MESSAGE_FOR: Duration = Duration::from_secs(5);
 const PAGE: usize = 10;
@@ -135,6 +138,16 @@ pub struct FfmpegPopup {
     pub format: String,
 }
 
+/// The QR picker (`c`): the playlist, with the stations the code takes to your phone
+/// ticked.
+#[derive(Debug, Default)]
+pub struct Picker {
+    /// One for each station in the playlist, in its order: in the code or not.
+    pub ticked: Vec<bool>,
+    /// The row with the cursor, and how far the list is scrolled.
+    pub table: TableState,
+}
+
 /// The local copy of the directory.
 #[derive(Debug, Clone, PartialEq)]
 pub enum IndexStatus {
@@ -169,6 +182,8 @@ pub struct Hits {
     pub keys: Vec<(Rect, KeyCode)>,
     /// The same in the help or the ffmpeg popup, which take the clicks while open.
     pub overlay_keys: Vec<(Rect, KeyCode)>,
+    /// The QR picker's rows, and the place in the playlist of the station on each.
+    pub picks: Vec<(Rect, usize)>,
     /// Column titles, and the path to the columns scrolled out of view on the left: a
     /// click goes to that column (they're the back buttons).
     pub titles: Vec<(Rect, Pane)>,
@@ -287,8 +302,8 @@ pub struct State {
     /// The song `o` looks up, while the menu asking where (Spotify, YouTube or Apple
     /// Music) is open.
     pub song_menu: Option<String>,
-    /// The stations whose QR code is showing (`c`), to take them to your phone.
-    pub qr: Option<Vec<StationRef>>,
+    /// The QR picker (`c`), while it's open: the stations to take to your phone.
+    pub qr: Option<Picker>,
     /// Where the globe faces and where it's turning, once it has been drawn.
     pub globe: Option<Turn>,
 

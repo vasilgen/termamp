@@ -15,7 +15,7 @@ Free and open source, under the MIT licence. No account, no ads, no tracking.
 - **Now playing, Winamp-style:** the name in big letters (three styles), the artist and song, a live equalizer (three styles), how long it has played, and a globe with the station's town, local time and weather.
 - **Recent stations, played songs, more like this,** side by side under the player.
 - **Played songs:** every song you've heard, newest first, or tick "liked only". Like one with ♡, and look it up in Spotify, YouTube or Apple Music.
-- **Take it with you:** press `c` for a QR code. Scan it with your phone's camera and the station plays on your phone, at [termamp.com](https://termamp.com), with play, pause, previous and next. In the playlist, `c` takes all of them. No account and nothing stored: the stations travel inside the link.
+- **Take it with you:** press `c` for a QR code of your playlist's first five stations, and tick the ones you want instead. Scan it with your phone's camera and they play on your phone, at [termamp.com](https://termamp.com), in your theme's colours. No account and nothing stored: the stations travel inside the link.
 - **More like this:** stations that share the playing station's genres and tags. The list stays while you try them; `r` brings a new one.
 - **The mouse for everything:** whatever can be clicked lights up under the pointer.
 - **Themes:** Phosphor, Amber, Classic, Paper, Catppuccin and Gruvbox, or your own.
@@ -61,7 +61,7 @@ Options:
 | a y i d r             | To the Library, Playlist, Recent, Played songs, More like this (the underlined letters) |
 | L, o                  | Like the song; look it up                |
 | v                     | Played songs: only the songs you liked, or all |
-| c                     | QR code: the station (in the playlist, all of them) on your phone |
+| c                     | QR code: up to five stations of the playlist, on your phone |
 | Tab                   | From box to box, top to bottom           |
 | s, b                  | Sort; only the best stream of each station |
 | + −                   | Volume                                   |
@@ -99,7 +99,7 @@ No account, no telemetry, no ads. Your stations, songs and settings stay in the 
 - **Open-Meteo and OpenStreetMap,** for the weather and the town under the globe. `weather = false` in `config.toml` turns both off.
 - **ffmpeg's download,** once, if a station needs ffmpeg and it isn't installed.
 
-Looking a song up opens Spotify, YouTube or Apple Music in your browser, only when you ask. The QR code's link holds only the stations' IDs.
+Looking a song up opens Spotify, YouTube or Apple Music in your browser, only when you ask. The QR code's link holds only the stations' IDs and your theme's name. The phone's page looks the stations up on radio-browser.info and loads their logos from the stations' own sites.
 
 ## How it works
 

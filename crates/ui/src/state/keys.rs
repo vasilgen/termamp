@@ -22,9 +22,7 @@ impl State {
             return self.on_song_menu_key(key);
         }
         if self.qr.is_some() {
-            if matches!(key.code, KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | 'c')) {
-                self.qr = None;
-            }
+            self.on_picker_key(key.code);
             return Vec::new();
         }
         if self.help {
