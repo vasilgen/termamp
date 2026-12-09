@@ -15,6 +15,8 @@ const POPUP_EDGES: u16 = 2 + 2 * LIST_PADDING;
 const QR_GAP: u16 = 3;
 /// Under the code and the playlist: a blank row, the note, the link and the keys.
 const QR_FOOT: u16 = 4;
+/// Over the code and the playlist: room under the popup's title.
+const QR_TOP: u16 = 1;
 /// The playlist's width in the QR picker, at least and at most.
 const PICKER_WIDTH: (u16, u16) = (38, 44);
 
@@ -194,9 +196,9 @@ pub(super) fn draw_qr(frame: &mut Frame, state: &mut State, t: &Theme) {
     } else {
         (size.max(list_width), code_rows + 1 + list_height)
     };
-    let area = centered(screen, width + POPUP_EDGES, body + QR_FOOT + 2);
+    let area = centered(screen, width + POPUP_EDGES, QR_TOP + body + QR_FOOT + 2);
     frame.render_widget(Clear, area);
-    let block = popup_block("Listen on your phone", t);
+    let block = popup_block("Listen on your phone", t).padding(Padding::new(LIST_PADDING, LIST_PADDING, QR_TOP, 0));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     let [body, _, note_row, link_row, keys_row] = Layout::vertical([
