@@ -594,3 +594,23 @@ fn space_plays_the_last_station_before_anything_has() {
     state.columns[0].table.select(None);
     assert_eq!(play_command(&state.on_key(key(KeyCode::Char(' ')), Instant::now())), Some("last"));
 }
+
+#[test]
+fn opens_on_the_station_played_last() {
+    let playlist = vec![station("a"), station("b"), station("c")];
+    // Played last, and in the playlist: the cursor is on it, and space plays it.
+    let mut state = State::new(0.6, true, playlist.clone(), vec![station("b"), station("a")]);
+    assert_eq!(play_command(&state.start()), None, "nothing plays by itself");
+    assert_eq!(state.selected_station().map(|s| s.name.as_str()), Some("b"));
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Char(' ')), Instant::now())), Some("b"));
+    // Not in the playlist: the cursor on its first row, and space still plays the one the
+    // Play button names.
+    let mut state = State::new(0.6, true, playlist.clone(), vec![station("elsewhere")]);
+    state.start();
+    assert_eq!(state.selected_station().map(|s| s.name.as_str()), Some("a"));
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Char(' ')), Instant::now())), Some("elsewhere"));
+    // With autoplay in the config, it plays as termamp starts.
+    let mut state = State::new(0.6, true, playlist, vec![station("c")]);
+    state.config.autoplay = true;
+    assert_eq!(play_command(&state.start()), Some("c"));
+}

@@ -97,7 +97,7 @@ const STATIONS_MIN: u16 = 40;
 const FORMAT_FROM: u16 = 44;
 /// Room inside the lists' borders on each side (the selection's accent bar takes the
 /// first column of it).
-const LIST_PADDING: u16 = 2;
+const LIST_PADDING: u16 = 3;
 /// The key hints start where the lists' text does.
 const INDENT: &str = "   ";
 /// The header and the hints start this far in, and end this far from the right: the app
@@ -235,7 +235,28 @@ fn framed(focused: bool, t: &Theme) -> Block<'static> {
     frame.bg = t.background;
     let mut inside = Style::new();
     inside.bg = t.panel;
-    Block::bordered().border_type(BorderType::Rounded).border_style(frame).style(inside)
+    Block::bordered().border_set(LEFT_ONLY).border_style(frame).style(inside)
+}
+
+/// A box's frame: only a line on its left, along what's in it; the rest left blank.
+const LEFT_ONLY: ratatui::symbols::border::Set = ratatui::symbols::border::Set {
+    top_left: " ",
+    top_right: " ",
+    bottom_left: " ",
+    bottom_right: " ",
+    vertical_left: "│",
+    vertical_right: " ",
+    horizontal_top: " ",
+    horizontal_bottom: " ",
+};
+
+/// The same for a box with a title: its top corner curves into the title.
+const LEFT_TITLED: ratatui::symbols::border::Set = ratatui::symbols::border::Set { top_left: "╭", ..LEFT_ONLY };
+
+/// Room inside a box, left and right: `side` columns on the right, one less on the
+/// left, after its line.
+fn sides(side: u16) -> Padding {
+    Padding::new(side - 1, side, 0, 0)
 }
 
 fn search_rows(height: u16) -> u16 {

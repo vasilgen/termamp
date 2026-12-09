@@ -22,6 +22,9 @@ pub const EXAMPLE: &str = r#"# termamp: settings you change by hand. Read when t
 # false: no weather or town names anywhere, and no requests to open-meteo.com
 # or openstreetmap.org.
 # weather = true
+
+# true: play the station you played last as soon as termamp starts.
+# autoplay = false
 "#;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -31,11 +34,13 @@ pub struct Config {
     pub units: Units,
     pub clock: Clock,
     pub weather: bool,
+    /// Play the station played last when the app starts.
+    pub autoplay: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { city: None, units: Units::Celsius, clock: Clock::H24, weather: true }
+        Self { city: None, units: Units::Celsius, clock: Clock::H24, weather: true, autoplay: false }
     }
 }
 

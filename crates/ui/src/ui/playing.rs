@@ -8,7 +8,7 @@ use super::*;
 /// or if the font hasn't its letters.
 pub(super) fn big_name(state: &State, width: u16) -> Option<Vec<String>> {
     let name = state.now.as_ref()?.station.display_name();
-    let inner = width.saturating_sub(2 + 2 * panel_padding(width));
+    let inner = width.saturating_sub(1 + 2 * panel_padding(width));
     bigtext::render(name, inner.saturating_sub(BIG_STAR_GAP + 1), state.title_style)
 }
 

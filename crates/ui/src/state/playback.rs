@@ -58,8 +58,9 @@ impl State {
                 let station = now.station.clone();
                 self.play(station)
             }
-            // Nothing played yet: the station selected, or the one played last.
-            None => match self.selected_station().or(self.library.recent.first()).cloned() {
+            // Nothing played yet: the one played last, as the Play button says; with none,
+            // the station selected.
+            None => match self.library.recent.first().or(self.selected_station()).cloned() {
                 Some(station) => self.play(station),
                 None => Vec::new(),
             },

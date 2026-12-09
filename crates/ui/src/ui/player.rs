@@ -200,7 +200,7 @@ pub(super) fn draw_player(
     rows: &[Part],
     with_place: bool,
 ) {
-    let block = framed(false, t).padding(Padding::horizontal(panel_padding(area.width)));
+    let block = framed(false, t).padding(sides(panel_padding(area.width)));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     if inner.height == 0 || inner.width == 0 {

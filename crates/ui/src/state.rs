@@ -425,9 +425,10 @@ impl State {
         self.popup.is_some() || self.intro || self.help || self.song_menu.is_some() || self.qr.is_some()
     }
 
-    /// Opens on the playlist (it's what you come back for); the lists below on Genres,
-    /// which fill in once the station list is ready. With no stations of your own yet,
-    /// the lists have the keys.
+    /// Opens on the playlist (it's what you come back for), on the station you played
+    /// last if it's there; the lists below on Genres, which fill in once the station list
+    /// is ready. With no stations of your own yet, the lists have the keys. With
+    /// `autoplay` in the config, the station you played last starts playing.
     pub fn start(&mut self) -> Vec<Command> {
         let library = self.new_column(Source::Library);
         self.columns = vec![library];
@@ -445,8 +446,18 @@ impl State {
         }
         if !self.library.favorites.is_empty() {
             self.focus_pane(Pane::Box(MINE));
+            let last = self.library.recent.first().map(|station| station.stationuuid.as_str());
+            let row = self.library.favorites.iter().position(|station| Some(station.stationuuid.as_str()) == last);
+            if let Some(row) = row {
+                self.boxes[MINE].table.select(Some(row));
+            }
         }
         let mut commands = Vec::new();
+        if self.config.autoplay
+            && let Some(last) = self.library.recent.first().cloned()
+        {
+            commands.extend(self.play(last));
+        }
         if self.index.is_none() {
             self.generation += 1;
             self.loading = true;

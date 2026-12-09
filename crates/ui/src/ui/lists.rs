@@ -8,7 +8,7 @@ use super::*;
 pub(super) fn draw_search(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme) {
     state.hits.search = area;
     let area = if area.height >= 3 {
-        let block = framed(state.search_active, t).padding(Padding::horizontal(LIST_PADDING));
+        let block = framed(state.search_active, t).padding(sides(LIST_PADDING));
         let inner = block.inner(area);
         frame.render_widget(block, area);
         inner
@@ -175,10 +175,12 @@ pub(super) fn draw_column(
         title.push(" liked only".fg(if on { t.accent } else { t.dim }));
     }
     title.push(" ".into());
-    let top = u16::from(area.height >= ROOMY_FROM / 2);
+    // The same in every box: a blank row under the title in a roomy window.
+    let top = u16::from(frame.area().height >= ROOMY_FROM);
     // While you type a search, its box is the one you're in.
     let block = framed(focused && !state.search_active, t)
-        .padding(Padding::new(LIST_PADDING, LIST_PADDING, top, 0))
+        .padding(Padding { top, ..sides(LIST_PADDING) })
+        .border_set(LEFT_TITLED)
         .title(Line::from(title));
     let inner = block.inner(area);
     frame.render_widget(block, area);

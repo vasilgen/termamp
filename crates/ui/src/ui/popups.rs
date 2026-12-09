@@ -10,7 +10,9 @@ use super::*;
 /// The margin round the code, in squares, in its light colour: scanners need one.
 const QR_MARGIN: usize = 2;
 /// A popup's borders and padding, both sides: the lists' padding.
-const POPUP_EDGES: u16 = 2 + 2 * LIST_PADDING;
+/// Room inside a popup's frame, left and right.
+const POPUP_PADDING: u16 = 2;
+const POPUP_EDGES: u16 = 2 + 2 * POPUP_PADDING;
 /// Between the code and the playlist beside it.
 const QR_GAP: u16 = 3;
 /// Under the code and the playlist: a blank row, the note, the link and the keys.
@@ -24,7 +26,7 @@ pub(super) fn popup_block(title: &str, t: &Theme) -> Block<'static> {
     let mut block = Block::bordered()
         .border_type(BorderType::Rounded)
         .border_style(Style::new().fg(t.accent))
-        .padding(Padding::horizontal(LIST_PADDING))
+        .padding(Padding::horizontal(POPUP_PADDING))
         .title(Line::from(format!(" {title} ").fg(t.accent).bold()));
     if let Some(panel) = t.panel {
         block = block.style(Style::new().bg(panel).fg(t.text));
@@ -198,7 +200,7 @@ pub(super) fn draw_qr(frame: &mut Frame, state: &mut State, t: &Theme) {
     };
     let area = centered(screen, width + POPUP_EDGES, QR_TOP + body + QR_FOOT + 2);
     frame.render_widget(Clear, area);
-    let block = popup_block("Listen on your phone", t).padding(Padding::new(LIST_PADDING, LIST_PADDING, QR_TOP, 0));
+    let block = popup_block("Listen on your phone", t).padding(Padding::new(POPUP_PADDING, POPUP_PADDING, QR_TOP, 0));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     let [body, _, note_row, link_row, keys_row] = Layout::vertical([

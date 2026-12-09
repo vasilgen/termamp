@@ -105,12 +105,15 @@ fn draws_the_main_screen() {
     assert!(text.contains(&format!("{}  ☆", letters[0])), "a small star after the name, at the top: {text}");
     assert!(tags.starts_with("ambient") && !tags.contains('☆'), "the name in big letters, its tags under it: {tags}");
     assert!(
-        text.contains("♪ Clinic - Energies  ♡") && text.contains("MP3 · 70 kbps    │"),
+        text.lines().any(|line| line.contains("♪ Clinic - Energies  ♡") && line.trim_end().ends_with("MP3 · 70 kbps")),
         "the song, ♡ to like it; the format on the right"
     );
     let controls = text.lines().find(|line| line.contains("|◀")).unwrap();
     assert!(controls.contains("│     |◀   ❚❚ Pause   ▶|  "), "the buttons on the left: {controls}");
-    assert!(controls.contains("vol ━━━━━━━━━━━━────────  60%    │"), "the volume on the right, a line that fills up");
+    assert!(
+        controls.trim_end().ends_with("vol ━━━━━━━━━━━━────────  60%"),
+        "the volume on the right, a line that fills up"
+    );
     assert!(bars > 60 && text.contains(&"▆".repeat(bars)), "the thin equalizer, across the player");
     assert!(text.contains("★ Berlin Jazz"), "favorites are starred");
     assert!(text.contains("│▌ ☆ ▶ Kamakura"), "the selection bar, then some room");
@@ -457,23 +460,31 @@ fn boxes_stand_on_the_page_in_the_apps_frame() {
     let (header, hints) = (text.lines().next().unwrap(), text.lines().last().unwrap());
     assert!(header.starts_with("╭─ ◉ ─") && header.ends_with(" 00:00 ─╮"), "{text}");
     assert!(hints.starts_with("╰─ ⏎ play ") && hints.contains(" ? help ──") && hints.ends_with("─╯"), "{text}");
-    // Every box in a thin rounded frame on the page, a column of the page from the
-    // app's: the box you're in, in the focus colour; the others, faint.
+    // Every box on the page, a column of the page from the app's frame, with a thin line
+    // on its left that curves into its title: the box you're in, in the focus colour;
+    // the others, faint. No line on its other sides, and none under what's in it.
     let cell = |x, y| (buffer[(x, y)].symbol().to_string(), buffer[(x, y)].fg, buffer[(x, y)].bg);
     let (corner, y) = find(&text, "╭ Top stations");
     assert_eq!(cell(corner, y), ("╭".into(), t.border_focus, page), "{text}");
-    assert_eq!((cell(129, y).0, cell(130, y).0, cell(131, y).0), ("╮".into(), " ".into(), "│".into()));
-    assert_eq!(find(&text, "╭ Library ─"), (2, y), "{text}");
+    assert_eq!(cell(corner, y + 1), ("│".into(), t.border_focus, page), "{text}");
+    assert_eq!((cell(129, y).0, cell(130, y).0, cell(131, y).0), (" ".into(), " ".into(), "│".into()));
+    assert_eq!(find(&text, "╭ Library "), (2, y), "{text}");
     assert_eq!(cell(2, y), ("╭".into(), t.border_faint, page));
-    assert_eq!(cell(corner - 1, y + 1), ("│".into(), t.border_faint, page));
+    assert_eq!(cell(2, y + 1), ("│".into(), t.border_faint, page));
+    assert_eq!(cell(corner - 1, y + 1).0, " ", "{text}");
     assert_eq!((buffer[(1, y + 1)].bg, buffer[(3, y + 1)].bg), (page, panel), "the page, then the box");
-    let bottom = find(&text, "╰──").1;
+    let bottom = 38; // the boxes' last row, over the hints
+    assert_eq!(cell(corner, bottom).0, " ", "{text}");
     assert_eq!(buffer[(corner + 1, bottom - 1)].bg, panel, "under its 4 stations");
-    // Every other row striped, the first plain (here, under the highlight).
+    // A blank row under the title (a roomy window), then every other row striped, the
+    // first plain (here, under the highlight).
     let row = |y| buffer[(corner + 2, y)].bg;
-    assert_eq!((row(y + 2), row(y + 3), row(y + 4)), (t.stripe.unwrap(), panel, t.stripe.unwrap()));
+    assert_eq!((row(y + 1), row(y + 3), row(y + 4), row(y + 5)), (panel, t.stripe.unwrap(), panel, t.stripe.unwrap()));
+    // A box without a title, like the player: its line only beside what's in it.
+    assert_eq!((cell(2, 1).0, cell(2, 2).0), (" ".into(), "│".into()), "{text}");
+    assert!(text.contains("╭ Playlist"), "{text}");
     // In the player, a faint line between the greeting and the keys.
-    let (_, line) = find(&text, "│  ────────────────────");
+    let (_, line) = find(&text, "  ────────────────────");
     assert!(line < 16 && cell(5, line) == ("─".into(), t.border_faint, panel), "{text}");
     // Boxes in the page's colour: the same frames, and no frame around the app.
     let buffer = render(&mut framed_everywhere(state), 132, 40);
@@ -509,6 +520,8 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     state.map_style = MapStyle::Off; // the map has a test of its own
     let row = |text: &str, y: usize| text.lines().nth(y).unwrap_or_default().to_string();
     let blank = |text: &str, y: usize| row(text, y).trim_matches(['│', '┃', ' ']).is_empty();
+    // A row of the boxes' blank edges: no line over or under what's in them.
+    let unlined = |text: &str, y: usize| row(text, y).trim().is_empty();
 
     // Wide and tall: under the header, the main row, two fifths of the window; the middle row two fifths, the lists one. In the player, the
     // station's name in big letters at the top, its tags under it and (no globe) where
@@ -517,46 +530,47 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     let wide = screen(&mut state, 132, 40);
     println!("{wide}");
     assert!(row(&wide, 0).starts_with("   ◉ ") && find(&wide, "termamp") == ((132 - 7) / 2, 0));
-    assert!(row(&wide, 1).starts_with("╭─") && row(&wide, 15).starts_with("╰─"), "15 rows of 40");
-    assert!(row(&wide, 16).starts_with("╭ Recent stations · 1") && row(&wide, 30).starts_with("╰─"), "then 15");
+    assert!(unlined(&wide, 1) && row(&wide, 2).starts_with("│ ") && unlined(&wide, 15), "15 rows of 40");
+    assert!(row(&wide, 16).starts_with("╭ Recent stations · 1") && unlined(&wide, 30), "then 15");
     assert!(row(&wide, 16).contains("╭ Played songs · 1") && row(&wide, 16).contains("╭ More like Berlin Jazz"));
-    assert!(row(&wide, 31).starts_with("╭ Library") && row(&wide, 38).starts_with("╰─"), "then 8");
+    assert!(row(&wide, 31).starts_with("╭ Library") && unlined(&wide, 38), "then 8");
     assert!(
         row(&wide, 2).starts_with("│  █▀▀▀▄ █▀▀▀▀ █▀▀▀▄") && row(&wide, 2).contains("☆"),
         "the name, the star after it"
     );
-    assert!(row(&wide, 6).starts_with("│  jazz  ") && row(&wide, 6).contains("DE  │"), "the tags under the name");
+    assert!(row(&wide, 6).starts_with("│  jazz  ") && row(&wide, 6).contains("DE    │"), "the tags under the name");
     let player_blank = |y| row(&wide, y).chars().take(66).all(|ch| ch == '│' || ch == ' ');
     assert!((7..=9).all(player_blank) && row(&wide, 10).starts_with("│  ▁▁▁▁▁▁▁▁▁▁"), "the equalizer, 4 rows");
     assert!(player_blank(11) && player_blank(13), "room above and below the song");
-    assert!(row(&wide, 12).starts_with("│  ♪ Clinic - Energies") && row(&wide, 12).contains("MP3 · 90 kbps  │"));
+    assert!(row(&wide, 12).starts_with("│  ♪ Clinic - Energies") && row(&wide, 12).contains("MP3 · 90 kbps    │"));
     assert!(
         row(&wide, 0).starts_with("   ◉ 00:00")
             && row(&wide, 14).starts_with("│   |◀   ❚❚ Pause   ▶|  ")
-            && row(&wide, 14).contains("vol ━━━━━━━━━──────  60%  │"),
+            && row(&wide, 14).contains("vol ━━━━━━━━──────  60%    │"),
         "the time by termamp's name; the buttons and the volume on one row, at the bottom"
     );
     // Beside the player, the search over the playlist.
-    assert!(row(&wide, 2).contains("││  / search ") && row(&wide, 4).contains("╭ Playlist"));
-    // Every box has a rounded frame: the box you're in, in the focus colour.
-    assert!(row(&wide, 31).contains("╮╭ Top stations · 4 ─") && row(&wide, 38).ends_with("─╯"), "{wide}");
+    assert!(row(&wide, 2).contains("    │  / search ") && row(&wide, 4).contains("╭ Playlist"));
+    // Every box has a line on its left, curving into its title: the box you're in, in
+    // the focus colour.
+    assert!(row(&wide, 31).contains("  ╭ Top stations · 4") && !row(&wide, 38).contains('╯'), "{wide}");
     let buffer = render(&mut state, 132, 40);
     let edge = &buffer[(44, 31)];
     assert_eq!((edge.symbol(), edge.fg), ("╭", state.theme.border_focus));
     // Where you came from: a dim bar on the Library's row that opened the stations. A box
     // you haven't been in has none.
-    let bar = &buffer[(1, 34)];
+    let bar = &buffer[(1, 35)];
     assert_eq!((bar.symbol(), bar.fg), ("▌", state.theme.dim), "{wide}");
-    assert!(row(&wide, 34).starts_with("│▌ ▲ Top stations") && row(&wide, 17).starts_with("│  ☆ ▶ Berlin Jazz"));
+    assert!(row(&wide, 35).starts_with("│▌ ▲ Top stations") && row(&wide, 18).starts_with("│  ☆ ▶ Berlin Jazz"));
     // Typing a search: its box is the one you're in.
     state.on_key(key(KeyCode::Char('/')), Instant::now());
     let buffer = render(&mut state, 132, 40);
     let typing = text_of(&buffer);
     let colour = |(x, y): (u16, u16)| buffer[(x, y)].fg;
-    let (search, top) = (find(&typing, "╮╭─"), find(&typing, "╭ Top stations"));
-    assert_eq!(search.1, 1, "{typing}");
+    let (search, top) = (find(&typing, "│  / "), find(&typing, "╭ Top stations"));
+    assert_eq!(search.1, 2, "{typing}");
     let t = &state.theme;
-    assert_eq!((colour((search.0 + 1, 1)), colour(top)), (t.border_focus, t.border_faint), "{typing}");
+    assert_eq!((colour(search), colour(top)), (t.border_focus, t.border_faint), "{typing}");
     state.on_key(key(KeyCode::Esc), Instant::now());
 
     // Wide bars: as many rows, across the player, which stays the same height.
@@ -579,11 +593,11 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     let narrow = screen(&mut state, 50, 60);
     println!("{narrow}");
     assert!(
-        blank(&narrow, 2) && row(&narrow, 23).starts_with("╰─") && row(&narrow, 25).contains("/ search"),
+        blank(&narrow, 2) && unlined(&narrow, 23) && row(&narrow, 25).contains("/ search"),
         "the player, then the search's box"
     );
     assert!(row(&narrow, 27).contains("Playlist") && narrow.contains("Press f on a station"), "{narrow}");
-    assert!(row(&narrow, 46).starts_with("╰─") && row(&narrow, 47).contains("Top stations"), "{narrow}");
+    assert!(unlined(&narrow, 46) && row(&narrow, 47).contains("Top stations"), "{narrow}");
     for needle in ["☆ ", "00:00", "DE", "♪ Clinic - Energies", "MP3 · 90 kbps", "❚❚ Pause", "vol ━"] {
         assert!(narrow.contains(needle), "{needle}");
     }
@@ -600,12 +614,12 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     // Short and wide: no middle row, and the main row and the lists share the window
     // evenly.
     let low = screen(&mut state, 132, 30);
-    assert!(row(&low, 14).starts_with("╰─") && row(&low, 15).contains("Library"), "{low}");
+    assert!(unlined(&low, 14) && row(&low, 15).contains("Library"), "{low}");
     assert!(!low.contains("Played"), "{low}");
     // Very short and wide: the player and the playlist take it all, side by side.
     state.map_style = MapStyle::Globe;
     let tiny = screen(&mut state, 132, 29);
-    assert!(row(&tiny, 27).starts_with("╰─") && row(&tiny, 27).ends_with("─╯"), "{tiny}");
+    assert!(unlined(&tiny, 27) && row(&tiny, 26).starts_with("│"), "{tiny}");
     assert!(tiny.contains("╭ Playlist") && !tiny.contains("╭ Library") && state.hits.map.is_empty(), "{tiny}");
     // Empty, the playlist doesn't send you to the Library that isn't there; taller, it does.
     assert!(state.boxes[MINE].empty.contains("make the window taller"), "{}", state.boxes[MINE].empty);
@@ -656,20 +670,21 @@ fn clicking_the_playing_song_looks_it_up() {
 fn the_lists_follow_the_six_column_grid() {
     let mut state = framed_everywhere(browsing());
     let now = Instant::now();
+    // Where each box starts: its top corner.
     let corners = |text: &str| -> Vec<usize> {
         let border = text.lines().find(|line| line.contains("╭ Library")).unwrap_or_default();
-        border.chars().enumerate().filter(|(_, ch)| matches!(ch, '╮' | '┓')).map(|(x, _)| x).collect()
+        border.chars().enumerate().filter(|(_, ch)| *ch == '╭').map(|(x, _)| x).collect()
     };
     // The Library two sixths (and never too narrow for its labels), the rest four.
-    assert_eq!(corners(&screen(&mut state, 132, 40)), [43, 131]);
+    assert_eq!(corners(&screen(&mut state, 132, 40)), [0, 44]);
     let narrow_library = screen(&mut state, 100, 40);
-    assert_eq!(corners(&narrow_library)[0], 32, "two sixths of 100");
+    assert_eq!(corners(&narrow_library)[1], 33, "two sixths of 100");
     assert!(narrow_library.contains("▲ Top stations") && narrow_library.contains("⚑ Countries"));
     // Genres, then a genre: two sixths each, and the rest.
     for code in [KeyCode::Char('a'), KeyCode::Up, KeyCode::Up, KeyCode::Char('l'), KeyCode::Down] {
         state.on_key(key(code), now);
     }
-    assert_eq!(corners(&screen(&mut state, 132, 40)), [43, 87, 131]);
+    assert_eq!(corners(&screen(&mut state, 132, 40)), [0, 44, 88]);
 }
 
 #[test]
@@ -714,9 +729,9 @@ fn the_globe_turns_to_the_station() {
     let text = screen(&mut state, 132, 44);
     println!("{text}");
     let map = state.hits.map;
-    assert_eq!((map.width, map.height), (16, 8), "square, in braille cells, two columns' room either side");
+    assert_eq!((map.width, map.height), (14, 7), "square, in braille cells, room either side");
     let boxed = 132 - (132 + 3) / 6; // the globe's box: the last sixth
-    assert_eq!(map.x + map.width / 2, boxed + (132 - boxed) / 2, "in the middle of its box");
+    assert!((map.x + map.width / 2).abs_diff(boxed + (132 - boxed) / 2) <= 1, "in the middle of its box");
     let cut = |text: &str, y: u16, x: u16, width: u16| -> String {
         text.lines()
             .nth(usize::from(y))
@@ -892,7 +907,12 @@ fn welcomes_you_before_anything_plays() {
         "Play, for the last station: {controls}"
     );
 
-    assert_eq!(play_command(&click(&mut state, find(&text, "1 Onda"), now)), Some("Onda Libera FM"));
+    // The cursor on the station played last; a click on another selects it, a second
+    // plays it.
+    assert_eq!(state.selected_station().map(|s| s.name.as_str()), Some("Radio Paradise"));
+    assert_eq!(play_command(&click(&mut state, find(&text, "1 Onda"), now)), None);
+    let later = now + Duration::from_secs(1);
+    assert_eq!(play_command(&click(&mut state, find(&text, "1 Onda"), later)), Some("Onda Libera FM"));
     state.now = None;
     let text = screen(&mut state, 122, 40);
     assert!(text.contains("▶ Play    Onda Libera FM"), "now the one played last");
@@ -1283,7 +1303,7 @@ fn a_very_narrow_window_gives_the_volume_a_row() {
         row > buttons && !text.lines().nth(usize::from(buttons)).unwrap().contains("vol"),
         "under the buttons, not beside them"
     );
-    let inner = 48 - 2 - 2 * panel_padding(48);
+    let inner = 48 - 1 - 2 * panel_padding(48);
     assert_eq!(state.hits.volume.width + VOLUME_LABEL, inner, "the player's whole width");
     // Any wider, half of a wide window too: beside the buttons.
     for width in [60, 100, 132] {

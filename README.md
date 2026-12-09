@@ -8,7 +8,7 @@ Free and open source, under the MIT licence. No account, no ads, no tracking.
 
 ## Features
 
-- **Your playlist first:** add any station to the playlist with `f`. `n` and `p` go through it from anywhere, like a radio's tuning buttons (in the playlist, `←` `→` too), and `1`–`9` play its first nine. termamp opens on it, beside the player.
+- **Your playlist first:** add any station to the playlist with `f`. `n` and `p` go through it from anywhere, like a radio's tuning buttons (in the playlist, `←` `→` too), and `1`–`9` play its first nine. termamp opens on it, beside the player, on the station you played last: Space plays it.
 - **Browse by genre and country** in Finder-style columns, in either order, with complete lists and counts.
 - **Instant search** by name, typos forgiven, or `#jazz` for a tag. The results show in the playlist's box until you clear the search.
 - **One entry per station,** with its best stream.
@@ -54,7 +54,7 @@ Options:
 | Enter                 | Play the station, or open the entry      |
 | ← → or h l, Backspace | Columns: forward, back                   |
 | n p                   | Next or previous of the playlist (in the playlist, ← → too) |
-| Space                 | Pause or play                            |
+| Space                 | Pause or play (before anything has played: the station you played last) |
 | /                     | Search; `#jazz` searches tags            |
 | f                     | Add to or remove from the playlist        |
 | 1 – 9                 | Play one of your first nine              |
@@ -76,7 +76,7 @@ The line at the bottom shows the keys of the box you're in, then `? help` for th
 
 The playlist (`favorites.json`), Recent, Played songs, Liked songs and settings are plain JSON files in `~/Library/Application Support/termamp/` on macOS and `~/.local/share/termamp/` on Linux. The station list is cached in `~/Library/Caches/termamp/` or `~/.cache/termamp/`.
 
-- **`config.toml`**, written with comments on the first start: your city, °C or °F, a 24- or 12-hour clock, and whether to fetch the weather.
+- **`config.toml`**, written with comments on the first start: your city, °C or °F, a 24- or 12-hour clock, whether to fetch the weather, and whether to play the station you played last as soon as termamp starts (`autoplay = true`).
 - **Your own themes:** a `.toml` file in the `themes` folder, starting from a built-in theme and changing any colours you list:
 
   ```toml

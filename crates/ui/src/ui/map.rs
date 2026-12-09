@@ -7,12 +7,12 @@ use super::*;
 /// wide, so at 2 it's round.
 pub(super) const GLOBE_ASPECT: u16 = 2;
 
-/// Room inside the player's border on each side: more in a wider box.
+/// Room inside the player's box on its right (see [`sides`]): more in a wider box.
 pub(super) fn panel_padding(width: u16) -> u16 {
     match width {
-        100.. => 4,
-        70.. => 3,
-        _ => 2,
+        100.. => 5,
+        70.. => 4,
+        _ => 3,
     }
 }
 
@@ -98,7 +98,7 @@ pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption
 /// The globe's box: the globe in the middle, and under it where the station is, the time
 /// there and the weather.
 pub(super) fn draw_map_box(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme) {
-    let block = framed(false, t).padding(Padding::horizontal(2));
+    let block = framed(false, t).padding(sides(3));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     let aspect = GLOBE_ASPECT;
