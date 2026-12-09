@@ -9,8 +9,8 @@
 
 /// Where the page is.
 pub const SESSION_PAGE: &str = "https://termamp.com/session";
-/// The theme the page wears when a link names none: termamp's own.
-pub const DEFAULT_THEME: &str = "phosphor";
+/// The theme termamp starts with, and the one the page wears when a link names none.
+pub const DEFAULT_THEME: &str = "classic";
 
 /// A link to the page with these stations, in this order, in `theme`'s colours (a
 /// built-in theme's name, lowercase). After the `#`: the theme's name and a dot, left
@@ -53,10 +53,11 @@ mod tests {
         let vinyl = "d1a54d2e-623e-4970-ab11-35f7b56c5ec3";
         let christmas = "595687e1-9fa0-49d7-8cb7-d6ed63f6d8b3";
         // The same as Python's base64.urlsafe_b64encode, without the padding.
-        assert_eq!(session_link("phosphor", [vinyl]), "https://termamp.com/session#0aVNLmI-SXCrETX3tWxeww");
+        assert_eq!(session_link("classic", [vinyl]), "https://termamp.com/session#0aVNLmI-SXCrETX3tWxeww");
+        assert_eq!(session_link("phosphor", [vinyl]), "https://termamp.com/session#phosphor.0aVNLmI-SXCrETX3tWxeww");
         assert_eq!(session_link("amber", [vinyl]), "https://termamp.com/session#amber.0aVNLmI-SXCrETX3tWxeww");
         assert_eq!(
-            session_link("phosphor", [vinyl, "not an id", christmas]),
+            session_link("classic", [vinyl, "not an id", christmas]),
             "https://termamp.com/session#0aVNLmI-SXCrETX3tWxew1lWh-GfoEnXjLfW7WP22LM",
             "in order, leaving out what isn't an ID"
         );

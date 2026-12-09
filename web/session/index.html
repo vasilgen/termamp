@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self'; connect-src https://*.api.radio-browser.info; img-src 'self' https: data:; media-src https: http: blob:; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#0d110e">
+<meta name="theme-color" content="#101018">
 <meta name="robots" content="noindex">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../style.css">
@@ -13,7 +13,7 @@
 <!--
   termamp's player for phones. The terminal app (press c) shows a QR code of a link to
   this page: https://termamp.com/session#amber.<stations>. After the #: the app's theme
-  and a dot (none for Phosphor), then the stations' radio-browser IDs, 16 bytes each in
+  and a dot (none for Classic), then the stations' radio-browser IDs, 16 bytes each in
   base64url (see crates/app/src/share.rs). Browsers never send that part to the server,
   so this page is the same file for everyone and nothing is stored anywhere. It looks the
   stations up on radio-browser.info and plays them here, in the browser. It looks like
@@ -75,7 +75,7 @@ let spinning = 0;
  *  still connecting, after it buffering. */
 let started = false;
 
-/** After the #: the theme's name and a dot, unless it's Phosphor; then the station IDs,
+/** After the #: the theme's name and a dot, unless it's Classic; then the station IDs,
  *  16 bytes each, in base64url. */
 function parse(fragment) {
   const [, theme = "", data] = /^#?(?:([a-z]+)\.)?(.*)$/.exec(fragment);
@@ -94,7 +94,7 @@ function parse(fragment) {
   return { theme, ids };
 }
 
-/** The theme's colours, from the stylesheet; a name it doesn't know leaves Phosphor's. */
+/** The theme's colours, from the stylesheet; a name it doesn't know leaves Classic's. */
 function wear(theme) {
   const root = document.documentElement;
   if (theme) root.dataset.theme = theme;

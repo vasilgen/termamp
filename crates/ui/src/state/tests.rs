@@ -396,28 +396,28 @@ fn remembers_theme_equalizer_and_volume() {
     let mut state = loaded();
     let now = Instant::now();
     let settings = Settings {
-        theme: Some("gruvbox".into()),
+        theme: Some("paper".into()),
         equalizer: equalizer::Style::Big,
         volume: Some(0.3),
         intro: Some(String::new()), // seen in this build: a test's
         ..Settings::default()
     };
     state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
-    assert_eq!(state.theme.name, "Gruvbox", "names match whatever the case");
+    assert_eq!(state.theme.name, "Paper", "names match whatever the case");
     assert_eq!(state.eq_style, equalizer::Style::Big);
 
     assert_eq!(state.on_key(key(KeyCode::Char('t')), now), vec![Command::SaveSettings]);
-    assert_eq!(state.theme.name, "Phosphor", "after the last theme comes the first");
+    assert_eq!(state.theme.name, "Classic", "after the last theme comes the first");
     state.on_key(key(KeyCode::Char('e')), now);
     let saved = state.settings();
     assert_eq!(
         (saved.theme.as_deref(), saved.equalizer, saved.volume),
-        (Some("Phosphor"), equalizer::Style::Led, Some(0.3))
+        (Some("Classic"), equalizer::Style::Led, Some(0.3))
     );
 
     let unknown = Settings { theme: Some("gone".into()), ..Settings::default() };
     state.apply_settings(&unknown, Palette::builtin(), Depth::TrueColor);
-    assert_eq!(state.theme.name, "Phosphor", "a theme that's gone falls back to the default");
+    assert_eq!(state.theme.name, "Classic", "a theme that's gone falls back to the default");
 }
 
 #[test]

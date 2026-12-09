@@ -23,7 +23,7 @@ use crate::browse::{Column, Context, Section, Sort, Source};
 use crate::equalizer::{self, Meter};
 use crate::globe::{MapStyle, Turn};
 use crate::settings::Settings;
-use crate::theme::{Depth, Palette, Theme};
+use crate::theme::{Depth, Palette, Theme, default_index};
 
 mod keys;
 mod library;
@@ -360,7 +360,7 @@ impl State {
             clock: Instant::now(),
             theme: Theme::default(),
             themes: Palette::builtin(),
-            theme_index: 0,
+            theme_index: default_index(&Palette::builtin()),
             depth: Depth::TrueColor,
             eq_style: equalizer::Style::default(),
             title_style: bigtext::Style::default(),
@@ -390,7 +390,7 @@ impl State {
             .theme
             .as_ref()
             .and_then(|name| self.themes.iter().position(|p| p.name.eq_ignore_ascii_case(name)))
-            .unwrap_or(0);
+            .unwrap_or_else(|| default_index(&self.themes));
         self.theme = Theme::new(&self.themes[self.theme_index], depth);
         self.eq_style = settings.equalizer;
         self.title_style = settings.title;

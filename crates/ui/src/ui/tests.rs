@@ -61,7 +61,7 @@ fn browsing() -> State {
 /// Boxes in the page's colour, so the app has no frame and the boxes reach its edges:
 /// the tests that measure the layout were written for that.
 fn framed_everywhere(mut state: State) -> State {
-    let mut phosphor = Palette::builtin().remove(0);
+    let mut phosphor = Palette::builtin().into_iter().find(|p| p.name == "Phosphor").unwrap();
     phosphor.panel = None;
     state.theme = Theme::new(&phosphor, Depth::TrueColor);
     state
@@ -391,7 +391,10 @@ fn the_panel_buttons_act_on_the_station_playing() {
 fn a_falling_bar_leaves_an_afterglow() {
     let mut state = browsing();
     playing(&mut state);
-    let settings = Settings { equalizer: equalizer::Style::Big, intro: Some(String::new()), ..Settings::default() };
+    // Phosphor: an equalizer in shades of one colour, so brightness tells the glow.
+    let theme = Some("Phosphor".into());
+    let settings =
+        Settings { theme, equalizer: equalizer::Style::Big, intro: Some(String::new()), ..Settings::default() };
     state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
     render(&mut state, 130, 40);
     let bars = state.eq_bars;
@@ -1379,7 +1382,7 @@ fn picks_stations_from_the_playlist_for_a_qr_code() {
     let id = |n: usize| format!("d1a54d2e-623e-4970-ab11-{n:012}");
     let link = |numbers: &[usize]| {
         let ids: Vec<String> = numbers.iter().map(|&n| id(n)).collect();
-        termamp_app::share::session_link("phosphor", ids.iter().map(String::as_str))
+        termamp_app::share::session_link("classic", ids.iter().map(String::as_str)) // the theme you start with
     };
 
     // An empty playlist: nothing to share.

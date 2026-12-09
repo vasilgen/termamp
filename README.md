@@ -18,7 +18,7 @@ Free and open source, under the MIT licence. No account, no ads, no tracking.
 - **Take it with you:** press `c` for a QR code of your playlist's first five stations, and tick the ones you want instead. Scan it with your phone's camera and they play on your phone, at [termamp.com](https://termamp.com), in your theme's colours. No account and nothing stored: the stations travel inside the link.
 - **More like this:** stations that share the playing station's genres and tags. The list stays while you try them; `r` brings a new one.
 - **The mouse for everything:** whatever can be clicked lights up under the pointer.
-- **Themes:** Phosphor, Amber, Classic, Paper, Catppuccin and Gruvbox, or your own.
+- **Themes:** Classic (the default), Amber, Phosphor, Catppuccin, Gruvbox and Paper (light), or your own.
 - **Fits any window:** wide, narrow or short; smaller windows show fewer boxes, and a very short one (under 30 rows) just the player and your stations.
 - **A short introduction** on the first start (and after each update), with the few keys you need.
 - **Plays nearly everything:** MP3 and AAC in pure Rust; AAC+, HLS, Opus and the rest through ffmpeg. If ffmpeg isn't installed, termamp downloads a checked copy the first time a station needs it.

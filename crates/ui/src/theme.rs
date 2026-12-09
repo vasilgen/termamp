@@ -1,5 +1,5 @@
-//! Colours. The default is phosphor green on near-black, a nod to Winamp and old
-//! green-screen terminals. The built-in themes are TOML files in `assets/themes/`, the
+//! Colours. The default, Classic, is a 90s desktop player: green text on black, a nod
+//! to Winamp. The built-in themes are TOML files in `assets/themes/`, the
 //! same kind you can write yourself, and terminals with only 256 colours get the
 //! nearest match.
 
@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 use anyhow::{Context, Result, bail};
 use ratatui::style::Color;
 use serde::{Deserialize, Deserializer};
+use termamp_app::share::DEFAULT_THEME;
 
 /// Red, green, blue. Written `"#rrggbb"` in theme files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -61,16 +62,25 @@ impl Depth {
     }
 }
 
-/// The built-in themes, by the name a theme file's `base` uses. Phosphor comes first:
-/// it's the default, and the base of themes that don't name one.
+/// The built-in themes, by the name a theme file's `base` uses, in the order `t` goes
+/// through them: the light one last.
 const BUILT_IN: [(&str, &str); 6] = [
-    ("phosphor", include_str!("../assets/themes/phosphor.toml")),
-    ("amber", include_str!("../assets/themes/amber.toml")),
     ("classic", include_str!("../assets/themes/classic.toml")),
-    ("paper", include_str!("../assets/themes/paper.toml")),
+    ("amber", include_str!("../assets/themes/amber.toml")),
+    ("phosphor", include_str!("../assets/themes/phosphor.toml")),
     ("catppuccin", include_str!("../assets/themes/catppuccin.toml")),
     ("gruvbox", include_str!("../assets/themes/gruvbox.toml")),
+    ("paper", include_str!("../assets/themes/paper.toml")),
 ];
+
+/// The base of a theme file that names none: Phosphor's file sets every colour.
+const BASE: &str = "phosphor";
+
+/// Where Classic, the theme you start with, is among `themes` (the phone's page wears it
+/// too when a link names none).
+pub fn default_index(themes: &[Palette]) -> usize {
+    themes.iter().position(|p| p.name.eq_ignore_ascii_case(DEFAULT_THEME)).unwrap_or(0)
+}
 
 /// The colours of one theme, as written in its file (`assets/themes/phosphor.toml` says
 /// what each one is for). [`Theme`] is the same, ready to draw with.
@@ -136,17 +146,13 @@ impl Palette {
         if !theme.contains_key("name") {
             bail!("a theme needs a name");
         }
-        let (base_name, base) = match theme.remove("base") {
-            None => BUILT_IN[0],
-            Some(base) => {
-                let base = base.as_str().unwrap_or_default();
-                BUILT_IN
-                    .iter()
-                    .find(|(name, _)| name.eq_ignore_ascii_case(base))
-                    .copied()
-                    .with_context(|| format!("there's no built-in theme called {base:?}"))?
-            }
-        };
+        let base = theme.remove("base");
+        let base = base.as_ref().map_or(Some(BASE), toml::Value::as_str).unwrap_or_default();
+        let (base_name, base) = BUILT_IN
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(base))
+            .copied()
+            .with_context(|| format!("there's no built-in theme called {base:?}"))?;
         let mut palette: toml::Table = base.parse()?;
         // A background of your own, with no panel colour: flat boxes, not the base's.
         if theme.contains_key("background") && !theme.contains_key("panel") {
@@ -377,7 +383,8 @@ fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
 
 impl Default for Theme {
     fn default() -> Self {
-        Self::new(&Palette::builtin()[0], Depth::TrueColor)
+        let themes = Palette::builtin();
+        Self::new(&themes[default_index(&themes)], Depth::TrueColor)
     }
 }
 
@@ -414,7 +421,8 @@ mod tests {
     #[test]
     fn has_six_built_in_themes() {
         let names: Vec<_> = Palette::builtin().into_iter().map(|p| p.name).collect();
-        assert_eq!(names, ["Phosphor", "Amber", "Classic", "Paper", "Catppuccin", "Gruvbox"]);
+        assert_eq!(names, ["Classic", "Amber", "Phosphor", "Catppuccin", "Gruvbox", "Paper"], "the light one last");
+        assert_eq!(names[default_index(&Palette::builtin())], "Classic", "the one you start with");
         for ((key, _), name) in BUILT_IN.iter().zip(&names) {
             assert!(key.eq_ignore_ascii_case(name), "{key} is called {name}");
         }
@@ -487,12 +495,12 @@ mod tests {
 
     #[test]
     fn the_web_player_wears_the_same_colours() {
-        // termamp.com's stylesheet: Phosphor in `:root`, each other theme in its own block.
+        // termamp.com's stylesheet: the default in `:root`, each other theme in its own block.
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/style.css");
         let css = std::fs::read_to_string(path).expect("web/style.css");
         for p in Palette::builtin() {
             let selector =
-                if p.base == "phosphor" { ":root {".to_string() } else { format!("[data-theme=\"{}\"] {{", p.base) };
+                if p.base == DEFAULT_THEME { ":root {".to_string() } else { format!("[data-theme=\"{}\"] {{", p.base) };
             let block = css.split_once(&selector).map(|(_, rest)| rest.split('}').next().unwrap_or_default());
             let block = block.unwrap_or_else(|| panic!("no {selector} in style.css"));
             let colour = |name: &str| {

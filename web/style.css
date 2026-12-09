@@ -5,20 +5,20 @@
    screens get the @media (min-width: 640px) parts. */
 
 /* The colours: termamp's six themes, as in its theme files (crates/ui/assets/themes/; a
-   test in crates/ui/src/theme.rs keeps them the same). Phosphor is the default. The
-   player's link can name another, which the page sets as data-theme. */
+   test in crates/ui/src/theme.rs keeps them the same), in the app's order. Classic is
+   the default. The player's link can name another, which the page sets as data-theme. */
 :root {
   color-scheme: dark;
-  --page: #0d110e;
-  --box: #0b0f0c;
-  --text: #e2efe5;
-  --weak: #80a389;
-  --accent: #39ff78;
-  --on-accent: #04180a;
-  --line: #264e32;
-  --focus: #28aa5a;
-  --selection: #123a20;
-  --warn: #f0c85a;
+  --page: #101018;
+  --box: #0e0e16;
+  --text: #c8ccd6;
+  --weak: #8d91a2;
+  --accent: #00e828;
+  --on-accent: #000000;
+  --line: #3e4054;
+  --focus: #9698ac;
+  --selection: #101c78;
+  --warn: #ffc800;
 }
 [data-theme="amber"] {
   --page: #120e0a;
@@ -32,30 +32,17 @@
   --selection: #3e2a08;
   --warn: #ffd678;
 }
-[data-theme="classic"] {
-  --page: #101018;
-  --box: #0e0e16;
-  --text: #c8ccd6;
-  --weak: #8d91a2;
-  --accent: #00e828;
-  --on-accent: #000000;
-  --line: #3e4054;
-  --focus: #9698ac;
-  --selection: #101c78;
-  --warn: #ffc800;
-}
-[data-theme="paper"] {
-  color-scheme: light;
-  --page: #dee0dd;
-  --box: #dcdedb;
-  --text: #262e28;
-  --weak: #525c53;
-  --accent: #0f6730;
-  --on-accent: #f6f3ea;
-  --line: #b4bab2;
-  --focus: #356f47;
-  --selection: #c4dcc9;
-  --warn: #7b5000;
+[data-theme="phosphor"] {
+  --page: #0d110e;
+  --box: #0b0f0c;
+  --text: #e2efe5;
+  --weak: #80a389;
+  --accent: #39ff78;
+  --on-accent: #04180a;
+  --line: #264e32;
+  --focus: #28aa5a;
+  --selection: #123a20;
+  --warn: #f0c85a;
 }
 [data-theme="catppuccin"] {
   --page: #1a1a27;
@@ -81,6 +68,20 @@
   --selection: #3c3836;
   --warn: #fe8019;
 }
+[data-theme="paper"] {
+  color-scheme: light;
+  --page: #dee0dd;
+  --box: #dcdedb;
+  --text: #262e28;
+  --weak: #525c53;
+  --accent: #0f6730;
+  --on-accent: #f6f3ea;
+  --line: #b4bab2;
+  --focus: #356f47;
+  --selection: #c4dcc9;
+  --warn: #7b5000;
+}
+
 /* Worked out from those, as termamp does. */
 :root {
   --stripe: color-mix(in srgb, var(--box) 96%, var(--text));
@@ -186,6 +187,8 @@ main.player {
   width: 48px; height: 48px; background: var(--faint); color: var(--weak); font-size: 16px; font-weight: 700;
 }
 .logo img { width: 100%; height: 100%; object-fit: contain; }
+/* A logo shows on the row or the player's own colour: the cell's shade is for initials. */
+.logo:has(img) { background: none; }
 
 /* The player: the logo, the name, play or pause, and a line only when something's wrong.
    Its title, in the top border, says what's happening, with a spinner while it connects. */

@@ -143,7 +143,7 @@ The code is drawn in the theme's colours: the box colour and the text colour, th
 
 There's no server of ours behind it, and nothing is stored. Here's how:
 
-1. **The link carries the stations.** `share.rs` writes your theme's name and a dot after a `#` (none for Phosphor, the default), then each station's radio-browser ID (16 bytes) one after the other, in base64url: `https://termamp.com/session#amber.0aVNLmI-SXCrETX3tWxeww`. That's 22 characters a station. A theme of your own sends the built-in theme it starts from.
+1. **The link carries the stations.** `share.rs` writes your theme's name and a dot after a `#` (none for Classic, the default), then each station's radio-browser ID (16 bytes) one after the other, in base64url: `https://termamp.com/session#amber.0aVNLmI-SXCrETX3tWxeww`. That's 22 characters a station. A theme of your own sends the built-in theme it starts from.
 2. **The server never sees them.** Browsers keep the part after `#` to themselves. So termamp.com only hands out one fixed file, `web/session/index.html`, the same for everyone.
 3. **The page does the rest, on the phone.** Its script reads the theme and the IDs after the `#` (the first five), looks the stations up on radio-browser.info (which allows web pages to ask), and plays them with the browser's own audio player. The logos come from the stations' own sites, over https only.
 
@@ -158,7 +158,7 @@ The whole website is the `web/` folder:
 
 - `index.html`: the home page, termamp.com. Plain HTML, no script.
 - `session/index.html`: the phone player, termamp.com/session. HTML with its script inside.
-- `style.css`: the look both pages share, like termamp's: one monospace font, boxes with their title in the top border, and termamp's six themes, Phosphor first. A test in `theme.rs` checks that their colours match the theme files.
+- `style.css`: the look both pages share, like termamp's: one monospace font, boxes with their title in the top border, and termamp's six themes in the app's order, Classic, the default, first. A test in `theme.rs` checks that their colours match the theme files.
 - `favicon.svg`: the icon in the browser tab.
 
 There's no framework and no build step: what's in the folder is what's published. On every push to `main` that changes `web/`, GitHub Actions publishes it on GitHub Pages (`.github/workflows/pages.yml`).
@@ -193,7 +193,7 @@ Tests live at the bottom of the file they test, in a `#[cfg(test)] mod tests` bl
 
 - **Change what a key does:** `State::on_key` in `state/keys.rs`.
 - **Change how something looks:** the matching `draw_…` function in `ui/`, and the colours in `theme.rs`.
-- **Add a theme:** a TOML file. Copy one from `crates/ui/assets/themes/` (`phosphor.toml` says what each colour is for). To build it in, add it to `BUILT_IN` in `theme.rs`.
+- **Add a theme:** a TOML file. Copy one from `crates/ui/assets/themes/` (`phosphor.toml` says what each colour is for). To build it in, add it to `BUILT_IN` in `theme.rs`, in the order `t` goes through them (the light one last). Classic is the one you start with (`default_index`); a theme file without a `base` starts from Phosphor, whose file sets every colour.
 - **Change what gets saved:** `crates/app/src/files.rs`.
 - **Change how a station plays:** `crates/audio/src/engine.rs`.
 - **Change what's in a list:** `crates/ui/src/browse.rs`, and the station list in `crates/core/src/index.rs`.
