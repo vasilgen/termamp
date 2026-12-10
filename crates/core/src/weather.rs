@@ -25,10 +25,26 @@ pub enum Units {
     Fahrenheit,
 }
 
+impl Units {
+    pub fn label(self) -> &'static str {
+        match self {
+            Units::Celsius => "°C",
+            Units::Fahrenheit => "°F",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Units::Celsius => Units::Fahrenheit,
+            Units::Fahrenheit => Units::Celsius,
+        }
+    }
+}
+
 /// The weather somewhere, right now.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Weather {
-    /// In the units asked for.
+    /// In °C.
     pub temperature: f64,
     /// WMO weather code (see [`Weather::describe`]).
     pub code: u8,
@@ -65,9 +81,13 @@ impl Weather {
     }
 
     /// `"6° cloudy"`, `"−3° snow"` (with a real minus sign).
-    pub fn short(&self) -> String {
+    pub fn short(&self, units: Units) -> String {
+        let temperature = match units {
+            Units::Celsius => self.temperature,
+            Units::Fahrenheit => self.temperature * 1.8 + 32.0,
+        };
         // Round half away from zero; -0.4 is "0°", never "−0°".
-        let degrees = self.temperature.round() as i64;
+        let degrees = temperature.round() as i64;
         let sign = if degrees < 0 { "−" } else { "" };
         let text = format!("{sign}{}° {}", degrees.abs(), self.describe());
         text.trim_end().to_string()
@@ -87,17 +107,13 @@ pub struct Place {
 }
 
 /// Query parameters for [`FORECAST_URL`].
-pub fn forecast_params(latitude: f64, longitude: f64, units: Units) -> Vec<(&'static str, String)> {
-    let mut params = vec![
+pub fn forecast_params(latitude: f64, longitude: f64) -> Vec<(&'static str, String)> {
+    vec![
         ("latitude", format!("{latitude:.3}")),
         ("longitude", format!("{longitude:.3}")),
         ("current", "temperature_2m,weather_code".to_string()),
         ("timezone", "auto".to_string()),
-    ];
-    if units == Units::Fahrenheit {
-        params.push(("temperature_unit", "fahrenheit".to_string()));
-    }
-    params
+    ]
 }
 
 /// Query parameters for [`GEOCODING_URL`]: the best match only.
@@ -171,8 +187,8 @@ pub fn clock(unix: i64, utc_offset: i32, twelve_hour: bool) -> String {
 }
 
 /// The weather now at a place.
-pub fn fetch(latitude: f64, longitude: f64, units: Units) -> Result<Weather> {
-    parse_forecast(&get(FORECAST_URL, &forecast_params(latitude, longitude, units))?)
+pub fn fetch(latitude: f64, longitude: f64) -> Result<Weather> {
+    parse_forecast(&get(FORECAST_URL, &forecast_params(latitude, longitude))?)
 }
 
 /// Where a city is. None if Open-Meteo doesn't know the name.
@@ -195,8 +211,9 @@ mod tests {
             "current":{"time":"2026-12-04T08:15","interval":900,"temperature_2m":-0.4,"weather_code":51}}"#;
         let weather = parse_forecast(json).unwrap();
         assert_eq!(weather.utc_offset, 3600);
-        assert_eq!(weather.short(), "0° drizzle", "no minus zero");
-        assert_eq!(Weather { temperature: -2.6, ..weather.clone() }.short(), "−3° drizzle");
+        assert_eq!(weather.short(Units::Celsius), "0° drizzle", "no minus zero");
+        assert_eq!(weather.short(Units::Fahrenheit), "31° drizzle");
+        assert_eq!(Weather { temperature: -2.6, ..weather.clone() }.short(Units::Celsius), "−3° drizzle");
         assert!(parse_forecast("{}").is_err());
     }
 

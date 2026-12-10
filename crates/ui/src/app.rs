@@ -72,7 +72,7 @@ impl App {
         problems.extend(config_problem);
         let timezone = jiff::tz::TimeZone::system();
         let timezone_city = timezone.iana_name().and_then(config::timezone_city);
-        let jobs = Jobs::new(&paths, config.units);
+        let jobs = Jobs::new(&paths);
 
         // An ffmpeg that's installed comes first, then one downloaded before.
         if engine.ffmpeg().is_none() {

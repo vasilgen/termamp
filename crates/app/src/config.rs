@@ -13,7 +13,7 @@ pub const EXAMPLE: &str = r#"# termamp: settings you change by hand. Read when t
 # app uses the city in your time zone's name (Europe/Sofia gives Sofia).
 # city = "Sofia"
 
-# "celsius" or "fahrenheit"
+# "celsius" or "fahrenheit", until you press w in the app: it remembers your choice.
 # units = "celsius"
 
 # "24h" or "12h"

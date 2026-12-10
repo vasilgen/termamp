@@ -61,7 +61,7 @@ pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption
         match state.places.weather_at(latitude, longitude) {
             Some(found) => {
                 time = Some(clock(state.now_unix, found.utc_offset, state.config.clock == Clock::H12).fg(t.text));
-                let short = found.short();
+                let short = found.short(state.units());
                 degrees = short.split(' ').next().map(|text| text.to_string().fg(t.text));
                 weather = Some(short.fg(t.text));
             }
@@ -101,15 +101,15 @@ pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption
 fn weather_lines(state: &mut State, t: &Theme, room: usize) -> Option<Vec<Line<'static>>> {
     let (latitude, longitude) = location(state)?;
     let found = state.places.weather_at(latitude, longitude)?;
-    let (code, short) = (found.code, found.short());
+    let (code, short) = (found.code, found.short(state.units()));
     let (degrees, words) = short.split_once(' ').unwrap_or((&short, ""));
     // The sun or the moon by where the sun is now, as the globe has it.
     let day = globe::is_day(globe::subsolar(state.now_unix), longitude, latitude);
     // Another station, or other weather: the picture moves again.
     let station = state.now.as_ref().map(|now| now.station.stationuuid.clone());
-    let same = |shown: &Showing| shown.station == station && (shown.code, shown.day) == (code, day);
+    let same = |shown: &Showing| shown.station == station && shown.text == short && shown.day == day;
     if !state.weather.as_ref().is_some_and(same) {
-        state.weather = Some(Showing { station, code, day, since: Instant::now() });
+        state.weather = Some(Showing { station, text: short.clone(), code, day, since: Instant::now() });
     }
     let picture = state.weather.as_ref().and_then(Showing::picture);
     state.hits.weather = picture;
@@ -165,7 +165,9 @@ pub(super) fn draw_map_box(frame: &mut Frame, area: Rect, state: &mut State, t: 
     let mut draw = |lines: Vec<Line>, y: u16| {
         let width = lines.iter().map(Line::width).max().unwrap_or_default() as u16;
         let at = Rect { x: words.x + words.width.saturating_sub(width) / 2, y, width, height: lines.len() as u16 };
-        frame.render_widget(Paragraph::new(lines), at.intersection(words));
+        let at = at.intersection(words);
+        frame.render_widget(Paragraph::new(lines), at);
+        at
     };
     let place = place_line(state, t, room, Caption::Place);
     let time = place_line(state, t, room, Caption::Time);
@@ -177,7 +179,8 @@ pub(super) fn draw_map_box(frame: &mut Frame, area: Rect, state: &mut State, t: 
         draw(vec![line], y);
     }
     if let Some(lines) = weather_lines(state, t, room) {
-        draw(lines, weather_at);
+        let at = draw(lines, weather_at);
+        state.hits.keys.push((at, KeyCode::Char('w')));
     }
 }
 

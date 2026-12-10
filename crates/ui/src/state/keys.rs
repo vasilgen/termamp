@@ -73,6 +73,7 @@ impl State {
             KeyCode::Char('T') => return self.cycle_title(),
             KeyCode::Char('t') => return self.cycle_theme(),
             KeyCode::Char('m') => return self.toggle_globe(),
+            KeyCode::Char('w') => return self.toggle_units(),
             KeyCode::Char('n' | '>') => return self.step(1),
             KeyCode::Char('p' | '<') => return self.step(-1),
             // The letters underlined in the boxes' titles (see `Source::key`).
@@ -147,6 +148,14 @@ impl State {
     pub(super) fn cycle_equalizer(&mut self) -> Vec<Command> {
         self.eq_style = self.eq_style.next();
         self.say(format!("Equalizer: {}. Press e to change.", self.eq_style.label()));
+        vec![Command::SaveSettings]
+    }
+
+    /// `w`, or a click on the weather: the temperature in °C or °F.
+    pub(super) fn toggle_units(&mut self) -> Vec<Command> {
+        let units = self.units().next();
+        self.units = Some(units);
+        self.say(format!("Weather: {}. Click it or press w to change.", units.label()));
         vec![Command::SaveSettings]
     }
 

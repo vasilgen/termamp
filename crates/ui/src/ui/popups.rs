@@ -372,7 +372,7 @@ pub(super) fn draw_help(frame: &mut Frame, state: &mut State, t: &Theme) {
         key("T", format!("title: {}", state.title_style.label())),
         key("m", format!("globe: {}", state.map_style.label())),
         key("t", format!("theme: {}", t.name)),
-        key("?", "this help".into()),
+        key("w", format!("weather: {}", state.units().label())),
         key("q", "quit".into()),
     ];
     let count = state.index.as_ref().map_or_else(

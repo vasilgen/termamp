@@ -773,6 +773,17 @@ fn the_globe_turns_to_the_station() {
     state.now_unix -= 9 * 3600; // noon in Tokyo
     assert_eq!(caption(&screen(&mut state, 132, 44)), ["Tokyo, JP", "12:00", "⠐⣠⣭⣄⠂  11°", "⠠⠙⣛⠋⠄  clear"]);
     state.now_unix += 9 * 3600;
+    // In °F: w, or a click on the weather, there and back.
+    assert_eq!(state.on_key(key(KeyCode::Char('w')), now), vec![Command::SaveSettings]);
+    let text = screen(&mut state, 132, 44);
+    assert_eq!(caption(&text)[2..], ["⢠⣾⠁    52°", "⠈⠻⠷⠖   clear"]);
+    let degrees = find(&text, "52°");
+    state.on_pointer(degrees.into());
+    assert!(matches!(state.hover(), Some(crate::state::Hover::Faint(area)) if area.height == 2));
+    state.pointer = None;
+    click(&mut state, degrees, now);
+    state.pointer = None;
+    assert_eq!(caption(&screen(&mut state, 132, 44)), night);
     // The screen's drawn again when the picture moves, for a while after the station
     // changes; then it rests.
     let ago = |millis| Instant::now().checked_sub(Duration::from_millis(millis)).unwrap();
@@ -795,6 +806,14 @@ fn the_globe_turns_to_the_station() {
     screen(&mut state, 132, 44);
     assert!(state.weather.as_ref().unwrap().since > long_ago, "another, there too: it moves again");
     state.now.as_mut().unwrap().station = tokyo_fm;
+    screen(&mut state, 132, 44);
+    for (temperature, code) in [(12.0, 0), (12.0, 3), (11.0, 0)] {
+        state.weather.as_mut().unwrap().since = long_ago;
+        let changed = Weather { temperature, code, utc_offset: 9 * 3600 };
+        state.places.on_weather(weather_key(35.68, 139.76), Ok(changed), now);
+        screen(&mut state, 132, 44);
+        assert!(state.weather.as_ref().unwrap().since > long_ago, "{temperature}°, code {code}: it moves again");
+    }
 
     // A station where you are shows where it is too.
     state.places.home = Some(Place {

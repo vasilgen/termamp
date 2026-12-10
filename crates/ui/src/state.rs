@@ -17,6 +17,7 @@ use termamp_app::places::Places;
 use termamp_audio::Event;
 use termamp_core::Station;
 use termamp_core::index::{Index, Location, StationRef, Streams};
+use termamp_core::weather::Units;
 
 use crate::bigtext;
 use crate::browse::{Column, Context, Section, Sort, Source};
@@ -302,6 +303,8 @@ pub struct State {
     /// How many bars the equalizer has room for, as last drawn.
     pub eq_bars: usize,
     pub map_style: MapStyle,
+    /// °C or °F, if you've chosen in the app (see [`State::units`]).
+    pub units: Option<Units>,
     /// The song `o` looks up, while the menu asking where is open.
     pub song_menu: Option<String>,
     /// The QR picker (`c`), while it's open: the stations to take to your phone.
@@ -372,6 +375,7 @@ impl State {
             eq_bars: 20,
             weather: None,
             map_style: MapStyle::default(),
+            units: None,
             song_menu: None,
             qr: None,
             globe: None,
@@ -400,6 +404,7 @@ impl State {
         self.eq_style = settings.equalizer;
         self.title_style = settings.title;
         self.map_style = settings.map;
+        self.units = settings.units;
         self.best_streams = settings.best_streams;
         self.intro = settings.intro.as_deref() != Some(self.build.as_str());
         if let Some(volume) = settings.volume {
@@ -421,8 +426,14 @@ impl State {
             volume: Some(self.volume),
             best_streams: self.best_streams,
             map: self.map_style,
+            units: self.units,
             intro: (!self.intro).then(|| self.build.clone()),
         }
+    }
+
+    /// °C or °F: what you chose with `w`, or else the config's.
+    pub fn units(&self) -> Units {
+        self.units.unwrap_or(self.config.units)
     }
 
     /// Whether a popup is open: keys and clicks go to it, and the rest is faded.

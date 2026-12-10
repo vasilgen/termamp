@@ -494,6 +494,13 @@ fn fetches_weather_for_you_and_the_station() {
     assert!(state.on_tick(much_later + Duration::from_secs(60)).iter().all(|c| *c != home));
     assert!(state.on_tick(much_later + WEATHER_RETRY).contains(&home));
 
+    // °C or °F: the config's, until you choose in the app.
+    assert_eq!(state.units(), Units::Celsius);
+    state.config.units = Units::Fahrenheit;
+    assert_eq!((state.units(), state.settings().units), (Units::Fahrenheit, None));
+    assert_eq!(state.on_key(key(KeyCode::Char('w')), start), vec![Command::SaveSettings]);
+    assert_eq!((state.units(), state.settings().units), (Units::Celsius, Some(Units::Celsius)));
+
     let off = Config { weather: false, ..Config::default() };
     let mut quiet = State::new(0.6, true, Vec::new(), Vec::new());
     quiet.apply_config(off, Some("Sofia".into()));

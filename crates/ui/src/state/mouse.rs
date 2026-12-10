@@ -30,9 +30,10 @@ impl State {
             .chain(self.hits.buttons.iter().map(|&(area, _)| area))
             .collect();
         if let Some(area) = smallest(clickable) {
-            return Some(Hover::Button(area));
+            // The weather is big: a faint bar.
+            return Some(if area.height > 1 { Hover::Faint(area) } else { Hover::Button(area) });
         }
-        // The volume, the equalizer and the name: a faint bar, as they're big.
+        // The volume, the equalizer and the name: a faint bar too.
         if let Some(area) =
             [self.hits.volume, self.hits.equalizer, self.hits.name].into_iter().find(|area| area.contains(at))
         {
@@ -79,7 +80,7 @@ impl State {
             self.help = false;
             let Some(code) = key else { return Vec::new() };
             let commands = self.on_key(KeyEvent::from(code), now);
-            if matches!(code, KeyCode::Char('e' | 'T' | 'M' | 't' | 's' | 'b')) {
+            if matches!(code, KeyCode::Char('e' | 'T' | 'm' | 'w' | 't' | 's' | 'b')) {
                 self.help = true;
             }
             return commands;

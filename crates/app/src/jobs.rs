@@ -13,7 +13,7 @@ use termamp_core::api::{self, Query};
 use termamp_core::genres::Genres;
 use termamp_core::index::{Index, load_saved};
 use termamp_core::town;
-use termamp_core::weather::{self, Place, Units, Weather};
+use termamp_core::weather::{self, Place, Weather};
 
 use crate::files::{self, Paths};
 use crate::places::{TownKey, WeatherKey};
@@ -76,13 +76,12 @@ pub struct Jobs {
     receiver: Receiver<Done>,
     home: PathBuf,
     ffmpeg: PathBuf,
-    units: Units,
 }
 
 impl Jobs {
-    pub fn new(paths: &Paths, units: Units) -> Self {
+    pub fn new(paths: &Paths) -> Self {
         let (sender, receiver) = mpsc::channel();
-        Self { sender, receiver, home: paths.home.clone(), ffmpeg: paths.ffmpeg.clone(), units }
+        Self { sender, receiver, home: paths.home.clone(), ffmpeg: paths.ffmpeg.clone() }
     }
 
     /// What has come back since the last call.
@@ -113,8 +112,7 @@ impl Jobs {
                 });
             }
             Job::FetchWeather { key, latitude, longitude } => {
-                let units = self.units;
-                thread::spawn(move || send(Done::Weather(key, error_text(weather::fetch(latitude, longitude, units)))));
+                thread::spawn(move || send(Done::Weather(key, error_text(weather::fetch(latitude, longitude)))));
             }
             Job::FindTown { key, latitude, longitude } => {
                 thread::spawn(move || send(Done::Town(key, error_text(town::find(latitude, longitude)))));

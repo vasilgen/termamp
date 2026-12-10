@@ -3,6 +3,7 @@
 //! [`termamp_app::files`]).
 
 use serde::{Deserialize, Serialize};
+use termamp_core::weather::Units;
 
 use crate::{bigtext, equalizer, globe};
 
@@ -15,6 +16,8 @@ pub struct Settings {
     /// Only the best stream of each station.
     pub best_streams: bool,
     pub map: globe::MapStyle,
+    /// °C or °F, once you've chosen in the app; before that, the config's.
+    pub units: Option<Units>,
     /// How the station's name is drawn.
     pub title: bigtext::Style,
     /// The build whose introduction was seen last: a new build shows it again (see
@@ -39,6 +42,7 @@ mod tests {
             volume: Some(0.4),
             best_streams: true,
             map: globe::MapStyle::Off,
+            units: Some(Units::Fahrenheit),
             title: bigtext::Style::Dots,
             intro: Some("1765000000".into()),
         };

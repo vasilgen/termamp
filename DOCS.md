@@ -100,8 +100,8 @@ This crate builds the `termamp` command.
 - `bigtext.rs`: the station's name in big letters, in three styles, all four rows tall: blocks, dots, and slim dots.
 - `equalizer.rs`: the equalizer's styles (thin bars, LED segments, off) and how its bars rise and fall, with the faint afterglow a falling bar leaves.
 - `globe.rs`: the globe: projecting places onto it, turning it smoothly, and where it's day or night. The coastlines are a data file, `assets/coastline.txt`.
-- `weather.rs`: the weather's little pictures under the globe, in braille dots. A picture moves for a few seconds when a station starts, then rests; the screen is drawn again only when its next frame is due.
-- `settings.rs`: what the app remembers between runs (theme, equalizer, volume…, and the build whose introduction you've seen).
+- `weather.rs`: the weather's little pictures under the globe, in braille dots. A picture moves for a few seconds when a station starts or the weather changes, then rests; the screen is drawn again only when its next frame is due.
+- `settings.rs`: what the app remembers between runs (theme, equalizer, volume, °C or °F…, and the build whose introduction you've seen).
 
 ## How a key press becomes sound
 

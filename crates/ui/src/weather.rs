@@ -8,11 +8,14 @@ use std::time::{Duration, Instant};
 const LOOPS: usize = 3;
 
 /// The picture on screen: the station and the weather it's for, and when it began to
-/// move. It moves again for another station, or when the weather changes.
+/// move. It moves again for another station, or when the weather changes: the temperature,
+/// the words, or day to night.
 #[derive(Debug)]
 pub struct Showing {
     /// The station's ID; None for your city, before anything plays.
     pub station: Option<String>,
+    /// The temperature and the words: `6° cloudy`.
+    pub text: String,
     pub code: u8,
     pub day: bool,
     pub since: Instant,

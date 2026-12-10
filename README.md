@@ -67,6 +67,7 @@ Options:
 | + −                   | Volume                                   |
 | e, T, t               | Equalizer, name style, theme             |
 | m                     | Globe on or off                          |
+| w                     | Weather in °C or °F                      |
 | ?                     | All the keys                             |
 | q                     | Quit                                     |
 
