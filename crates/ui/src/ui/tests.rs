@@ -749,23 +749,52 @@ fn the_globe_turns_to_the_station() {
     let corner: String = (map.y..map.bottom()).map(|y| cut(&text, y, map.x, map.width)).collect();
     assert!(corner.contains('●') && corner.chars().any(|ch| ('⠁'..='⣿').contains(&ch)), "{corner}");
 
-    // Under it, on two lines: the town and the country's code; the time there and the
-    // weather. The town is looked up from the station's coordinates, once.
+    // Under it, the town and the country's code, and the time there; at the bottom, under
+    // a line, the weather, on two lines, with its picture. The town is looked up
+    // from the station's coordinates, once.
     let caption = |text: &str| {
         let line = |y| cut(text, y, boxed, 132 - boxed).trim_matches(['│', ' ']).to_string();
-        format!("{} · {}", line(map.bottom() + 1), line(map.bottom() + 2))
+        let rule = (map.bottom()..44).find(|&y| line(y).starts_with("───")).expect("a line between");
+        [rule - 2, rule - 1, rule + 1, rule + 2].map(line)
     };
-    assert_eq!(caption(&text), "JP · …", "while they're fetched");
+    assert_eq!(caption(&text), ["JP", "…", "", ""], "while they're fetched");
     let tokyo = termamp_app::places::town_key(35.68, 139.76);
     let asked =
         |commands: Vec<Command>| commands.iter().any(|command| matches!(command, Command::Run(Job::FindTown { .. })));
     assert!(asked(state.on_tick(now)), "looks the town up");
     assert!(!asked(state.on_tick(now + Duration::from_secs(5))), "once");
     assert!(state.places.on_town(tokyo, Ok(Some("Tokyo".into())), now), "worth keeping");
-    let clear = Weather { temperature: 11.0, code: 0, is_day: false, utc_offset: 9 * 3600 };
+    let clear = Weather { temperature: 11.0, code: 0, utc_offset: 9 * 3600 };
     state.places.on_weather(weather_key(35.68, 139.76), Ok(clear), now);
     let text = screen(&mut state, 132, 44);
-    assert_eq!(caption(&text), "Tokyo, JP · 21:00 · 11° clear");
+    let night = ["Tokyo, JP", "21:00", "⢠⣾⠁    11°", "⠈⠻⠷⠖   clear"];
+    assert_eq!(caption(&text), night);
+    assert_eq!(state.hits.map, map, "the globe stays where it was");
+    state.now_unix -= 9 * 3600; // noon in Tokyo
+    assert_eq!(caption(&screen(&mut state, 132, 44)), ["Tokyo, JP", "12:00", "⠐⣠⣭⣄⠂  11°", "⠠⠙⣛⠋⠄  clear"]);
+    state.now_unix += 9 * 3600;
+    // The screen's drawn again when the picture moves, for a while after the station
+    // changes; then it rests.
+    let ago = |millis| Instant::now().checked_sub(Duration::from_millis(millis)).unwrap();
+    let due = |state: &mut State, millis| {
+        let weather = state.weather.as_mut().unwrap();
+        weather.since = ago(millis);
+        weather.picture() != state.hits.weather
+    };
+    screen(&mut state, 132, 44);
+    assert!(!due(&mut state, 100), "the moon");
+    assert!(due(&mut state, 1200), "a star by it");
+    let long_ago = ago(60_000);
+    state.weather.as_mut().unwrap().since = long_ago;
+    screen(&mut state, 132, 44);
+    assert_eq!(state.weather.as_ref().unwrap().since, long_ago, "the same station: it rests");
+    assert!(!due(&mut state, 61_000));
+    let tokyo_fm = state.now.as_ref().unwrap().station.clone();
+    let other = termamp_core::Station { stationuuid: "another".into(), ..(*tokyo_fm).clone() };
+    state.now.as_mut().unwrap().station = other.into();
+    screen(&mut state, 132, 44);
+    assert!(state.weather.as_ref().unwrap().since > long_ago, "another, there too: it moves again");
+    state.now.as_mut().unwrap().station = tokyo_fm;
 
     // A station where you are shows where it is too.
     state.places.home = Some(Place {
@@ -776,7 +805,7 @@ fn the_globe_turns_to_the_station() {
         longitude: 139.7,
     });
     state.local_offset = 9 * 3600;
-    assert_eq!(caption(&screen(&mut state, 132, 44)), "Tokyo, JP · 21:00 · 11° clear");
+    assert_eq!(caption(&screen(&mut state, 132, 44)), night);
     state.places.home = None;
     let first = state.globe.unwrap().target();
 
@@ -796,7 +825,7 @@ fn the_globe_turns_to_the_station() {
         "round, as big as its box allows: {globe:?}"
     );
     render(&mut state, 132, 30);
-    assert!(state.hits.map.height >= MAP_ROWS_MIN, "a short window gives up the padding for it");
+    assert!(state.hits.map.height >= MAP_ROWS_MIN, "a short window: {:?}", state.hits.map);
     state.on_key(key(KeyCode::Char('m')), now);
     render(&mut state, 132, 44);
     assert_eq!((state.map_style, state.hits.map), (MapStyle::Off, Rect::default()));
@@ -843,7 +872,7 @@ fn shows_the_time_and_weather_here_and_there() {
     let text = screen(&mut state, 100, 30);
     assert!(text.contains("Tokyo, JP · …"), "the region, until the town is found; while it's fetched");
 
-    let clear = Weather { temperature: 11.0, code: 0, is_day: false, utc_offset: 9 * 3600 };
+    let clear = Weather { temperature: 11.0, code: 0, utc_offset: 9 * 3600 };
     state.places.on_weather(weather_key(35.68, 139.76), Ok(clear), now);
     let text = screen(&mut state, 100, 30);
     println!("{text}");
@@ -870,7 +899,7 @@ fn shows_the_time_and_weather_here_and_there() {
         latitude: 42.7,
         longitude: 23.3,
     });
-    let cloudy = Weather { temperature: 6.4, code: 3, is_day: true, utc_offset: 7200 };
+    let cloudy = Weather { temperature: 6.4, code: 3, utc_offset: 7200 };
     state.places.on_weather(weather_key(42.7, 23.3), Ok(cloudy), now);
     let text = screen(&mut state, 100, 30);
     let header = text.lines().next().unwrap().trim_end();

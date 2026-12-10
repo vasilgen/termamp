@@ -24,6 +24,7 @@ use crate::equalizer::{self, Meter};
 use crate::globe::{MapStyle, Turn};
 use crate::settings::Settings;
 use crate::theme::{Depth, Palette, Theme, default_index};
+use crate::weather::{Picture, Showing};
 
 mod keys;
 mod library;
@@ -176,6 +177,8 @@ pub struct Hits {
     pub name: Rect,
     /// The globe.
     pub map: Rect,
+    /// The weather's picture under it.
+    pub weather: Option<Picture>,
     pub buttons: Vec<(Rect, Button)>,
     /// Keys that can be clicked, as if pressed: the hints at the bottom, the welcome's,
     /// "esc clears" in the search line.
@@ -307,6 +310,8 @@ pub struct State {
     pub globe: Option<Turn>,
 
     pub config: Config,
+    /// The weather's picture under the globe.
+    pub weather: Option<Showing>,
     /// Your city, the weather there and where the station playing is, and its town.
     pub places: Places,
     /// The last click on the equalizer: a double-click counts once.
@@ -365,6 +370,7 @@ impl State {
             title_style: bigtext::Style::default(),
             meter: Meter::default(),
             eq_bars: 20,
+            weather: None,
             map_style: MapStyle::default(),
             song_menu: None,
             qr: None,

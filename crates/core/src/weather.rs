@@ -32,7 +32,6 @@ pub struct Weather {
     pub temperature: f64,
     /// WMO weather code (see [`Weather::describe`]).
     pub code: u8,
-    pub is_day: bool,
     /// The place's offset from UTC in seconds, for its local time.
     pub utc_offset: i32,
 }
@@ -92,7 +91,7 @@ pub fn forecast_params(latitude: f64, longitude: f64, units: Units) -> Vec<(&'st
     let mut params = vec![
         ("latitude", format!("{latitude:.3}")),
         ("longitude", format!("{longitude:.3}")),
-        ("current", "temperature_2m,weather_code,is_day".to_string()),
+        ("current", "temperature_2m,weather_code".to_string()),
         ("timezone", "auto".to_string()),
     ];
     if units == Units::Fahrenheit {
@@ -116,8 +115,6 @@ struct ForecastReply {
 struct Current {
     temperature_2m: f64,
     weather_code: u8,
-    #[serde(default)]
-    is_day: u8,
 }
 
 pub fn parse_forecast(json: &str) -> Result<Weather> {
@@ -125,7 +122,6 @@ pub fn parse_forecast(json: &str) -> Result<Weather> {
     Ok(Weather {
         temperature: reply.current.temperature_2m,
         code: reply.current.weather_code,
-        is_day: reply.current.is_day == 1,
         utc_offset: reply.utc_offset_seconds,
     })
 }
@@ -196,12 +192,11 @@ mod tests {
     #[test]
     fn reads_the_weather() {
         let json = r#"{"latitude":52.5,"longitude":13.4,"utc_offset_seconds":3600,"timezone":"Europe/Berlin",
-            "current":{"time":"2026-12-04T08:15","interval":900,"temperature_2m":-0.4,"weather_code":51,"is_day":1}}"#;
+            "current":{"time":"2026-12-04T08:15","interval":900,"temperature_2m":-0.4,"weather_code":51}}"#;
         let weather = parse_forecast(json).unwrap();
         assert_eq!(weather.utc_offset, 3600);
         assert_eq!(weather.short(), "0° drizzle", "no minus zero");
         assert_eq!(Weather { temperature: -2.6, ..weather.clone() }.short(), "−3° drizzle");
-        assert!(weather.is_day);
         assert!(parse_forecast("{}").is_err());
     }
 

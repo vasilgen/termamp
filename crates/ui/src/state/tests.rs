@@ -473,7 +473,7 @@ fn fetches_weather_for_you_and_the_station() {
     let home = Command::Run(Job::FetchWeather { key: (427, 233), latitude: 42.7, longitude: 23.3 });
     assert_eq!(state.on_tick(start), vec![home.clone()]);
     assert!(state.on_tick(start).is_empty(), "already on its way");
-    let sunny = Weather { temperature: 6.0, code: 0, is_day: true, utc_offset: 7200 };
+    let sunny = Weather { temperature: 6.0, code: 0, utc_offset: 7200 };
     state.places.on_weather((427, 233), Ok(sunny.clone()), start);
     assert_eq!(state.places.weather_at(42.7, 23.3), Some(&sunny));
 

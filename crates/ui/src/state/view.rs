@@ -94,6 +94,8 @@ impl State {
                 matches!(now.playback, Playback::Connecting | Playback::Buffering | Playback::Reconnecting { .. })
             })
             || self.globe.is_some_and(|globe| globe.is_turning(Instant::now()))
+            // The weather's picture is due its next frame.
+            || (self.hits.weather.is_some() && self.hits.weather != self.weather.as_ref().and_then(Showing::picture))
     }
 
     /// True when the equalizer needs fresh levels: it's on, and music plays or the

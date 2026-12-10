@@ -67,6 +67,7 @@ use crate::state::{
     thousands,
 };
 use crate::theme::Theme;
+use crate::weather::Showing;
 
 mod hints;
 mod lists;
@@ -116,8 +117,8 @@ const ROOMY_FROM: u16 = 32;
 const TOP_ROW_FROM: u16 = 120;
 /// A player narrower than this puts the volume on a row of its own, under the buttons.
 const PLAYER_NARROW: u16 = 52;
-/// The least map worth drawing, in rows.
-const MAP_ROWS_MIN: u16 = 5;
+/// The globe's rows at the least: the blank row at the bottom of its box makes way first.
+const MAP_ROWS_MIN: u16 = 6;
 /// The volume bar's cells (each 5%), and the fewest it's drawn with.
 const VOLUME_BAR: u16 = 20;
 const VOLUME_MIN: u16 = 8;

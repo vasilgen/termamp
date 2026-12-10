@@ -57,7 +57,7 @@ pub(super) fn draw_tags(frame: &mut Frame, row: Rect, state: &mut State, t: &The
     // The place has what the first tag leaves, half the row at least; with no tags, all of it.
     let first = state.now.as_ref().and_then(|now| now.station.tag_list().next()).map(|tag| tag.width() as u16);
     let room = first.map_or(row.width, |first| row.width.saturating_sub(first + 3).max(row.width / 2));
-    if let Some(place) = with_place.then(|| place_line(state, t, usize::from(room), Caption::Both)).flatten() {
+    if let Some(place) = with_place.then(|| place_line(state, t, usize::from(room), Caption::All)).flatten() {
         let width = place.width() as u16;
         frame.render_widget(Paragraph::new(place), Rect { x: row.right() - width, width, ..row });
         row.width = row.width.saturating_sub(width + 3);

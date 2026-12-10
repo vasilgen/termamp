@@ -267,7 +267,7 @@ pub(super) fn draw_greeting(frame: &mut Frame, row: Rect, state: &State, t: &The
     };
     let left = Line::from(vec![greeting.fg(t.text).bold(), "   pick a station to start".fg(t.dim)]);
     let room = usize::from(row.width).saturating_sub(left.width() + 4);
-    if let Some(place) = with_place.then(|| place_line(state, t, room, Caption::Both)).flatten() {
+    if let Some(place) = with_place.then(|| place_line(state, t, room, Caption::All)).flatten() {
         let width = place.width() as u16;
         frame.render_widget(Paragraph::new(place), Rect { x: row.right() - width, width, ..row });
     }

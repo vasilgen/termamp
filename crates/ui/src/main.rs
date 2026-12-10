@@ -9,6 +9,7 @@ mod settings;
 mod state;
 mod theme;
 mod ui;
+mod weather;
 
 use std::io::stdout;
 

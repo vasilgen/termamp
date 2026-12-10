@@ -16,33 +16,34 @@ pub(super) fn panel_padding(width: u16) -> u16 {
     }
 }
 
+/// Which part of where the station is: all of it on one line, or the place or the time
+/// alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Caption {
+    All,
+    Place,
+    Time,
+}
+
+/// Where the station playing is, or your city before anything plays: its latitude and
+/// longitude.
+fn location(state: &State) -> Option<(f64, f64)> {
+    match &state.now {
+        Some(_) => state.playing_location().map(|place| (place.latitude, place.longitude)),
+        None => state.places.home.as_ref().map(|home| (home.latitude, home.longitude)),
+    }
+}
+
 /// `Munich, DE · 12:01 · 1° cloudy`: where the station playing is (its town, or its
 /// region, and its country's code), the time there and the weather; before anything
 /// plays, your city. In at most `room` columns: the weather's words go first, then the
 /// weather, the time and the town. `…` while the weather is on its way.
-/// Which part of where the station is: all of it on one line, or the place and the time
-/// and weather apart, for two.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Caption {
-    Both,
-    Place,
-    Weather,
-}
-
 pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption) -> Option<Line<'static>> {
-    let (name, code, location) = match &state.now {
-        Some(now) => (
-            state.playing_place_name(),
-            now.station.countrycode.trim().to_uppercase(),
-            state.playing_location().map(|place| (place.latitude, place.longitude, place.exact)),
-        ),
+    let (name, code) = match &state.now {
+        Some(now) => (state.playing_place_name(), now.station.countrycode.trim().to_uppercase()),
         None => {
             let home = state.places.home.as_ref()?;
-            (
-                Some(home.name.clone()),
-                home.country_code.trim().to_uppercase(),
-                Some((home.latitude, home.longitude, true)),
-            )
+            (Some(home.name.clone()), home.country_code.trim().to_uppercase())
         }
     };
     let place = |with_name: bool| {
@@ -55,7 +56,7 @@ pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption
     };
     let (mut time, mut weather, mut degrees) = (None, None, None);
     if state.config.weather
-        && let Some((latitude, longitude, _)) = location
+        && let Some((latitude, longitude)) = location(state)
     {
         match state.places.weather_at(latitude, longitude) {
             Some(found) => {
@@ -69,7 +70,7 @@ pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption
         }
     }
     let variants = match caption {
-        Caption::Both => vec![
+        Caption::All => vec![
             [place(true), time.clone(), weather],
             [place(true), time.clone(), degrees],
             [place(true), time.clone(), None],
@@ -78,7 +79,7 @@ pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption
             [place(false), None, None],
         ],
         Caption::Place => vec![[place(true), None, None], [place(false), None, None]],
-        Caption::Weather => vec![[None, time.clone(), weather], [None, time.clone(), degrees], [None, time, None]],
+        Caption::Time => vec![[None, time, None]],
     };
     variants
         .into_iter()
@@ -95,8 +96,39 @@ pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption
         .find(|line| line.width() > 0 && line.width() <= room)
 }
 
-/// The globe's box: the globe in the middle, and under it where the station is, the time
-/// there and the weather.
+/// The weather where the station is, on two rows: its picture, and beside it the
+/// temperature and the words, if they fit in `room` columns.
+fn weather_lines(state: &mut State, t: &Theme, room: usize) -> Option<Vec<Line<'static>>> {
+    let (latitude, longitude) = location(state)?;
+    let found = state.places.weather_at(latitude, longitude)?;
+    let (code, short) = (found.code, found.short());
+    let (degrees, words) = short.split_once(' ').unwrap_or((&short, ""));
+    // The sun or the moon by where the sun is now, as the globe has it.
+    let day = globe::is_day(globe::subsolar(state.now_unix), longitude, latitude);
+    // Another station, or other weather: the picture moves again.
+    let station = state.now.as_ref().map(|now| now.station.stationuuid.clone());
+    let same = |shown: &Showing| shown.station == station && (shown.code, shown.day) == (code, day);
+    if !state.weather.as_ref().is_some_and(same) {
+        state.weather = Some(Showing { station, code, day, since: Instant::now() });
+    }
+    let picture = state.weather.as_ref().and_then(Showing::picture);
+    state.hits.weather = picture;
+    let line = |row: usize, words: &str| {
+        let picture = picture.map(|picture| {
+            let color = if picture.bright { t.accent } else { t.text };
+            format!("{}  ", picture.rows[row]).fg(color)
+        });
+        Line::from_iter(picture.into_iter().chain([words.to_string().fg(t.text)]))
+    };
+    let mut lines = vec![line(0, degrees), line(1, words)];
+    if lines[1].width() > room {
+        lines[1] = line(1, "");
+    }
+    Some(lines)
+}
+
+/// The globe's box: at the bottom, where the station is and the time there, and under a
+/// faint line the weather; the globe in the middle of what's left.
 pub(super) fn draw_map_box(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme) {
     let block = framed(false, t).padding(sides(3));
     let inner = block.inner(area);
@@ -105,35 +137,47 @@ pub(super) fn draw_map_box(frame: &mut Frame, area: Rect, state: &mut State, t: 
     if state.map_style == MapStyle::Off || inner.height < 2 {
         return;
     }
-    // Under the globe, where the station is, and on the next row the time and weather
-    // there; a blank row above them, and a row above and below everything, as room allows.
-    // The words may go a column into the globe's padding.
-    let words = Rect { x: area.x + 2, width: area.width.saturating_sub(4), ..inner };
-    let caption: Vec<Line> = [Caption::Place, Caption::Weather]
-        .into_iter()
-        .filter_map(|part| place_line(state, t, usize::from(words.width), part))
-        .collect();
-    let text = caption.len() as u16;
-    let room = inner.height.saturating_sub(text);
-    let gap = u16::from(room > MAP_ROWS_MIN);
-    let pads = if room >= MAP_ROWS_MIN + gap + 2 { 2 } else { 0 };
-    let rows = (room - gap).saturating_sub(pads).min(inner.width / aspect);
+    // From the bottom up: a blank row when the globe has one to spare, the weather's two
+    // rows, the line, the time, the place, and at least a blank row under the globe. The
+    // rows are kept while the weather's on its way, so nothing moves.
+    let widest = inner.width / aspect;
+    let (text, line) = if state.config.weather { (4, 1) } else { (1, 0) };
+    let room = inner.height.saturating_sub(text + line + 1);
+    let pad = u16::from(room > MAP_ROWS_MIN.min(widest));
+    let rows = (room - pad).min(widest);
     if rows == 0 {
         return;
     }
+    let bottom = inner.bottom() - pad;
+    let place_at = bottom - text - line;
     let width = rows * aspect;
-    let y = inner.y + (inner.height - (rows + gap + text)) / 2;
-    let map = Rect { x: inner.x + (inner.width - width) / 2, y, width, height: rows };
+    let map = Rect {
+        x: inner.x + (inner.width - width) / 2,
+        y: inner.y + (place_at - inner.y - rows) / 2,
+        width,
+        height: rows,
+    };
     draw_map(frame, map, state, t);
-    for (i, line) in caption.into_iter().enumerate() {
-        let width = line.width() as u16;
-        let at = Rect {
-            x: words.x + words.width.saturating_sub(width) / 2,
-            y: map.bottom() + gap + i as u16,
-            width,
-            height: 1,
-        };
-        frame.render_widget(Paragraph::new(line), at.intersection(words));
+    // The words may go a column into the globe's padding. Each line is in the middle, the
+    // weather's two as one.
+    let words = Rect { x: area.x + 2, width: area.width.saturating_sub(4), ..inner };
+    let room = usize::from(words.width);
+    let mut draw = |lines: Vec<Line>, y: u16| {
+        let width = lines.iter().map(Line::width).max().unwrap_or_default() as u16;
+        let at = Rect { x: words.x + words.width.saturating_sub(width) / 2, y, width, height: lines.len() as u16 };
+        frame.render_widget(Paragraph::new(lines), at.intersection(words));
+    };
+    let place = place_line(state, t, room, Caption::Place);
+    let time = place_line(state, t, room, Caption::Time);
+    let weather_at = bottom - 2;
+    if time.is_some() {
+        draw(vec![Line::from("─".repeat(room / 2).fg(t.border_faint))], weather_at - 1);
+    }
+    for (line, y) in place.into_iter().chain(time).zip(place_at..) {
+        draw(vec![line], y);
+    }
+    if let Some(lines) = weather_lines(state, t, room) {
+        draw(lines, weather_at);
     }
 }
 
