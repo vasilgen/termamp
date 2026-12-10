@@ -139,7 +139,7 @@ impl State {
         let title = song.title.clone();
         self.library.like(Song { at: self.now_unix, ..song });
         self.say(format!(
-            "♥ Liked “{title}”. v shows only the songs you liked; o looks it up on Spotify, YouTube or Apple Music."
+            "♥ Liked “{title}”. v shows only the songs you liked; o looks it up on Spotify, YouTube and others."
         ));
         self.refresh_liked();
         vec![Command::SaveLiked]
@@ -222,8 +222,8 @@ impl State {
         self.message = None;
     }
 
-    /// `o`: asks where to look the song up (Spotify, YouTube or Apple Music): the liked
-    /// song under the cursor, or the one playing.
+    /// `o`: asks where to look the song up (Spotify, YouTube and others): the liked song
+    /// under the cursor, or the one playing.
     pub(super) fn open_song_menu(&mut self) -> Vec<Command> {
         let title = match self.selected_song() {
             Some(song) => Some(song.title.clone()),
@@ -237,8 +237,8 @@ impl State {
         Vec::new()
     }
 
-    /// A key in the menu `o` opens: s, y or a looks the song up there; esc closes it.
-    /// Other keys do nothing while it's open.
+    /// A key in the menu `o` opens: a service's key looks the song up there; esc closes
+    /// it. Other keys do nothing while it's open.
     pub(super) fn on_song_menu_key(&mut self, key: KeyEvent) -> Vec<Command> {
         let service = match key.code {
             KeyCode::Char(ch) => Service::ALL.into_iter().find(|service| service.key() == ch.to_ascii_lowercase()),

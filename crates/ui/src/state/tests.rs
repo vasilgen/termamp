@@ -397,14 +397,14 @@ fn remembers_theme_equalizer_and_volume() {
     let now = Instant::now();
     let settings = Settings {
         theme: Some("paper".into()),
-        equalizer: equalizer::Style::Big,
+        equalizer: equalizer::Style::Led,
         volume: Some(0.3),
         intro: Some(String::new()), // seen in this build: a test's
         ..Settings::default()
     };
     state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
     assert_eq!(state.theme.name, "Paper", "names match whatever the case");
-    assert_eq!(state.eq_style, equalizer::Style::Big);
+    assert_eq!(state.eq_style, equalizer::Style::Led);
 
     assert_eq!(state.on_key(key(KeyCode::Char('t')), now), vec![Command::SaveSettings]);
     assert_eq!(state.theme.name, "Classic", "after the last theme comes the first");
@@ -412,7 +412,7 @@ fn remembers_theme_equalizer_and_volume() {
     let saved = state.settings();
     assert_eq!(
         (saved.theme.as_deref(), saved.equalizer, saved.volume),
-        (Some("Classic"), equalizer::Style::Led, Some(0.3))
+        (Some("Classic"), equalizer::Style::Off, Some(0.3))
     );
 
     let unknown = Settings { theme: Some("gone".into()), ..Settings::default() };
@@ -448,7 +448,6 @@ fn the_equalizer_runs_only_while_needed() {
     state.message = None;
     assert!(!state.is_animating(), "nothing moves: no redrawing");
     state.on_key(key(KeyCode::Enter), now);
-    state.on_key(key(KeyCode::Char('e')), now); // wide
     state.on_key(key(KeyCode::Char('e')), now); // led
     state.on_key(key(KeyCode::Char('e')), now); // off
     assert!(!state.wants_spectrum());

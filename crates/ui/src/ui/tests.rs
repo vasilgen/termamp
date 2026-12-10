@@ -262,12 +262,11 @@ fn highlights_search_matches() {
 }
 
 #[test]
-fn big_equalizer_help_and_themes() {
+fn equalizer_help_and_themes() {
     let mut state = browsing();
     playing(&mut state);
     let settings = Settings {
         theme: Some("classic".into()),
-        equalizer: equalizer::Style::Big,
         intro: Some(String::new()), // seen in this build: a test's
         ..Settings::default()
     };
@@ -280,26 +279,26 @@ fn big_equalizer_help_and_themes() {
     let buffer = render(&mut state, 130, 40);
     let text = text_of(&buffer);
     println!("{text}");
-    assert!(text.contains("██ ██"), "tall bars");
-    assert_eq!(buffer[(0, 0)].bg, Color::Rgb(16, 16, 24), "the classic theme paints its page");
-    // Led: the same bars, in lit segments.
-    state.eq_style = equalizer::Style::Led;
-    let text = screen(&mut state, 130, 40);
     let eq = state.hits.equalizer;
-    let rows: Vec<String> = text
-        .lines()
-        .skip(usize::from(eq.y))
-        .take(usize::from(eq.height))
-        .map(|row| row.chars().take(66).collect())
-        .collect();
-    assert!(rows.iter().all(|row| row.contains("▆▆ ▆▆") && !row.contains('█')), "lit or dim, every row: {rows:?}");
-    state.eq_style = equalizer::Style::Big;
+    let bottom: Vec<&str> = (eq.left()..eq.right()).map(|x| buffer[(x, eq.bottom() - 1)].symbol()).collect();
+    assert!(bottom.iter().all(|symbol| *symbol != " "), "side by side, across the whole width: {bottom:?}");
+    assert!(bottom.ends_with(&["█"; 8]), "tall bars: {bottom:?}");
+    assert_eq!(usize::from(eq.width), bars, "a column each");
+    assert_eq!(buffer[(0, 0)].bg, Color::Rgb(16, 16, 24), "the classic theme paints its page");
+    // Led: bars two columns wide, in lit segments.
+    state.eq_style = equalizer::Style::Led;
+    for width in 130..136 {
+        let buffer = render(&mut state, width, 40);
+        let eq = state.hits.equalizer;
+        assert!(eq.positions().all(|at| buffer[at].symbol() == "▆"), "lit or dim, every cell, {width} wide");
+    }
+    state.eq_style = equalizer::Style::Bar;
 
     state.on_key(key(KeyCode::Char('?')), Instant::now());
     let text = screen(&mut state, 130, 24);
     println!("{text}");
     assert!(text.contains("termamp · keys"));
-    assert!(text.contains("theme: Classic") && text.contains("equalizer: wide"));
+    assert!(text.contains("theme: Classic") && text.contains("equalizer: thin"));
 
     // 256-colour terminals get only indexed colours.
     state.apply_settings(&Settings::default(), Palette::builtin(), Depth::Ansi256);
@@ -393,8 +392,7 @@ fn a_falling_bar_leaves_an_afterglow() {
     playing(&mut state);
     // Phosphor: an equalizer in shades of one colour, so brightness tells the glow.
     let theme = Some("Phosphor".into());
-    let settings =
-        Settings { theme, equalizer: equalizer::Style::Big, intro: Some(String::new()), ..Settings::default() };
+    let settings = Settings { theme, intro: Some(String::new()), ..Settings::default() };
     state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
     render(&mut state, 130, 40);
     let bars = state.eq_bars;
@@ -431,19 +429,19 @@ fn clicking_the_equalizer_goes_through_its_styles() {
     };
     let at = eq(&mut state);
     click(&mut state, at, start);
-    assert_eq!(state.eq_style, equalizer::Style::Big);
+    assert_eq!(state.eq_style, equalizer::Style::Led);
     let at = eq(&mut state);
     click(&mut state, at, start + Duration::from_millis(100));
-    assert_eq!(state.eq_style, equalizer::Style::Big, "the second click of a double-click counts once");
-    // Then the next, as e does: off too, where its note is the button that brings it back.
-    for (i, style) in [equalizer::Style::Led, equalizer::Style::Off, equalizer::Style::Bar].into_iter().enumerate() {
+    assert_eq!(state.eq_style, equalizer::Style::Led, "the second click of a double-click counts once");
+    // Then the next, as e does: off too, where a click brings it back.
+    for (i, style) in [equalizer::Style::Off, equalizer::Style::Bar].into_iter().enumerate() {
         let at = eq(&mut state);
         click(&mut state, at, start + Duration::from_secs(1 + i as u64));
         assert_eq!(state.eq_style, style);
     }
 
-    // Wide bars in a short window: fewer rows, still there.
-    state.eq_style = equalizer::Style::Big;
+    // In a short window: fewer rows, still there.
+    state.eq_style = equalizer::Style::Led;
     for (width, height) in [(130, 20), (60, 20), (50, 60)] {
         render(&mut state, width, height);
         assert!(state.hits.equalizer.width > 0 && state.hits.equalizer.height > 0, "{width}×{height}");
@@ -576,19 +574,23 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     assert_eq!((colour(search), colour(top)), (t.border_focus, t.border_faint), "{typing}");
     state.on_key(key(KeyCode::Esc), Instant::now());
 
-    // Wide bars: as many rows, across the player, which stays the same height.
-    state.eq_style = equalizer::Style::Big;
-    let big = screen(&mut state, 132, 40);
-    println!("{big}");
+    // Led: as many rows, across the player, which stays the same height.
+    state.eq_style = equalizer::Style::Led;
+    let led = screen(&mut state, 132, 40);
+    println!("{led}");
     assert_eq!(state.hits.equalizer.height, EQ_ROWS);
-    assert!(state.hits.equalizer.width > 55 && row(&big, 31).starts_with("╭ Library"));
+    assert!(state.hits.equalizer.width > 55 && row(&led, 31).starts_with("╭ Library"));
 
-    // Off: a note where it was, which turns it back on.
+    // Off: a note where it was, and the whole place lights up and turns it back on.
+    let on = state.hits.equalizer;
     state.eq_style = equalizer::Style::Off;
     let off = screen(&mut state, 132, 40);
     assert!(off.contains("equalizer off · e or click to show"));
-    let note = (state.hits.equalizer.x, state.hits.equalizer.y);
-    click(&mut state, note, Instant::now());
+    assert_eq!(state.hits.equalizer, on, "nothing moved");
+    let corner = (on.right() - 1, on.bottom() - 1);
+    state.on_pointer(corner.into());
+    assert_eq!(state.hover(), Some(crate::state::Hover::Faint(on)));
+    click(&mut state, corner, Instant::now());
     assert_eq!(state.eq_style, equalizer::Style::Bar);
 
     // Tall and narrow: 2/2/1 too. The player two fifths, padded, the volume on a row of
@@ -966,6 +968,9 @@ fn likes_songs_with_a_click() {
     let menu = screen(&mut state, 130, 40);
     println!("{menu}");
     assert!(menu.contains("Look the song up on") && menu.contains("Clinic - Energies"), "{menu}");
+    for service in Service::ALL {
+        assert!(menu.contains(&format!("{} {}", service.key(), service.name())), "{menu}");
+    }
     let youtube = vec![Command::Run(Job::OpenSong { service: Service::YouTube, query: "Clinic Energies".into() })];
     assert_eq!(click(&mut state, find(&menu, "y YouTube"), now), youtube, "each service can be clicked");
     state.song_menu = Some("Clinic - Energies".into());

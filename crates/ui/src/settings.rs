@@ -35,7 +35,7 @@ mod tests {
         assert_eq!(load_json::<Settings>(&path), Settings::default());
         let settings = Settings {
             theme: Some("Amber".into()),
-            equalizer: equalizer::Style::Big,
+            equalizer: equalizer::Style::Led,
             volume: Some(0.4),
             best_streams: true,
             map: globe::MapStyle::Off,

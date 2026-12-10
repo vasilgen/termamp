@@ -4,7 +4,7 @@ Internet radio in your terminal. About 60,000 stations from [radio-browser.info]
 
 > **Early version.** For now you build it from source. It's used daily on macOS, and its tests run on Linux and Windows too. Ready-made downloads are on the way, and later a desktop app for people who don't use a terminal.
 
-Free and open source, under the MIT licence. No account, no ads, no tracking.
+Free and open source, under the MIT licence.
 
 ## Features
 
@@ -12,10 +12,10 @@ Free and open source, under the MIT licence. No account, no ads, no tracking.
 - **Browse by genre and country** in Finder-style columns, in either order, with complete lists and counts.
 - **Instant search** by name, typos forgiven, or `#jazz` for a tag. The results show in the playlist's box until you clear the search.
 - **One entry per station,** with its best stream.
-- **Now playing, Winamp-style:** the name in big letters (three styles), the artist and song, a live equalizer (three styles), how long it has played, and a globe with the station's town, local time and weather.
+- **Now playing, Winamp-style:** the name in big letters (three styles), the artist and song, a live equalizer (thin bars or LED), how long it has played, and a globe with the station's town, local time and weather.
 - **Recent stations, played songs, more like this,** side by side under the player.
-- **Played songs:** every song you've heard, newest first, or tick "liked only". Like one with ♡, and look it up in Spotify, YouTube or Apple Music.
-- **Take it with you:** press `c` for a QR code of your playlist's first five stations, and tick the ones you want instead. Scan it with your phone's camera and they play on your phone, at [termamp.com](https://termamp.com), in your theme's colours. No account and nothing stored: the stations travel inside the link.
+- **Played songs:** every song you've heard, newest first, or tick "liked only". Like one with ♡, and look it up on Spotify, Apple Music, YouTube, YouTube Music, Bandcamp or SoundCloud.
+- **Take it with you:** press `c` for a QR code of your playlist's first five stations, and tick the ones you want instead. Scan it with your phone's camera and they play on your phone, at [termamp.com](https://termamp.com), in your theme's colours.
 - **More like this:** stations that share the playing station's genres and tags. The list stays while you try them; `r` brings a new one.
 - **The mouse for everything:** whatever can be clicked lights up under the pointer.
 - **Themes:** Classic (the default), Amber, Phosphor, Catppuccin, Gruvbox and Paper (light), or your own.
@@ -92,14 +92,14 @@ The playlist (`favorites.json`), Recent, Played songs, Liked songs and settings 
 
 ## Privacy
 
-No account, no telemetry, no ads. Your stations, songs and settings stay in the files above, on your computer. termamp connects only to:
+Your stations, songs and settings stay in the files above, on your computer. termamp connects only to:
 
 - **radio-browser.info,** for the station list, and to count a play when you start a station (its usage policy asks apps to do this; it feeds the "most played" lists).
 - **The stations themselves,** to play them.
 - **Open-Meteo and OpenStreetMap,** for the weather and the town under the globe. `weather = false` in `config.toml` turns both off.
 - **ffmpeg's download,** once, if a station needs ffmpeg and it isn't installed.
 
-Looking a song up opens Spotify, YouTube or Apple Music in your browser, only when you ask. The QR code's link holds only the stations' IDs and your theme's name. The phone's page looks the stations up on radio-browser.info and loads their logos from the stations' own sites.
+Looking a song up opens the service you pick in your browser (or the Spotify app, if you have it). The QR code's link holds the stations' IDs and your theme's name. The phone's page looks the stations up on radio-browser.info and loads their logos from the stations' own sites.
 
 ## How it works
 
@@ -109,7 +109,7 @@ Looking a song up opens Spotify, YouTube or Apple Music in your browser, only wh
 - **`crates/ui`:** the terminal app: what's on screen, and how keys and clicks change it.
 - **`web/`:** the website, [termamp.com](https://termamp.com): the home page, and the player phones open from the QR codes. Static files, published on GitHub Pages.
 
-Threads and channels, no async. `cargo test --workspace` runs the tests. New to the code? [DOCS.md](DOCS.md) explains how it fits together, from the start.
+`cargo test --workspace` runs the tests. [DOCS.md](DOCS.md) explains the code from the start.
 
 ## Contributing
 
@@ -121,7 +121,7 @@ cargo clippy --workspace --all-targets
 cargo test --workspace
 ```
 
-Two rules keep the code small: `core`, `audio` and `app` never import anything about the screen (that's `ui`'s job), and a new dependency needs a good reason. [DOCS.md](DOCS.md) explains the rest.
+Two rules keep the code small: `core`, `audio` and `app` never import anything about the screen (that's `ui`'s job), and a new dependency needs a good reason.
 
 ## Limitations
 
@@ -130,7 +130,6 @@ Two rules keep the code small: `core`, `audio` and `app` never import anything a
 - On Windows, termamp can't download ffmpeg yet: stations that need it (AAC+, HLS, Ogg) play once you [install it](https://ffmpeg.org/download.html).
 - To select text with the mouse, hold Option (macOS) or Shift (most Linux terminals), or start with `--no-mouse`.
 - It looks best in Ghostty, iTerm2, WezTerm, kitty or Windows Terminal. Terminal.app gets 256 colours.
-- No recording, on purpose.
 
 ## Credits
 

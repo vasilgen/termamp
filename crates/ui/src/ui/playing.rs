@@ -283,32 +283,24 @@ pub(super) fn format_line(now: &NowPlaying, ffmpeg: &Ffmpeg, t: &Theme) -> Line<
     Line::from(spans)
 }
 
-/// Equalizer bars in `area`, from its left edge: `bar` columns wide, `gap` apart and
-/// at most `most` of them, graded in the theme's colours, with a fading afterglow where
-/// they fell from and marks that hold recent peaks. Returns where they are.
-pub(super) fn draw_bars(
-    frame: &mut Frame,
-    area: Rect,
-    state: &mut State,
-    t: &Theme,
-    bar: u16,
-    gap: u16,
-    segments: bool,
-) -> Rect {
+/// Equalizer bars across `area`, side by side: a column wide, or two in lit `segments`
+/// (a few are wider when the width doesn't divide evenly), graded in the theme's
+/// colours, with a fading afterglow where they fell from and marks that hold recent
+/// peaks. Returns where they are.
+pub(super) fn draw_bars(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme, segments: bool) -> Rect {
     let rows = usize::from(area.height);
-    let count = usize::from((area.width + gap) / (bar + gap)).min(EQ_MAX_BARS);
+    let bar = if segments { 2 } else { 1 };
+    let count = usize::from(area.width / bar).min(EQ_MAX_BARS);
     if rows == 0 || count < 4 {
         return Rect::default();
     }
     state.eq_bars = count;
-    let step = usize::from(bar + gap);
-    let used = (count * step) as u16 - gap;
-    let left = area.x;
+    // Where a bar starts; the next one's start is its end.
+    let start = |i: usize| area.x + (i * usize::from(area.width) / count) as u16;
     let bottom = area.bottom() - 1;
     let buffer = frame.buffer_mut();
     let eighths = |share: f32| (share * (rows * 8) as f32).round() as usize;
     for (i, heights) in state.meter.bars(count).into_iter().enumerate() {
-        let x = left + (i * step) as u16;
         let (top, glow, peak) = (eighths(heights.level), eighths(heights.glow), eighths(heights.peak));
         for row in 0..rows {
             let fill = top.saturating_sub(row * 8).min(8);
@@ -347,8 +339,8 @@ pub(super) fn draw_bars(
             } else {
                 continue;
             };
-            for dx in 0..bar {
-                if let Some(cell) = buffer.cell_mut((x + dx, bottom - row as u16)) {
+            for x in start(i)..start(i + 1) {
+                if let Some(cell) = buffer.cell_mut((x, bottom - row as u16)) {
                     cell.set_symbol(symbol).set_fg(color);
                     if let Some(under) = under {
                         cell.set_bg(under);
@@ -357,5 +349,5 @@ pub(super) fn draw_bars(
             }
         }
     }
-    Rect { width: used, ..area }
+    area
 }

@@ -6,7 +6,7 @@ For what the app does and how to use it, see the [README](README.md).
 
 ## The big picture
 
-termamp is an internet radio player that runs in a terminal. It has no server of its own: everything happens on your computer. It talks to a few free web services:
+termamp is an internet radio player that runs in a terminal. Everything happens on your computer; it gets what it needs from a few free web services:
 
 - **[radio-browser.info](https://www.radio-browser.info):** the list of stations, and their stream addresses.
 - **The stations themselves:** the audio, which termamp downloads and plays as it arrives.
@@ -25,7 +25,7 @@ When it starts, termamp loads a copy of the whole station list that it saved bef
 | [ffmpeg](https://ffmpeg.org), as a separate program | Decoding the rest: AAC+, HLS, Opus. Downloaded if you don't have it. |
 | [rodio](https://github.com/RustAudio/rodio) | Sending sound to the speakers. |
 | [rustfft](https://github.com/ejmahler/RustFFT) | Turning sound into the equalizer's bars. |
-| [ureq](https://github.com/algesten/ureq) | Web requests. Plain, blocking calls: no async. |
+| [ureq](https://github.com/algesten/ureq) | Web requests, as plain blocking calls. |
 | [serde](https://serde.rs), serde_json, toml, csv | Reading and writing JSON, TOML and CSV. |
 | [nucleo-matcher](https://github.com/helix-editor/nucleo) | Fuzzy search by name, forgiving typos. |
 | [jiff](https://github.com/BurntSushi/jiff) | Your time zone and local time. |
@@ -33,14 +33,14 @@ When it starts, termamp loads a copy of the whole station list that it saved bef
 | [dirs](https://github.com/dirs-dev/dirs-rs) | Where each system keeps app data and caches. |
 | anyhow | Errors with a readable message. |
 
-There is no async runtime. Anything slow (a download, a web request, playing a stream) runs on a thread of its own and sends its answer back through a channel.
+Anything slow (a download, a web request, playing a stream) runs on a thread of its own and sends its answer back through a channel.
 
 ## The crates
 
 A Rust project can be split into *crates*: libraries and programs that depend on each other. termamp is a *workspace* of four crates, in `crates/`. Each one only uses the ones above it in this list:
 
 ```
-core    stations, the station list, weather and towns     (no screen, no sound)
+core    stations, the station list, weather and towns     (uses none of the others)
 audio   playing a stream                                   (uses core)
 app     your library, settings, places, background jobs   (uses core and audio)
 ui      the terminal app: the screen, keys and the mouse   (uses all three)
@@ -73,7 +73,7 @@ The first three know nothing about the screen: they never use ratatui. That keep
 - `files.rs`: where your files are (`Paths`), and reading and writing them: the playlist, Recent, liked songs, the songs played, settings, and caches.
 - `library.rs`: your `Library`: the playlist in your order, the stations played lately, liked songs and the songs you've heard. It keeps the lists right (no duplicates, limits, undo) but doesn't save them itself.
 - `places.rs`: `Places`: where you are, the weather there and where the station is, and the station's town. It decides what to fetch and when (weather stays fresh for 15 minutes; OpenStreetMap gets at most one request a second), and keeps the answers.
-- `jobs.rs`: `Jobs` runs slow work on threads: searches, downloading the station list and ffmpeg, the weather, towns, opening a song in Spotify or YouTube. `Job` is the work to do; `Done` is what comes back.
+- `jobs.rs`: `Jobs` runs slow work on threads: searches, downloading the station list and ffmpeg, the weather, towns, opening a song on Spotify or YouTube. `Job` is the work to do; `Done` is what comes back.
 - `config.rs`: `config.toml`, the settings you write by hand (your city, units, 12- or 24-hour clock, the weather, `autoplay`).
 - `share.rs`: the links that take stations to your phone (see [The website and the phone page](#the-website-and-the-phone-page)).
 
@@ -86,7 +86,7 @@ This crate builds the `termamp` command.
 - `state.rs`: `State`, everything the screen shows, and the `Command`s it returns. How keys, clicks and events change it is split by area in `state/`:
   - `view.rs`: the columns, the boxes and moving around them. While you search, the playlist's box shows the results instead (`column()` hands out the results for that box). Recent has a box of its own; when it isn't on screen (a narrow or short window), it goes back in the Library.
   - `keys.rs` and `mouse.rs`: what each key and click does. While a popup is open (`State::modal`), keys and clicks go to it. The introduction opens once in each build: `app::build_stamp` names the build by when the program file was written, and the `intro` setting keeps the one whose introduction you closed.
-  - `library.rs`: the playlist and liked songs, as you see them. Liked songs are the Played songs box with "liked only" ticked (`v`). (In the code and in the file `favorites.json` they're still "favorites": the name on screen changed, the data didn't.)
+  - `library.rs`: the playlist and liked songs, as you see them. Liked songs are the Played songs box with "liked only" ticked (`v`). (The code and the file `favorites.json` call the playlist "favorites", its old name.)
   - `search.rs`: searching, and the station list as it loads.
   - `playback.rs`: playing; `n` and `p` (and the player's buttons, and ← → in the playlist), which go through the playlist wherever you are, like a radio's tuning buttons; the volume; ffmpeg.
 - `ui.rs`: draws the screen from the `State`: the layout, the header (a dot that pulses while the radio plays, how long the station has played or what's happening, and termamp's name in the middle) and what's under the pointer. The rest is split by screen area in `ui/`:
@@ -98,13 +98,13 @@ This crate builds the `termamp` command.
 - `browse.rs`: the Finder-style columns: what each list holds (the playlist, a genre, a country, search results) and how it's sorted.
 - `theme.rs`: colours and themes, and matching colours for terminals that only have 256. The built-in themes are TOML files in `crates/ui/assets/themes/`, read by the same code as your own: a theme's colours are laid over its base theme's, then checked.
 - `bigtext.rs`: the station's name in big letters, in three styles, all four rows tall: blocks, dots, and slim dots.
-- `equalizer.rs`: the equalizer's styles (thin bars, wide bars, LED segments, off) and how its bars rise and fall, with the faint afterglow a falling bar leaves.
+- `equalizer.rs`: the equalizer's styles (thin bars, LED segments, off) and how its bars rise and fall, with the faint afterglow a falling bar leaves.
 - `globe.rs`: the globe: projecting places onto it, turning it smoothly, and where it's day or night. The coastlines are a data file, `assets/coastline.txt`.
 - `settings.rs`: what the app remembers between runs (theme, equalizer, volume…, and the build whose introduction you've seen).
 
 ## How a key press becomes sound
 
-The heart of the app is one idea: **`State` never does anything itself.** It takes something that happened (a key, a click, an event from the engine) and returns a list of `Command`s: things for someone else to do. `App` carries them out.
+The main thing to know: **`State` decides what to do, and `App` does it.** `State` takes something that happened (a key, a click, an event from the engine) and returns a list of `Command`s. `App` carries them out.
 
 Say you press Enter on a station:
 
@@ -116,7 +116,7 @@ Say you press Enter on a station:
 
 Background work goes the same way. When `State` needs the weather, it returns `Command::Run(Job::FetchWeather { … })`. `App` hands the job to `Jobs`, which runs it on a thread. When the answer comes back as a `Done`, `App` gives it to `State` (here, to `state.places`).
 
-Why do it this way? Because `State` does no input or output, a test can press keys and check the commands that come out, with no terminal, no network and no speakers. Most of the tests work like that.
+This makes `State` easy to test: a test presses keys and checks the commands that come out. Most of the tests work like that.
 
 ## The main loop
 
@@ -141,7 +141,7 @@ Press `c` and termamp shows a QR code beside your playlist. The first five stati
 
 The code is drawn in the theme's colours: the box colour and the text colour, the darker one for the dark squares. If they're less than 7:1 apart (a contrast a phone's camera reads at a glance), or a theme of yours uses the terminal's own colours, it's black on white. A station marked ↗ streams over plain http only (see below).
 
-There's no server of ours behind it, and nothing is stored. Here's how:
+Here's how it works:
 
 1. **The link carries the stations.** `share.rs` writes your theme's name and a dot after a `#` (none for Classic, the default), then each station's radio-browser ID (16 bytes) one after the other, in base64url: `https://termamp.com/session#amber.0aVNLmI-SXCrETX3tWxeww`. That's 22 characters a station. A theme of your own sends the built-in theme it starts from.
 2. **The server never sees them.** Browsers keep the part after `#` to themselves. So termamp.com only hands out one fixed file, `web/session/index.html`, the same for everyone.
@@ -156,12 +156,12 @@ Some limits come with the browser:
 
 The whole website is the `web/` folder:
 
-- `index.html`: the home page, termamp.com. Plain HTML, no script.
+- `index.html`: the home page, termamp.com.
 - `session/index.html`: the phone player, termamp.com/session. HTML with its script inside.
 - `style.css`: the look both pages share, like termamp's: one monospace font, boxes with their title in the top border, and termamp's six themes in the app's order, Classic, the default, first. A test in `theme.rs` checks that their colours match the theme files.
 - `favicon.svg`: the icon in the browser tab.
 
-There's no framework and no build step: what's in the folder is what's published. On every push to `main` that changes `web/`, GitHub Actions publishes it on GitHub Pages (`.github/workflows/pages.yml`).
+On every push to `main` that changes `web/`, GitHub Actions publishes the folder as it is on GitHub Pages (`.github/workflows/pages.yml`).
 
 To try the site on your computer, serve the folder with `python3 -m http.server -d web` and open `http://localhost:8000`. For the player, open `http://localhost:8000/session#` followed by the part after `#` of a link termamp shows.
 

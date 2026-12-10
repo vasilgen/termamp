@@ -142,27 +142,38 @@ fn wrapped_rows(line: &Line, width: usize) -> usize {
     rows
 }
 
-/// The menu `o` opens: the song, and where to look it up. Each service can be clicked.
+/// The menu `o` opens: the song, and where to look it up, two services to a row. Each
+/// can be clicked.
 pub(super) fn draw_song_menu(frame: &mut Frame, state: &mut State, t: &Theme) {
     let Some(title) = state.song_menu.clone() else { return };
-    let keys: Vec<(String, &str)> = Service::ALL
-        .iter()
-        .map(|service| (service.key().to_string(), service.name()))
-        .chain([("esc".to_string(), "close")])
-        .collect();
-    let keys: Vec<(&str, &str)> = keys.iter().map(|(key, what)| (key.as_str(), *what)).collect();
-    let (hints, spots) = key_hints(&keys, usize::MAX, "", t);
-    let width =
-        (title.width().max(hints.width()) as u16 + POPUP_EDGES).max(40).min(frame.area().width.saturating_sub(2));
-    let area = centered(frame.area(), width, 5);
+    let rows = Service::ALL.len().div_ceil(2);
+    let width = (title.width() as u16 + POPUP_EDGES).max(40).min(frame.area().width.saturating_sub(2));
+    let area = centered(frame.area(), width, rows as u16 + 6);
     frame.render_widget(Clear, area);
     let block = popup_block("Look the song up on", t);
     let inner = block.inner(area);
     frame.render_widget(block, area);
-    let [name, _, keys_row] = Layout::vertical([Constraint::Length(1); 3]).areas(inner);
+    let [name, _, services, _, close] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Fill(1),
+        Constraint::Length(1),
+        Constraint::Length(1),
+    ])
+    .areas(inner);
     frame.render_widget(Paragraph::new(truncate(Line::from(title.fg(t.text).bold()), usize::from(name.width))), name);
-    frame.render_widget(Paragraph::new(hints), keys_row);
-    clickable(&mut state.hits.overlay_keys, keys_row, spots);
+    let mut hint = |key: &str, what: &str, row: Rect| {
+        let (hints, spots) = key_hints(&[(key, what)], usize::MAX, "", t);
+        frame.render_widget(Paragraph::new(hints), row);
+        clickable(&mut state.hits.overlay_keys, row, spots);
+    };
+    let columns: [Rect; 2] = Layout::horizontal([Constraint::Fill(1); 2]).areas(services);
+    for (i, service) in Service::ALL.iter().enumerate() {
+        let column = columns[i % 2];
+        let row = Rect { y: column.y + (i / 2) as u16, height: 1, ..column }.intersection(column);
+        hint(&service.key().to_string(), service.name(), row);
+    }
+    hint("esc", "close", close);
 }
 
 /// The QR picker (`c`): a code of a link to termamp's page for phones, and beside it

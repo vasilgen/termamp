@@ -49,8 +49,7 @@ pub enum Job {
     },
     /// Tell radio-browser a station was played: it asks apps to, for its popularity list.
     CountClick(String),
-    /// Look a song up: on Spotify in its app if it's installed, otherwise on the web;
-    /// on YouTube and Apple Music on the web.
+    /// Look a song up: on Spotify in its app if it's installed, otherwise on the web.
     OpenSong {
         service: Service,
         query: String,
@@ -169,27 +168,37 @@ fn error_text<T>(result: anyhow::Result<T>) -> Result<T, String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Service {
     Spotify,
-    YouTube,
     AppleMusic,
+    YouTube,
+    YouTubeMusic,
+    Bandcamp,
+    SoundCloud,
 }
 
 impl Service {
-    pub const ALL: [Service; 3] = [Self::Spotify, Self::YouTube, Self::AppleMusic];
+    /// In the order the menu shows them.
+    pub const ALL: [Service; 6] =
+        [Self::Spotify, Self::AppleMusic, Self::YouTube, Self::YouTubeMusic, Self::Bandcamp, Self::SoundCloud];
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Spotify => "Spotify",
-            Self::YouTube => "YouTube",
-            Self::AppleMusic => "Apple Music",
-        }
+        self.about().1
     }
 
     /// The key that picks it in the menu `o` opens.
     pub fn key(self) -> char {
+        self.about().0
+    }
+
+    /// Its key in the menu (not `o` or `q`, which close it), its name, and the start of
+    /// its search link: what to search for goes on the end.
+    fn about(self) -> (char, &'static str, &'static str) {
         match self {
-            Self::Spotify => 's',
-            Self::YouTube => 'y',
-            Self::AppleMusic => 'a',
+            Self::Spotify => ('s', "Spotify", "https://open.spotify.com/search/"),
+            Self::AppleMusic => ('a', "Apple Music", "https://music.apple.com/search?term="),
+            Self::YouTube => ('y', "YouTube", "https://www.youtube.com/results?search_query="),
+            Self::YouTubeMusic => ('m', "YouTube Music", "https://music.youtube.com/search?q="),
+            Self::Bandcamp => ('b', "Bandcamp", "https://bandcamp.com/search?q="),
+            Self::SoundCloud => ('c', "SoundCloud", "https://soundcloud.com/search?q="),
         }
     }
 }
@@ -201,19 +210,14 @@ pub fn song_query(title: &str) -> String {
 }
 
 /// Looks a song up: Spotify in its app if it's installed (it handles `spotify:` links),
-/// otherwise on the web; YouTube and Apple Music on the web (the page offers to open
-/// the Music app).
+/// the rest on the web.
 fn open_song(service: Service, query: &str) {
     let query = percent_encode(query);
-    match service {
-        Service::Spotify => {
-            if !open_link(&format!("spotify:search:{query}")) {
-                open_link(&format!("https://open.spotify.com/search/{query}"));
-            }
-        }
-        Service::YouTube => _ = open_link(&format!("https://www.youtube.com/results?search_query={query}")),
-        Service::AppleMusic => _ = open_link(&format!("https://music.apple.com/search?term={query}")),
+    if service == Service::Spotify && open_link(&format!("spotify:search:{query}")) {
+        return;
     }
+    let (_, _, link) = service.about();
+    open_link(&format!("{link}{query}"));
 }
 
 /// Opens a link with whatever the system opens it with. False if nothing could.
@@ -258,6 +262,15 @@ mod tests {
         assert_eq!(percent_encode("Daft Punk One More Time"), "Daft%20Punk%20One%20More%20Time");
         assert_eq!(percent_encode("Björk & Jóga?"), "Bj%C3%B6rk%20%26%20J%C3%B3ga%3F");
         assert_eq!(percent_encode("a-b_c.d~e"), "a-b_c.d~e");
+    }
+
+    #[test]
+    fn every_service_has_a_key_of_its_own() {
+        let mut keys: Vec<char> = Service::ALL.iter().map(|service| service.key()).collect();
+        assert!(!keys.contains(&'o') && !keys.contains(&'q'), "they close the menu");
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), Service::ALL.len());
     }
 
     #[test]

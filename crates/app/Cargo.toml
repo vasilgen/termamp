@@ -1,6 +1,6 @@
 [package]
 name = "termamp-app"
-description = "termamp's brain, with no UI: your library, settings, places and background jobs"
+description = "termamp's brain: your library, settings, places and background jobs"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

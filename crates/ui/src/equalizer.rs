@@ -20,10 +20,9 @@ const GLOW_FADE: f32 = 0.15;
 pub enum Style {
     /// Thin bars, side by side.
     #[default]
+    #[serde(alias = "big")] // wide bars, which are gone: settings with them still load
     Bar,
-    /// Bars two columns wide, a column apart.
-    Big,
-    /// Like `Big`, in lit segments, like a hi-fi's level meter.
+    /// Bars two columns wide, in lit segments, like a hi-fi's level meter.
     Led,
     Off,
 }
@@ -31,8 +30,7 @@ pub enum Style {
 impl Style {
     pub fn next(self) -> Self {
         match self {
-            Self::Bar => Self::Big,
-            Self::Big => Self::Led,
+            Self::Bar => Self::Led,
             Self::Led => Self::Off,
             Self::Off => Self::Bar,
         }
@@ -41,7 +39,6 @@ impl Style {
     pub fn label(self) -> &'static str {
         match self {
             Self::Bar => "thin",
-            Self::Big => "wide",
             Self::Led => "led",
             Self::Off => "off",
         }
@@ -141,7 +138,8 @@ mod tests {
 
     #[test]
     fn styles_cycle() {
-        assert_eq!(Style::Bar.next().next().next().next(), Style::Bar);
-        assert_eq!(serde_json::to_string(&Style::Big).unwrap(), "\"big\"");
+        assert_eq!(Style::Bar.next().next().next(), Style::Bar);
+        assert_eq!(serde_json::to_string(&Style::Led).unwrap(), "\"led\"");
+        assert_eq!(serde_json::from_str::<Style>("\"big\"").unwrap(), Style::Bar, "a style that's gone");
     }
 }

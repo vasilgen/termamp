@@ -147,7 +147,7 @@ impl State {
             return vec![Command::SetVolume(self.volume), Command::SaveSettings];
         }
         if self.hits.equalizer.contains(at) {
-            // The next style, off too, as e does; off, the note's a button that brings it
+            // The next style, off too, as e does; off, a click on its place brings it
             // back. A double-click doesn't switch it twice.
             if self.last_eq_click.is_some_and(|when| now.duration_since(when) <= DOUBLE_CLICK) {
                 return Vec::new();

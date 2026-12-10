@@ -299,8 +299,7 @@ pub struct State {
     /// How many bars the equalizer has room for, as last drawn.
     pub eq_bars: usize,
     pub map_style: MapStyle,
-    /// The song `o` looks up, while the menu asking where (Spotify, YouTube or Apple
-    /// Music) is open.
+    /// The song `o` looks up, while the menu asking where is open.
     pub song_menu: Option<String>,
     /// The QR picker (`c`), while it's open: the stations to take to your phone.
     pub qr: Option<Picker>,

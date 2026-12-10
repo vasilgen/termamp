@@ -104,24 +104,14 @@ impl Top {
 /// not, so the rows under them stay where they are when a station starts.
 pub(super) fn player_parts(state: &State, narrow: bool) -> Vec<(Part, u8)> {
     use Part::*;
-    let off = state.eq_style == equalizer::Style::Off;
-    let eq_rows = if off { 1 } else { EQ_ROWS };
     let mut rows = vec![(Pad, 2), (Name, 20)];
     rows.extend(std::iter::repeat_n((NameMore, 8), bigtext::ROWS - 1));
     rows.extend([(Tags, 9), (Gap, 5)]);
-    // The equalizer keeps three rows before the song loses its room; its fourth goes early.
-    rows.extend((0..eq_rows).map(|i| {
-        (
-            Eq,
-            match i {
-                0 if off => 10,
-                0 => 12,
-                1 => 11,
-                2 => 10,
-                _ => 6,
-            },
-        )
-    }));
+    // The equalizer keeps three rows before the song loses its room; its fourth goes
+    // early. Off, it keeps its place, so nothing moves, but all rows but one go early.
+    let off = state.eq_style == equalizer::Style::Off;
+    let eq: [u8; EQ_ROWS as usize] = if off { [10, 6, 6, 6] } else { [12, 11, 10, 6] };
+    rows.extend(eq.map(|matters| (Eq, matters)));
     // The song, with room above and below it: two rows each when there's room.
     rows.extend([(Gap, 4), (Gap, 7), (Song, 18), (Gap, 7), (Gap, 3), (Controls, 19)]);
     if narrow {
@@ -254,14 +244,13 @@ pub(super) fn draw_player(
     let eq_rows = rows.iter().filter(|part| **part == Part::Eq).count() as u16;
     let eq_area = Rect { y: inner.y + eq_first as u16, height: eq_rows, ..inner }.intersection(inner);
     state.hits.equalizer = match state.eq_style {
-        equalizer::Style::Bar => draw_bars(frame, eq_area, state, t, 1, 0, false),
-        equalizer::Style::Big => draw_bars(frame, eq_area, state, t, 2, 1, false),
-        equalizer::Style::Led => draw_bars(frame, eq_area, state, t, 2, 1, true),
+        equalizer::Style::Bar => draw_bars(frame, eq_area, state, t, false),
+        equalizer::Style::Led => draw_bars(frame, eq_area, state, t, true),
         equalizer::Style::Off => {
             let note = Line::from(vec!["equalizer off · ".fg(t.dim), "e".fg(t.accent), " or click to show".fg(t.dim)]);
-            let note_area = Rect { width: (note.width() as u16).min(eq_area.width), height: 1, ..eq_area };
-            frame.render_widget(Paragraph::new(note), note_area);
-            note_area
+            let middle = Rect { y: eq_area.y + eq_rows.saturating_sub(1) / 2, height: 1, ..eq_area };
+            frame.render_widget(Paragraph::new(note), middle.intersection(eq_area));
+            eq_area
         }
     };
 }
