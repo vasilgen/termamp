@@ -42,8 +42,9 @@ const SUN: Frames = &[["⠐⣠⣭⣄⠂", "⠠⠙⣛⠋⠄"], ["⡀⣠⣶⣄⢀"
 /// With a star that twinkles.
 const MOON: Frames =
     &[["⢠⣾⠁  ", "⠈⠻⠷⠖ "], ["⢠⣾⠁  ", "⠈⠻⠷⠖ "], ["⢠⣾⠁ ⠄", "⠈⠻⠷⠖ "], ["⢠⣾⠁⠠⡦", "⠈⠻⠷⠖ "], ["⢠⣾⠁ ⠄", "⠈⠻⠷⠖ "]];
-/// The sun, or the moon, behind a cloud.
+/// The sun behind a cloud, and the moon.
 const PARTLY: Frames = &[["⢀⠔⠢⣺⠷", "⠣⠤⠤⠤⠃"]];
+const PARTLY_NIGHT: Frames = &[["⢀⠔⠢⣺⠥", "⠣⠤⠤⠤⠃"]];
 const CLOUD: Frames = &[["⢀⠔⠒⠤⡀", "⠣⠤⠤⠤⠜"], [" ⡠⠒⠢⡄", "⠘⠤⠤⠤⠜"]];
 const FOG: Frames = &[["⠐⠒⠒⠂⠒", "⢉⣈⣉⢉⣁"], ["⠒⠒⠒⠐⠂", "⣉⣁⡉⣉⣉"], ["⠒⠒⠂⠒⠐", "⣈⣉⢈⣉⣉"]];
 const RAIN: Frames = &[["⣠⣶⣷⣦⣄", "⠔ ⡠ ⠔"], ["⣠⣶⣷⣦⣄", "⡠ ⠊ ⡠"], ["⣠⣶⣷⣦⣄", "⠊ ⠔ ⠊"]];
@@ -60,7 +61,8 @@ fn picture(code: u8, day: bool, clock: Duration) -> Option<Picture> {
     let (frames, each) = match code {
         0 | 1 if day => (SUN, 800),
         0 | 1 => (MOON, 500),
-        2 => (PARTLY, 1000),
+        2 if day => (PARTLY, 1000),
+        2 => (PARTLY_NIGHT, 1000),
         3 => (CLOUD, 1000),
         45 | 48 => (FOG, 600),
         51..=67 | 80..=82 => (RAIN, 250),
@@ -91,6 +93,7 @@ mod tests {
             }
         }
         assert_ne!(at(0, true, 0), at(0, false, 0), "the sun, the moon");
+        assert_ne!(at(2, true, 0), at(2, false, 0), "behind a cloud too");
         assert_ne!(at(61, true, 0), at(61, true, 250), "the rain falls");
         assert_eq!(at(61, true, 0), at(61, true, 750), "and round again");
         assert!(!at(95, true, 0).unwrap().bright && at(95, true, 1250).unwrap().bright, "lightning");
