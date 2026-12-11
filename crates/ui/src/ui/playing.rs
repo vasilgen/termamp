@@ -3,13 +3,13 @@
 
 use super::*;
 
-/// The station's name in big letters, in the style chosen (`T`), in a box `width`
-/// columns wide: its rows, cut short with "…" when it's long. None in the plain style,
-/// or if the font hasn't its letters.
-pub(super) fn big_name(state: &State, width: u16) -> Option<Vec<String>> {
+/// The station's name in big letters, in a box `width` columns wide and `rows` rows for
+/// the name: on one line or two, cut short with "…" when it's longer. None if there's no
+/// room, or the font hasn't its letters.
+pub(super) fn big_name(state: &State, width: u16, rows: usize) -> Option<Vec<String>> {
     let name = state.now.as_ref()?.station.display_name();
     let inner = width.saturating_sub(1 + 2 * panel_padding(width));
-    bigtext::render(name, inner.saturating_sub(BIG_STAR_GAP + 1), state.title_style)
+    bigtext::render(name, inner.saturating_sub(BIG_STAR_GAP + 1), rows / bigtext::LINE)
 }
 
 /// The columns between big letters and the ☆ after them.
@@ -23,19 +23,17 @@ pub(super) fn draw_name(frame: &mut Frame, row: Rect, state: &mut State, t: &The
     let name = truncate(Line::from(name), usize::from(row.width.saturating_sub(2)));
     let width = name.width() as u16;
     frame.render_widget(Paragraph::new(name), Rect { width, ..row });
-    state.hits.name = Rect { width, ..row };
     draw_star(frame, Rect { x: row.x + width + 1, width: 1, ..row }.intersection(row), state, t);
 }
 
-/// The station's name in big letters (from [`big_name`]), and a small ☆ after them, at
-/// the top. A click on the letters changes their style.
+/// The station's name in big letters (from [`big_name`]), and a small ☆ after its first
+/// line, at the top.
 pub(super) fn draw_big_name(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme, letters: Vec<String>) {
     let Some(now) = &state.now else { return };
     let color = if now.playback == Playback::Stopped { t.dim } else { t.text };
     let width = letters.first().map_or(0, |row| row.width() as u16).min(area.width);
     let lines: Vec<Line> = letters.into_iter().map(|row| Line::from(row.fg(color))).collect();
     frame.render_widget(Paragraph::new(lines), area);
-    state.hits.name = Rect { width, ..area };
     draw_star(
         frame,
         Rect { x: area.x + width + BIG_STAR_GAP, width: 1, height: 1, ..area }.intersection(area),
@@ -187,8 +185,8 @@ pub(super) fn song_spans(title: &str, shown: &str, start: usize, t: &Theme) -> V
     spans
 }
 
-/// Previous, Pause (or Play) and Next, the main one in the middle; the volume, a line
-/// that fills up, on the right. Before anything plays: Play, for the station you played
+/// Pause (or Play), on a block of colour, then Previous and Next, only their symbols;
+/// the volume, a line that fills up, on the right. Before anything plays: Play, for the station you played
 /// last.
 pub(super) fn draw_controls(frame: &mut Frame, row: Rect, state: &mut State, t: &Theme, with_volume: bool) {
     // The buttons, a space, the station Play plays (before anything has), two spaces,
@@ -201,30 +199,33 @@ pub(super) fn draw_controls(frame: &mut Frame, row: Rect, state: &mut State, t: 
         left_end = start.saturating_sub(2);
     }
 
-    let secondary = Style::new().fg(t.text).bg(t.selection);
-    let primary = Style::new().fg(t.on_accent).bg(t.accent).bold();
-    let buttons: Vec<(&str, Style, Button)> = match &state.now {
+    let buttons: Vec<(&str, Button)> = match &state.now {
         Some(now) => {
             let play = if now.playback.is_active() { " ❚❚ Pause " } else { "  ▶ Play  " };
-            vec![
-                (" |◀ ", secondary, Button::Previous),
-                (play, primary, Button::Play),
-                (" ▶| ", secondary, Button::Next),
-            ]
+            vec![(play, Button::Play), (" ‹‹ ", Button::Previous), (" ›› ", Button::Next)]
         }
-        None if !state.library.recent.is_empty() => vec![("  ▶ Play  ", primary, Button::Play)],
+        None if !state.library.recent.is_empty() => vec![("  ▶ Play  ", Button::Play)],
         None => Vec::new(),
     };
     let mut x = row.x;
-    for (label, style, button) in buttons {
-        let width = label.width() as u16;
+    for (label, button) in buttons {
+        let main = button == Button::Play;
+        let line = if main {
+            let label = label.fg(t.on_accent).bg(t.accent).bold();
+            Line::from(vec!["▐".fg(t.accent), label, "▌".fg(t.accent)])
+        } else {
+            Line::from(label.fg(t.text))
+        };
+        let width = line.width() as u16;
         if x + width > row.right() {
             break;
         }
         let area = Rect { x, width, ..row };
-        frame.render_widget(Paragraph::new(Span::styled(label, style)), area);
+        frame.render_widget(Paragraph::new(line), area);
+        // What a click presses and the pointer lights up; of Play, the label on its colour.
+        let area = if main { Rect { x: x + 1, width: width - 2, ..row } } else { area };
         state.hits.buttons.push((area, button));
-        x += width + 1;
+        x += width + u16::from(main);
     }
     // Before anything has played, which station Play plays.
     let Some(last) = state.library.recent.first().filter(|_| state.now.is_none()) else { return };
@@ -236,7 +237,7 @@ pub(super) fn draw_controls(frame: &mut Frame, row: Rect, state: &mut State, t: 
 }
 
 /// The columns kept after the buttons for the station Play plays.
-const LAST_ROOM: u16 = 12;
+const LAST_ROOM: u16 = 11;
 
 /// The columns `vol ` and ` 100%` take around the volume's line.
 pub(super) const VOLUME_LABEL: u16 = 4 + 5;

@@ -70,7 +70,6 @@ impl State {
             KeyCode::Char('-' | '_') => return self.change_volume(-VOLUME_STEP),
             KeyCode::Char('?') => self.help = true,
             KeyCode::Char('e') => return self.cycle_equalizer(),
-            KeyCode::Char('T') => return self.cycle_title(),
             KeyCode::Char('t') => return self.cycle_theme(),
             KeyCode::Char('m') => return self.toggle_globe(),
             KeyCode::Char('w') => return self.toggle_units(),
@@ -135,14 +134,6 @@ impl State {
             _ => {}
         }
         Vec::new()
-    }
-
-    /// `T`, or a click on the name: the next way of drawing it (pixel letters, large,
-    /// dots, plain).
-    pub(super) fn cycle_title(&mut self) -> Vec<Command> {
-        self.title_style = self.title_style.next();
-        self.say(format!("Title: {}. Click it or press T to change.", self.title_style.label()));
-        vec![Command::SaveSettings]
     }
 
     pub(super) fn cycle_equalizer(&mut self) -> Vec<Command> {

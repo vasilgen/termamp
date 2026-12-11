@@ -12,7 +12,7 @@ Free and open source, under the MIT licence.
 - **Browse by genre and country** in Finder-style columns, in either order, with complete lists and counts.
 - **Instant search** by name, typos forgiven, or `#jazz` for a tag. The results show in the playlist's box until you clear the search.
 - **One entry per station,** with its best stream.
-- **Now playing, Winamp-style:** the name in big letters (three styles), the artist and song, a live equalizer (thin bars or LED), how long it has played, and a globe with the station's town, local time and weather.
+- **Now playing, Winamp-style:** the name in big letters, the artist and song, a live equalizer (thin bars or LED), how long it has played, and a globe with the station's town, local time and weather.
 - **Recent stations, played songs, more like this,** side by side under the player.
 - **Played songs:** every song you've heard, newest first, or tick "liked only". Like one with ♡, and look it up on Spotify, Apple Music, YouTube, YouTube Music, Bandcamp or SoundCloud.
 - **Take it with you:** press `c` for a QR code of your playlist's first five stations, and tick the ones you want instead. Scan it with your phone's camera and they play on your phone, at [termamp.com](https://termamp.com), in your theme's colours.
@@ -65,7 +65,7 @@ Options:
 | Tab                   | From box to box, top to bottom           |
 | s, b                  | Sort; only the best stream of each station |
 | + −                   | Volume                                   |
-| e, T, t               | Equalizer, name style, theme             |
+| e, t                  | Equalizer, theme                         |
 | m                     | Globe on or off                          |
 | w                     | Weather in °C or °F                      |
 | ?                     | All the keys                             |

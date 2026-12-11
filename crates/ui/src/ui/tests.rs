@@ -84,12 +84,12 @@ fn draws_the_main_screen() {
     state.on_key(key(KeyCode::Char('f')), now);
     state.on_key(key(KeyCode::Down), now);
     playing(&mut state);
-    render(&mut state, 110, 40); // learns how many bars fit
+    render(&mut state, 110, 44); // learns how many bars fit
     let bars = state.eq_bars;
     state.on_spectrum(Some(&vec![0.2; bars]), 0.03);
     state.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs(111));
     state.message = None;
-    let text = screen(&mut state, 110, 40); // narrow: the player across the window
+    let text = screen(&mut state, 110, 44); // narrow: the player across the window
     println!("{text}");
     let header = text.lines().next().unwrap();
     assert!(
@@ -97,19 +97,19 @@ fn draws_the_main_screen() {
         "how long it has played on the left; the clock, and a warning, on the right: {header}"
     );
     assert_eq!(find(&text, "termamp"), ((110 - 7) / 2, 0), "the name in the middle: {header}");
-    let letters = bigtext::render("Kamakura Wave", 200, bigtext::Style::Large).unwrap();
+    let letters = bigtext::render("Kamakura Wave", 200, 1).unwrap();
     let (x, y) = find(&text, letters[1].trim_end());
     let before: String = text.lines().nth(usize::from(y)).unwrap().chars().take(usize::from(x)).collect();
     assert_eq!(before.trim_matches(['│', '┃', ' ']), "", "nothing before the big letters: {before}");
-    let tags = text.lines().nth(usize::from(y) + 3).unwrap().split("││").next().unwrap().trim_matches(['│', '┃', ' ']);
+    let tags = text.lines().nth(usize::from(y) + 2).unwrap().split("││").next().unwrap().trim_matches(['│', '┃', ' ']);
     assert!(text.contains(&format!("{}  ☆", letters[0])), "a small star after the name, at the top: {text}");
     assert!(tags.starts_with("ambient") && !tags.contains('☆'), "the name in big letters, its tags under it: {tags}");
     assert!(
         text.lines().any(|line| line.contains("♪ Clinic - Energies  ♡") && line.trim_end().ends_with("MP3 · 70 kbps")),
         "the song, ♡ to like it; the format on the right"
     );
-    let controls = text.lines().find(|line| line.contains("|◀")).unwrap();
-    assert!(controls.contains("│     |◀   ❚❚ Pause   ▶|  "), "the buttons on the left: {controls}");
+    let controls = text.lines().find(|line| line.contains("‹‹")).unwrap();
+    assert!(controls.contains("│    ▐ ❚❚ Pause ▌  ‹‹  ››  "), "the buttons on the left: {controls}");
     assert!(
         controls.trim_end().ends_with("vol ━━━━━━━━━━━━────────  60%"),
         "the volume on the right, a line that fills up"
@@ -124,7 +124,7 @@ fn draws_the_main_screen() {
 
     let narrow = screen(&mut state, 60, 24);
     println!("{narrow}");
-    let controls = narrow.lines().find(|line| line.contains("|◀")).unwrap();
+    let controls = narrow.lines().find(|line| line.contains("‹‹")).unwrap();
     assert!(controls.contains("vol ━━━━━") && narrow.starts_with("   ◉ 01:51"), "a shorter bar: {narrow}");
     assert!(narrow.contains("♪ Clinic - Energies"));
 }
@@ -134,21 +134,21 @@ fn a_station_starting_moves_nothing_under_the_name() {
     // The rows from the equalizer down, in every height: the same before anything plays
     // and once a station does, whether its name is in big letters or not.
     let below = |state: &State, budget: u16| {
-        let rows = player_rows(state, 66, false, budget);
+        let rows = player_rows(state, false, budget);
         let eq = rows.iter().position(|part| *part == Part::Eq).unwrap_or(rows.len());
         (rows.len(), rows[eq..].to_vec())
     };
     let mut state = browsing();
     let before: Vec<_> = (3..=30).map(|budget| below(&state, budget)).collect();
     playing(&mut state);
-    let big = big_name(&state, 66).is_some();
+    let big = big_name(&state, 66, 3).is_some();
     let after: Vec<_> = (3..=30).map(|budget| below(&state, budget)).collect();
     assert!(big);
     assert_eq!(before, after);
     let now = state.now.as_mut().unwrap();
     let renamed = termamp_core::Station { name: "Радио Тангра".into(), ..(*now.station).clone() };
     now.station = renamed.into(); // a name the font hasn't: plain letters
-    assert!(big_name(&state, 66).is_none());
+    assert!(big_name(&state, 66, 3).is_none());
     assert_eq!(before, (3..=30).map(|budget| below(&state, budget)).collect::<Vec<_>>());
 }
 
@@ -271,12 +271,12 @@ fn equalizer_help_and_themes() {
         ..Settings::default()
     };
     state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
-    render(&mut state, 130, 40); // learns how many bars fit
+    render(&mut state, 130, 44); // learns how many bars fit
     let bars = state.eq_bars;
     assert!(bars >= 12 && state.hits.equalizer.height == EQ_ROWS, "{:?}", state.hits.equalizer);
     let levels: Vec<f32> = (0..bars).map(|i| i as f32 / bars as f32).collect();
     state.on_spectrum(Some(&levels), 0.03);
-    let buffer = render(&mut state, 130, 40);
+    let buffer = render(&mut state, 130, 44);
     let text = text_of(&buffer);
     println!("{text}");
     let eq = state.hits.equalizer;
@@ -381,9 +381,9 @@ fn the_panel_buttons_act_on_the_station_playing() {
     // Next and previous: through the playlist.
     state.on_key(key(KeyCode::Char('f')), now); // Kamakura Wave, under the cursor
     let text = screen(&mut state, 130, 30);
-    assert_eq!(play_command(&click(&mut state, find(&text, "▶|"), now)), Some("Kamakura Wave"));
+    assert_eq!(play_command(&click(&mut state, find(&text, "››"), now)), Some("Kamakura Wave"));
     let text = screen(&mut state, 130, 30);
-    assert_eq!(play_command(&click(&mut state, find(&text, "|◀"), now)), Some("Berlin Jazz"));
+    assert_eq!(play_command(&click(&mut state, find(&text, "‹‹"), now)), Some("Berlin Jazz"));
 }
 
 #[test]
@@ -394,13 +394,13 @@ fn a_falling_bar_leaves_an_afterglow() {
     let theme = Some("Phosphor".into());
     let settings = Settings { theme, intro: Some(String::new()), ..Settings::default() };
     state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
-    render(&mut state, 130, 40);
+    render(&mut state, 130, 44);
     let bars = state.eq_bars;
     state.on_spectrum(Some(&vec![1.0; bars]), 0.03);
     for _ in 0..8 {
         state.on_spectrum(Some(&vec![0.0; bars]), 0.04); // silence: the bars fall halfway
     }
-    let buffer = render(&mut state, 130, 40);
+    let buffer = render(&mut state, 130, 44);
     let eq = state.hits.equalizer;
     let (bar, glow) = (&buffer[(eq.x, eq.bottom() - 2)], &buffer[(eq.x, eq.bottom() - 3)]);
     let brightness = |color: Color| match color {
@@ -412,7 +412,7 @@ fn a_falling_bar_leaves_an_afterglow() {
     for _ in 0..50 {
         state.on_spectrum(Some(&vec![0.5; bars]), 0.04); // the peak mark falls too
     }
-    let buffer = render(&mut state, 130, 40);
+    let buffer = render(&mut state, 130, 44);
     assert_eq!(buffer[(eq.x, eq.bottom() - 3)].symbol(), " ", "the afterglow is gone once the bar stops");
 }
 
@@ -536,17 +536,17 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     assert!(row(&wide, 16).contains("╭ Played songs · 1") && row(&wide, 16).contains("╭ More like Berlin Jazz"));
     assert!(row(&wide, 31).starts_with("╭ Library") && unlined(&wide, 38), "then 8");
     assert!(
-        row(&wide, 2).starts_with("│  █▀▀▀▄ █▀▀▀▀ █▀▀▀▄") && row(&wide, 2).contains("☆"),
-        "the name, the star after it"
+        row(&wide, 5).starts_with("│  █▀▄ █▀▀ █▀▄") && row(&wide, 5).contains("☆"),
+        "the name, with room for another line of it on top, and the star after it"
     );
-    assert!(row(&wide, 6).starts_with("│  jazz  ") && row(&wide, 6).contains("DE    │"), "the tags under the name");
+    assert!(row(&wide, 8).starts_with("│  jazz  ") && row(&wide, 8).contains("DE    │"), "the tags under the name");
     let player_blank = |y| row(&wide, y).chars().take(66).all(|ch| ch == '│' || ch == ' ');
-    assert!((7..=9).all(player_blank) && row(&wide, 10).starts_with("│  ▁▁▁▁▁▁▁▁▁▁"), "the equalizer, 4 rows");
-    assert!(player_blank(11) && player_blank(13), "room above and below the song");
-    assert!(row(&wide, 12).starts_with("│  ♪ Clinic - Energies") && row(&wide, 12).contains("MP3 · 90 kbps    │"));
+    assert!((9..=10).all(player_blank) && row(&wide, 11).starts_with("│  ▁▁▁▁▁▁▁▁▁▁"), "the equalizer, 3 rows");
+    assert!(player_blank(12), "room above the song");
+    assert!(row(&wide, 13).starts_with("│  ♪ Clinic - Energies") && row(&wide, 13).contains("MP3 · 90 kbps    │"));
     assert!(
         row(&wide, 0).starts_with("   ◉ 00:00")
-            && row(&wide, 14).starts_with("│   |◀   ❚❚ Pause   ▶|  ")
+            && row(&wide, 14).starts_with("│  ▐ ❚❚ Pause ▌  ‹‹  ››  ")
             && row(&wide, 14).contains("vol ━━━━━━━━──────  60%    │"),
         "the time by termamp's name; the buttons and the volume on one row, at the bottom"
     );
@@ -574,17 +574,20 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     assert_eq!((colour(search), colour(top)), (t.border_focus, t.border_faint), "{typing}");
     state.on_key(key(KeyCode::Esc), Instant::now());
 
-    // Led: as many rows, across the player, which stays the same height.
+    // Led: as many rows, across the player, which stays the same height. In a taller
+    // window, all four.
     state.eq_style = equalizer::Style::Led;
     let led = screen(&mut state, 132, 40);
+    assert!(state.hits.equalizer.height == EQ_ROWS - 1 && row(&led, 31).starts_with("╭ Library"));
+    let led = screen(&mut state, 132, 44);
     println!("{led}");
     assert_eq!(state.hits.equalizer.height, EQ_ROWS);
-    assert!(state.hits.equalizer.width > 55 && row(&led, 31).starts_with("╭ Library"));
+    assert!(state.hits.equalizer.width > 55 && row(&led, 35).starts_with("╭ Library"));
 
     // Off: a note where it was, and the whole place lights up and turns it back on.
     let on = state.hits.equalizer;
     state.eq_style = equalizer::Style::Off;
-    let off = screen(&mut state, 132, 40);
+    let off = screen(&mut state, 132, 44);
     assert!(off.contains("equalizer off · e or click to show"));
     assert_eq!(state.hits.equalizer, on, "nothing moved");
     let corner = (on.right() - 1, on.bottom() - 1);
@@ -956,7 +959,7 @@ fn welcomes_you_before_anything_plays() {
     assert!(text.contains("↑↓ ←→ browse · ⏎ play · n p station"), "the keys, a dot between");
     let controls = text.lines().find(|line| line.contains("▶ Play")).unwrap();
     assert!(
-        controls.contains("▶ Play    Radio Paradise") && controls.contains("vol ━"),
+        controls.contains("▶ Play  ▌  Radio Paradise") && controls.contains("vol ━"),
         "Play, for the last station: {controls}"
     );
 
@@ -968,7 +971,7 @@ fn welcomes_you_before_anything_plays() {
     assert_eq!(play_command(&click(&mut state, find(&text, "1 Onda"), later)), Some("Onda Libera FM"));
     state.now = None;
     let text = screen(&mut state, 122, 40);
-    assert!(text.contains("▶ Play    Onda Libera FM"), "now the one played last");
+    assert!(text.contains("▶ Play  ▌  Onda Libera FM"), "now the one played last");
     assert_eq!(play_command(&click(&mut state, find(&text, "▶ Play"), now)), Some("Onda Libera FM"));
 
     // Without any: how to get some. In a narrow window, as many rows as there are.
@@ -1178,37 +1181,29 @@ fn lights_up_what_the_pointer_is_over() {
 }
 
 #[test]
-fn the_name_changes_style_on_a_click_or_t() {
+fn the_tags_stay_where_they_are_whatever_the_name() {
     let mut state = browsing();
-    let now = Instant::now();
-    state.on_key(key(KeyCode::Enter), now); // Berlin Jazz
-    // Each style four rows tall; the name cut short in half the window, so just its start.
-    let shows = |state: &mut State, style| {
-        let text = screen(state, 130, 40);
-        let letters = bigtext::render("Berlin", 200, style).unwrap();
-        assert!(text.contains(letters[0].trim_end()), "{style:?}: {text}");
-        assert_eq!(state.hits.name.height, 4, "{style:?}");
+    state.on_key(key(KeyCode::Enter), Instant::now()); // Berlin Jazz
+    let station = state.now.as_ref().unwrap().station.clone();
+    // The row its tags are on, and the one its name ends on, right over them.
+    let mut rows = |name: &str, height: u16| {
+        let renamed = termamp_core::Station { name: name.into(), tags: "bebop".into(), ..(*station).clone() };
+        state.now.as_mut().unwrap().station = renamed.into();
+        let text = screen(&mut state, 130, height);
+        let left = |y: u16| text.lines().nth(usize::from(y)).unwrap().chars().skip(1).take(60).collect::<String>();
+        let tags = (0..height).find(|&y| left(y).contains("bebop")).unwrap();
+        (tags, left(tags - 1), left(tags - 4))
     };
-    shows(&mut state, bigtext::Style::Large);
-    assert_eq!(state.on_key(key(KeyCode::Char('T')), now), vec![Command::SaveSettings]);
-    shows(&mut state, bigtext::Style::Dots);
-    // A click on it, like on the equalizer; a double-click counts once.
-    let name = state.hits.name;
-    click(&mut state, (name.x + 1, name.y), now);
-    click(&mut state, (name.x + 1, name.y), now + Duration::from_millis(100));
-    assert_eq!(state.title_style, bigtext::Style::Slim);
-    shows(&mut state, bigtext::Style::Slim);
-    assert_eq!(state.settings().title, bigtext::Style::Slim, "remembered");
-    // Under the pointer: a faint bar, as on the equalizer and the volume.
-    let name = state.hits.name;
-    state.on_pointer(ratatui::layout::Position::new(name.x, name.y));
-    let buffer = render(&mut state, 130, 40);
-    assert_eq!(buffer[(name.x, name.y)].bg, state.theme.selection_dim);
-    let eq = state.hits.equalizer;
-    state.on_pointer(ratatui::layout::Position::new(eq.x, eq.y));
-    assert_eq!(state.hover(), Some(crate::state::Hover::Faint(eq)));
-    click(&mut state, (name.x, name.y), now + Duration::from_secs(2));
-    assert_eq!(state.title_style, bigtext::Style::Large, "and round again");
+    let blocks = |row: &str| row.contains(['▀', '▄', '█']);
+    for height in [36, 44, 60] {
+        let (tags, last, above) = rows("Jazz", height);
+        assert!(blocks(&last) && !blocks(&above), "one line, right over the tags: {height} rows");
+        let (two, last, above) = rows("Ambient Sleeping Pill", height);
+        assert!(blocks(&last) && blocks(&above), "two lines: {height} rows");
+        let (plain, last, _) = rows("Радио Тангра", height);
+        assert!(last.contains("Радио Тангра"), "letters the font hasn't: {height} rows");
+        assert_eq!((two, plain), (tags, tags), "{height} rows");
+    }
 }
 
 #[test]
@@ -1353,7 +1348,7 @@ fn a_very_narrow_window_gives_the_volume_a_row() {
     state.on_key(key(KeyCode::Enter), Instant::now());
     let text = screen(&mut state, 48, 40);
     println!("{text}");
-    let (_, buttons) = find(&text, "|◀");
+    let (_, buttons) = find(&text, "‹‹");
     let (_, row) = find(&text, "vol ");
     assert!(
         row > buttons && !text.lines().nth(usize::from(buttons)).unwrap().contains("vol"),
@@ -1364,7 +1359,7 @@ fn a_very_narrow_window_gives_the_volume_a_row() {
     // Any wider, half of a wide window too: beside the buttons.
     for width in [60, 100, 132] {
         let text = screen(&mut state, width, 40);
-        assert!(text.lines().any(|line| line.contains("|◀") && line.contains("vol ")), "{text}");
+        assert!(text.lines().any(|line| line.contains("‹‹") && line.contains("vol ")), "{text}");
     }
 }
 

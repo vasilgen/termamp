@@ -6,9 +6,10 @@ use super::*;
 /// A row of the player.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Part {
-    /// `★ Station name`, or its first row in big letters.
+    /// The first row of the station's name.
     Name,
-    /// The rest of the name's rows, when it's in big letters.
+    /// The rest of its rows: room for two lines of big letters, or one. The same for every
+    /// station, so nothing moves.
     NameMore,
     /// `its · tags`, under the name. Where the station is goes on the right when there's
     /// no globe.
@@ -17,7 +18,7 @@ pub(super) enum Part {
     Eq,
     /// `♪ Song title`, and the format on the right.
     Song,
-    /// Previous, Pause (or Play) and Next, how long it has played; the volume, unless it
+    /// Pause (or Play), Previous and Next, how long it has played; the volume, unless it
     /// has a row of its own.
     Controls,
     /// The volume across the player, under the buttons: in a narrow window.
@@ -77,7 +78,7 @@ impl Top {
             // The globe's box at its smallest: its borders, the globe and the caption.
             let map_least = 2 + MAP_ROWS_MIN + 2;
             let map = if lists && state.map_style != MapStyle::Off && height >= map_least { sixths(1) } else { 0 };
-            let rows = player_rows(state, player, player < PLAYER_NARROW, height - 2);
+            let rows = player_rows(state, player < PLAYER_NARROW, height - 2);
             return Top { height, rows, widths: Some((player, map)), mine: 0, middle, lists };
         }
         // Stacked, 2/2/1 as in a wide window: two fifths for the player, two for the
@@ -91,7 +92,7 @@ impl Top {
         } else {
             room.saturating_sub(height) // the rest, with no lists under it
         };
-        let rows = player_rows(state, area.width, area.width < PLAYER_NARROW, height - 2);
+        let rows = player_rows(state, area.width < PLAYER_NARROW, height - 2);
         Top { height, rows, widths: None, mine, middle: 0, lists }
     }
 }
@@ -105,7 +106,7 @@ impl Top {
 pub(super) fn player_parts(state: &State, narrow: bool) -> Vec<(Part, u8)> {
     use Part::*;
     let mut rows = vec![(Pad, 2), (Name, 20)];
-    rows.extend(std::iter::repeat_n((NameMore, 8), bigtext::ROWS - 1));
+    rows.extend(std::iter::repeat_n((NameMore, 8), bigtext::LINE * bigtext::LINES - 1));
     rows.extend([(Tags, 9), (Gap, 5)]);
     // The equalizer keeps three rows before the song loses its room; its fourth goes
     // early. Off, it keeps its place, so nothing moves, but all rows but one go early.
@@ -125,7 +126,7 @@ pub(super) fn player_parts(state: &State, narrow: bool) -> Vec<(Part, u8)> {
 /// The player's rows in `budget` rows. In a short window the least important make
 /// way; in a tall one the room left goes under the name, so the name sits at the top
 /// and the buttons at the bottom.
-pub(super) fn player_rows(state: &State, width: u16, narrow: bool, budget: u16) -> Vec<Part> {
+pub(super) fn player_rows(state: &State, narrow: bool, budget: u16) -> Vec<Part> {
     let budget = usize::from(budget);
     let mut rows = player_parts(state, narrow);
     while rows.len() > budget {
@@ -134,13 +135,15 @@ pub(super) fn player_rows(state: &State, width: u16, narrow: bool, budget: u16) 
         rows.remove(least);
     }
     let mut rows: Vec<Part> = rows.into_iter().map(|(part, _)| part).collect();
-    // What isn't there leaves its rows spare: big letters need all their rows (with
-    // some gone, or a name the font can't draw, or the greeting, it's plain letters),
-    // and there are no tags before anything plays.
-    let more = rows.iter().filter(|part| **part == Part::NameMore).count();
-    if big_name(state, width).is_none_or(|letters| letters.len() != more + 1) {
-        rows.retain(|part| *part != Part::NameMore);
-    }
+    // What isn't there leaves its rows spare: big letters need whole lines of rows, and
+    // before anything plays there's no name, and no tags.
+    let name = 1 + rows.iter().filter(|part| **part == Part::NameMore).count();
+    let keep = if state.now.is_some() { (name / bigtext::LINE * bigtext::LINE).saturating_sub(1) } else { 0 };
+    let mut more = 0;
+    rows.retain(|part| {
+        more += usize::from(*part == Part::NameMore);
+        *part != Part::NameMore || more <= keep
+    });
     if state.now.is_none() {
         rows.retain(|part| *part != Part::Tags);
     }
@@ -213,12 +216,15 @@ pub(super) fn draw_player(
             }
             Part::Name => {
                 let more = rows[i + 1..].iter().take_while(|part| **part == Part::NameMore).count();
-                match big_name(state, area.width).filter(|letters| more > 0 && letters.len() == more + 1) {
+                // The name is right over the tags; a second line goes on top of it.
+                let last = row.y + more as u16;
+                match big_name(state, area.width, more + 1) {
                     Some(letters) => {
                         let height = letters.len() as u16;
-                        draw_big_name(frame, Rect { height, ..row }.intersection(inner), state, t, letters);
+                        let at = Rect { y: last + 1 - height, height, ..row };
+                        draw_big_name(frame, at.intersection(inner), state, t, letters);
                     }
-                    None => draw_name(frame, row, state, t),
+                    None => draw_name(frame, Rect { y: last, ..row }, state, t),
                 }
             }
             Part::Tags => draw_tags(frame, row, state, t, with_place),

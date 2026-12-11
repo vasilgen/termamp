@@ -33,10 +33,8 @@ impl State {
             // The weather is big: a faint bar.
             return Some(if area.height > 1 { Hover::Faint(area) } else { Hover::Button(area) });
         }
-        // The volume, the equalizer and the name: a faint bar too.
-        if let Some(area) =
-            [self.hits.volume, self.hits.equalizer, self.hits.name].into_iter().find(|area| area.contains(at))
-        {
+        // The volume and the equalizer: a faint bar too.
+        if let Some(area) = [self.hits.volume, self.hits.equalizer].into_iter().find(|area| area.contains(at)) {
             return Some(Hover::Faint(area));
         }
         let (area, pane) = self.hits.column_at(at)?;
@@ -80,7 +78,7 @@ impl State {
             self.help = false;
             let Some(code) = key else { return Vec::new() };
             let commands = self.on_key(KeyEvent::from(code), now);
-            if matches!(code, KeyCode::Char('e' | 'T' | 'm' | 'w' | 't' | 's' | 'b')) {
+            if matches!(code, KeyCode::Char('e' | 'm' | 'w' | 't' | 's' | 'b')) {
                 self.help = true;
             }
             return commands;
@@ -157,14 +155,6 @@ impl State {
             self.eq_style = self.eq_style.next();
             self.say(format!("Equalizer: {}. Click it or press e to change.", self.eq_style.label()));
             return vec![Command::SaveSettings];
-        }
-        if self.hits.name.contains(at) {
-            // Like the equalizer: a double-click doesn't switch it twice.
-            if self.last_title_click.is_some_and(|when| now.duration_since(when) <= DOUBLE_CLICK) {
-                return Vec::new();
-            }
-            self.last_title_click = Some(now);
-            return self.cycle_title();
         }
         if let Some(button) = self.hits.button_at(at) {
             return self.press(button);

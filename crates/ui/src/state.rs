@@ -19,7 +19,6 @@ use termamp_core::Station;
 use termamp_core::index::{Index, Location, StationRef, Streams};
 use termamp_core::weather::Units;
 
-use crate::bigtext;
 use crate::browse::{Column, Context, Section, Sort, Source};
 use crate::equalizer::{self, Meter};
 use crate::globe::{MapStyle, Turn};
@@ -174,8 +173,6 @@ pub struct Hits {
     /// The equalizer (click to change its style) and the volume wedge (click to set).
     pub equalizer: Rect,
     pub volume: Rect,
-    /// The station's name in the player: a click changes how it's drawn.
-    pub name: Rect,
     /// The globe.
     pub map: Rect,
     /// The weather's picture under it.
@@ -297,8 +294,6 @@ pub struct State {
     theme_index: usize,
     depth: Depth,
     pub eq_style: equalizer::Style,
-    /// How the station's name is drawn: `T` or a click on it changes it.
-    pub title_style: bigtext::Style,
     pub meter: Meter,
     /// How many bars the equalizer has room for, as last drawn.
     pub eq_bars: usize,
@@ -319,8 +314,6 @@ pub struct State {
     pub places: Places,
     /// The last click on the equalizer: a double-click counts once.
     last_eq_click: Option<Instant>,
-    /// The same for the station's name.
-    last_title_click: Option<Instant>,
     /// Your offset from UTC in seconds, and the time (seconds since 1970), kept up to
     /// date by the app.
     pub local_offset: i32,
@@ -370,7 +363,6 @@ impl State {
             theme_index: default_index(&Palette::builtin()),
             depth: Depth::TrueColor,
             eq_style: equalizer::Style::default(),
-            title_style: bigtext::Style::default(),
             meter: Meter::default(),
             eq_bars: 20,
             weather: None,
@@ -382,7 +374,6 @@ impl State {
             config: Config::default(),
             places: Places::new(&Config::default(), None),
             last_eq_click: None,
-            last_title_click: None,
             local_offset: 0,
             now_unix: 0,
             hits: Hits::default(),
@@ -402,7 +393,6 @@ impl State {
             .unwrap_or_else(|| default_index(&self.themes));
         self.theme = Theme::new(&self.themes[self.theme_index], depth);
         self.eq_style = settings.equalizer;
-        self.title_style = settings.title;
         self.map_style = settings.map;
         self.units = settings.units;
         self.best_streams = settings.best_streams;
@@ -422,7 +412,6 @@ impl State {
         Settings {
             theme: Some(self.theme.name.clone()),
             equalizer: self.eq_style,
-            title: self.title_style,
             volume: Some(self.volume),
             best_streams: self.best_streams,
             map: self.map_style,

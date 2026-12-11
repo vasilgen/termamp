@@ -15,7 +15,7 @@
 //! │                                                                       ││         ⠈⢣⡀ ⢿⡀⢘   ⢰⠈⢛⠏⣕⡟          │
 //! │   ♪ Artist – Song Title  ♡                           MP3 · 128 kbps   ││          ⠘⠃⡁⠑⠉⠉⠹⣆⠂⢲⢀⣯⠆⠋           │
 //! │                                                                       ││            ⠉⠓⠦⠾⠤⠻⠤⠖⠃⠉             │
-//! │    |◀   ❚❚ Pause   ▶|                 vol ━━━━━━━━━━━━━━──────  70%   ││                                   │
+//! │   ▐ ❚❚ Pause ▌  ‹‹  ››                vol ━━━━━━━━━━━━━━──────  70%   ││                                   │
 //! │                                                                       ││    Milan, IT · 13:32 · 9° rain    │
 //! │                                                                       ││                                   │
 //! ╰───────────────────────────────────────────────────────────────────────╯╰───────────────────────────────────╯
@@ -122,8 +122,8 @@ const MAP_ROWS_MIN: u16 = 6;
 /// The volume bar's cells (each 5%), and the fewest it's drawn with.
 const VOLUME_BAR: u16 = 20;
 const VOLUME_MIN: u16 = 8;
-/// ` |◀ ` ` ❚❚ Pause ` ` ▶| `, a column apart.
-const BUTTONS_WIDTH: u16 = 4 + 1 + 10 + 1 + 4;
+/// `▐ ❚❚ Pause ▌`, a column, ` ‹‹ ` and ` ›› `.
+const BUTTONS_WIDTH: u16 = 12 + 1 + 4 + 4;
 /// The lists keep at least this many rows (borders included).
 const LISTS_KEEP: u16 = 8;
 /// From this many rows a wide window has a middle row (Recent, Played, More like this),

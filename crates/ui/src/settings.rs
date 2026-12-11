@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use termamp_core::weather::Units;
 
-use crate::{bigtext, equalizer, globe};
+use crate::{equalizer, globe};
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -18,8 +18,6 @@ pub struct Settings {
     pub map: globe::MapStyle,
     /// °C or °F, once you've chosen in the app; before that, the config's.
     pub units: Option<Units>,
-    /// How the station's name is drawn.
-    pub title: bigtext::Style,
     /// The build whose introduction was seen last: a new build shows it again (see
     /// `app::build_stamp`).
     pub intro: Option<String>,
@@ -43,7 +41,6 @@ mod tests {
             best_streams: true,
             map: globe::MapStyle::Off,
             units: Some(Units::Fahrenheit),
-            title: bigtext::Style::Dots,
             intro: Some("1765000000".into()),
         };
         save_json(&path, &settings).unwrap();

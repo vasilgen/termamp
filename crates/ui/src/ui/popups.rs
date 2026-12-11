@@ -369,7 +369,6 @@ pub(super) fn draw_help(frame: &mut Frame, state: &mut State, t: &Theme) {
         blank(),
         heading("Look"),
         key("e", format!("equalizer: {}", state.eq_style.label())),
-        key("T", format!("title: {}", state.title_style.label())),
         key("m", format!("globe: {}", state.map_style.label())),
         key("t", format!("theme: {}", t.name)),
         key("w", format!("weather: {}", state.units().label())),
