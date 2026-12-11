@@ -290,47 +290,9 @@ impl From<CsvStation> for Station {
 
 /// Short names for countries whose official names are long: `"US"` → `"USA"`,
 /// `"GB"` → `"UK"`. None for the others, whose usual names are short already.
-pub fn short_country(code: &str) -> Option<&'static str> {
-    let short = match code.trim().to_ascii_uppercase().as_str() {
-        "US" => "USA",
-        "GB" => "UK",
-        "AE" => "UAE",
-        "RU" => "Russia",
-        "KR" => "South Korea",
-        "KP" => "North Korea",
-        "IR" => "Iran",
-        "SY" => "Syria",
-        "VE" => "Venezuela",
-        "TZ" => "Tanzania",
-        "TW" => "Taiwan",
-        "LA" => "Laos",
-        "MD" => "Moldova",
-        "MK" => "North Macedonia",
-        "PS" => "Palestine",
-        "BN" => "Brunei",
-        "BA" => "Bosnia",
-        "CD" => "DR Congo",
-        "CF" => "Central Africa",
-        "DO" => "Dominican Rep.",
-        "AG" => "Antigua",
-        "KN" => "St Kitts & Nevis",
-        "VC" => "St Vincent",
-        "PM" => "St Pierre",
-        "SH" => "St Helena",
-        "TT" => "Trinidad & Tobago",
-        "TC" => "Turks & Caicos",
-        "WF" => "Wallis & Futuna",
-        "SX" => "Sint Maarten",
-        "FK" => "Falklands",
-        "CC" => "Cocos Islands",
-        "IO" => "Chagos",
-        "TF" => "French Antarctic",
-        "UM" => "US Islands",
-        "VG" => "BVI",
-        "VI" => "USVI",
-        _ => return None,
-    };
-    Some(short)
+fn short_country(code: &str) -> Option<&'static str> {
+    let code = code.trim().to_ascii_uppercase();
+    include_str!("../assets/countries.txt").lines().find_map(|line| line.strip_prefix(&code)?.strip_prefix(' '))
 }
 
 #[cfg(test)]

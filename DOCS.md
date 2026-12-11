@@ -50,7 +50,7 @@ The first three know nothing about the screen: they never use ratatui. That keep
 
 ### `crates/core`: stations and the web
 
-- `station.rs`: a `Station`, as radio-browser describes it (name, country, tags, stream address, codec and so on).
+- `station.rs`: a `Station`, as radio-browser describes it (name, country, tags, stream address, codec and so on). Short names for countries, such as "UK", are a data file, `assets/countries.txt`.
 - `api.rs`: talks to radio-browser: search, download the whole list, and report a play (radio-browser asks apps to, for its popularity list).
 - `index.rs`: the local copy of every station. It builds lookups for browsing by country and genre, ranks and filters stations, and searches by name. It's saved to disk so the next start is fast.
 - `genres.rs` and `genres.toml`: the genre list. radio-browser's tags are free text, so one genre (say *Jazz*) covers several tags (`jazz`, `smooth jazz`, `bebop`…).
@@ -97,7 +97,7 @@ This crate builds the `termamp` command.
   - `popups.rs`: the introduction, help, ffmpeg's popup, the menu that looks a song up, and the QR picker for your phone. Behind a popup the screen is drawn in faded colours (`Theme::faded`): a terminal can't make things see-through, so the colours go most of the way to the background's.
 - `browse.rs`: the Finder-style columns: what each list holds (the playlist, a genre, a country, search results) and how it's sorted.
 - `theme.rs`: colours and themes, and matching colours for terminals that only have 256. The built-in themes are TOML files in `crates/ui/assets/themes/`, read by the same code as your own: a theme's colours are laid over its base theme's, then checked.
-- `bigtext.rs`: the station's name in big letters: a small pixel font, drawn in blocks (`▀ ▄ █`). A long name goes on two lines.
+- `bigtext.rs`: the station's name in big letters: a small pixel font, drawn in blocks (`▀ ▄ █`). A long name goes on two lines. The letters are a data file, `assets/letters.txt`.
 - `equalizer.rs`: the equalizer's styles (thin bars, LED segments, off) and how its bars rise and fall, with the faint afterglow a falling bar leaves.
 - `globe.rs`: the globe: projecting places onto it, turning it smoothly, and where it's day or night. The coastlines are a data file, `assets/coastline.txt`.
 - `weather.rs`: the weather's little pictures under the globe, in braille dots. A picture moves for a few seconds when a station starts or the weather changes, then rests; the screen is drawn again only when its next frame is due.

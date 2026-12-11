@@ -9,9 +9,6 @@
 //!   both in the data folder
 //!
 //! `TERMAMP_HOME` puts everything in one folder instead (handy for testing).
-//!
-//! The app used to be called term.fm: on the first start under the new name, its
-//! folders are copied to the new ones (and left as they were).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -45,14 +42,10 @@ pub struct Paths {
     pub towns: PathBuf,
     /// The folder ffmpeg is downloaded into, for people who don't have it.
     pub ffmpeg: PathBuf,
-    /// Something to tell you about the folders, such as files brought over from the
-    /// old name.
-    pub note: Option<String>,
 }
 
-/// The folder name, in the data and cache folders, now and before.
+/// The folder's name, in the data and cache folders.
 const FOLDER: &str = "termamp";
-const OLD_FOLDER: &str = "term.fm";
 
 impl Paths {
     pub fn locate() -> Self {
@@ -60,20 +53,9 @@ impl Paths {
             let home = PathBuf::from(home);
             return Self::new(&home, &home);
         }
-        let data_base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
-        let data = data_base.join(FOLDER);
+        let data = dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join(FOLDER);
         let cache = dirs::cache_dir().map_or_else(|| data.clone(), |dir| dir.join(FOLDER));
-        let brought = adopt(&data_base.join(OLD_FOLDER), &data);
-        if let Some(cache_base) = dirs::cache_dir() {
-            let _ = adopt(&cache_base.join(OLD_FOLDER), &cache); // the station list: saves a download
-        }
-        let mut paths = Self::new(&data, &cache);
-        paths.note = match brought {
-            Ok(true) => Some(format!("{OLD_FOLDER} is now termamp. Your stations and settings came along.")),
-            Err(error) => Some(format!("Couldn't bring your stations over from {OLD_FOLDER}: {error:#}")),
-            Ok(false) => None,
-        };
-        paths
+        Self::new(&data, &cache)
     }
 
     pub fn new(data: &Path, cache: &Path) -> Self {
@@ -90,38 +72,8 @@ impl Paths {
             home: cache.join("home.json"),
             towns: cache.join("towns.json"),
             ffmpeg: data.join("ffmpeg"),
-            note: None,
         }
     }
-}
-
-/// Copies the old folder to the new one, if there's an old one and no new one yet.
-/// Copied rather than moved: a copy of the old version may still be running.
-/// Returns true if it copied.
-fn adopt(old: &Path, new: &Path) -> Result<bool> {
-    if new.exists() || !old.is_dir() {
-        return Ok(false);
-    }
-    // Into a temporary folder first, so a failure halfway leaves no half-copied folder.
-    let partial = new.with_extension("partial");
-    let _ = fs::remove_dir_all(&partial);
-    copy_folder(old, &partial).with_context(|| format!("copying {}", old.display()))?;
-    fs::rename(&partial, new)?;
-    Ok(true)
-}
-
-fn copy_folder(from: &Path, to: &Path) -> Result<()> {
-    fs::create_dir_all(to)?;
-    for entry in fs::read_dir(from)? {
-        let entry = entry?;
-        let target = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            copy_folder(&entry.path(), &target)?;
-        } else {
-            fs::copy(entry.path(), target)?;
-        }
-    }
-    Ok(())
 }
 
 /// Reads a list (stations or songs). A missing file is an empty list.
@@ -289,23 +241,6 @@ mod tests {
         let aside = set_aside(&path).unwrap();
         assert!(aside.exists() && !path.exists());
         assert_eq!(load_json::<Vec<String>>(&dir.join("missing.json")), Vec::<String>::new());
-        fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn brings_files_over_from_the_old_name() {
-        let dir = std::env::temp_dir().join(format!("termamp-adopt-test-{}", std::process::id()));
-        let (old, new) = (dir.join("term.fm"), dir.join("termamp"));
-        fs::create_dir_all(old.join("themes")).unwrap();
-        fs::write(old.join("favorites.json"), b"[]").unwrap();
-        fs::write(old.join("themes/mine.toml"), b"name = \"Mine\"").unwrap();
-        assert!(adopt(&old, &new).unwrap());
-        assert_eq!(fs::read(new.join("themes/mine.toml")).unwrap(), b"name = \"Mine\"");
-        assert!(old.join("favorites.json").exists(), "the old folder stays");
-        fs::write(new.join("favorites.json"), b"[1]").unwrap();
-        assert!(!adopt(&old, &new).unwrap(), "only once");
-        assert_eq!(fs::read(new.join("favorites.json")).unwrap(), b"[1]");
-        assert!(!adopt(&dir.join("nothing"), &dir.join("other")).unwrap());
         fs::remove_dir_all(dir).unwrap();
     }
 }

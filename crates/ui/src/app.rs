@@ -50,7 +50,7 @@ pub struct App {
 
 impl App {
     pub fn new(mut engine: Engine, paths: Paths, depth: Depth) -> Self {
-        let mut problems: Vec<String> = paths.note.iter().cloned().collect();
+        let mut problems: Vec<String> = Vec::new();
         let favorites: Vec<Station> = load(&paths.favorites, "stations", &mut problems);
         let recent: Vec<Station> = load(&paths.recent, "recently played list", &mut problems);
         let liked: Vec<Song> = load(&paths.liked, "liked songs", &mut problems);
