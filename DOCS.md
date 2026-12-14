@@ -83,9 +83,11 @@ This crate builds the `termamp` command.
 
 - `main.rs`: reads the command-line options, opens the audio output and the terminal, and starts the `App`.
 - `app.rs`: `App`, which runs everything (see [The main loop](#the-main-loop)).
-- `state.rs`: `State`, everything the screen shows, and the `Command`s it returns. `Popup` is the one popup open, if any; a new popup replaces the old one. How keys, clicks and events change the state is split by area in `state/`:
+- `action.rs`: `Action`, everything a key or click can ask the app to do.
+- `state.rs`: `State`, everything the screen shows, and the `Command`s it returns. Its `update` does each `Action`. `Popup` is the one popup open, if any; a new popup replaces the old one. How input and events change the state is split by area in `state/`:
   - `view.rs`: the columns, the boxes and moving around them. While you search, the playlist's box shows the results instead (`column()` hands out the results for that box). Recent has a box of its own; when it isn't on screen (a narrow or short window), it goes back in the Library.
-  - `keys.rs` and `mouse.rs`: what each key and click does. While a popup is open (`State::modal`), keys and clicks go to it. The introduction opens once in each build: `app::build_stamp` names the build by when the program file was written, and the `intro` setting keeps the one whose introduction you closed. If another popup interrupts it, closing that popup returns to the app, not the introduction.
+  - `keys.rs` and `mouse.rs`: which `Action` each key and click sends. While a popup is open (`State::modal`), keys and clicks go to it. The introduction opens once in each build: `app::build_stamp` names the build by when the program file was written, and the `intro` setting keeps the one whose introduction you closed. If another popup interrupts it, closing that popup returns to the app, not the introduction.
+  - `done.rs`: what a background job brought back. It changes `State` and returns any saving or audio work as `Command`s.
   - `library.rs`: the playlist and liked songs, as you see them. Liked songs are the Played songs box with "liked only" ticked (`v`). (The code and the file `favorites.json` call the playlist "favorites", its old name.)
   - `search.rs`: searching, and the station list as it loads.
   - `playback.rs`: playing; `n` and `p` (and the player's buttons, and ← → in the playlist), which go through the playlist wherever you are, like a radio's tuning buttons; the volume; ffmpeg.
@@ -109,13 +111,13 @@ The main thing to know: **`State` decides what to do, and `App` does it.** `Stat
 
 Say you press Enter on a station:
 
-1. `App` reads the key from the terminal and calls `state.on_key(key, now)`.
-2. `State` works out what Enter means here: play the selected station. It updates itself (the player now shows that station, connecting), and puts the station first in Recent. It returns `[Command::Play(station), Command::SaveRecent]`.
+1. `App` reads the key from the terminal and calls `state.on_key(key, now)`. `keys.rs` turns Enter into `Action::PlaySelected`.
+2. `State::update` works out what that means here: play the selected station. It updates itself (the player now shows that station, connecting), and puts the station first in Recent. It returns `[Command::Play(station), Command::SaveRecent]`.
 3. `App` carries out each command: `engine.play(&station)` starts the stream on the audio thread, and `files::save_stations` writes Recent to disk.
 4. A moment later the engine reports `Event::Playing`. `App` passes it to `state.on_engine(event)`, which marks the station as playing.
 5. `App` redraws: `ui::draw` turns the `State` into what you see.
 
-Background work goes the same way. When `State` needs the weather, it returns `Command::Run(Job::FetchWeather { … })`. `App` hands the job to `Jobs`, which runs it on a thread. When the answer comes back as a `Done`, `App` gives it to `State` (here, to `state.places`).
+Background work goes the same way. When `State` needs the weather, it returns `Command::Run(Job::FetchWeather { … })`. `App` hands the job to `Jobs`, which runs it on a thread. When the answer comes back as a `Done`, `App` gives it to `State::on_done`. That updates the state (here, `state.places`) and returns any follow-up work as more `Command`s.
 
 This makes `State` easy to test: a test presses keys and checks the commands that come out. Most of the tests work like that.
 

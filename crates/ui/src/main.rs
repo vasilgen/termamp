@@ -1,5 +1,6 @@
 //! termamp: internet radio in the terminal. Stations from radio-browser.info.
 
+mod action;
 mod app;
 mod bigtext;
 mod browse;

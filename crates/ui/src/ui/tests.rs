@@ -364,7 +364,13 @@ fn the_panel_buttons_act_on_the_station_playing() {
     state.on_key(key(KeyCode::Down), now); // the cursor moves on: the buttons don't follow it
     let text = screen(&mut state, 130, 30);
     let star = |state: &State| {
-        state.hits.buttons.iter().find(|(_, button)| *button == Button::Favorite).map(|&(area, _)| area).unwrap()
+        state
+            .hits
+            .buttons
+            .iter()
+            .find(|(_, action)| matches!(action, Action::ToggleFavoritePlaying))
+            .map(|&(area, _)| area)
+            .unwrap()
     };
     let _ = text;
     let at = star(&state);
@@ -1331,7 +1337,13 @@ fn a_tag_under_the_name_lists_its_stations() {
     let now = Instant::now();
     state.on_key(key(KeyCode::Enter), now); // Berlin Jazz, tagged jazz
     render(&mut state, 130, 40);
-    let tag = state.hits.buttons.iter().find(|(_, button)| *button == Button::Tag(0)).map(|&(area, _)| area).unwrap();
+    let tag = state
+        .hits
+        .buttons
+        .iter()
+        .find(|(_, action)| matches!(action, Action::SearchTag(0)))
+        .map(|&(area, _)| area)
+        .unwrap();
     assert_eq!(tag.width, 4, "just the word");
     click(&mut state, (tag.x + 1, tag.y), now);
     let text = screen(&mut state, 130, 40);

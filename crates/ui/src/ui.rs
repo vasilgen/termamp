@@ -58,13 +58,13 @@ use termamp_core::station::{LOSSLESS, Station};
 use termamp_core::weather::clock;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
+use crate::action::Action;
 use crate::bigtext;
 use crate::browse::{Column, Entries, MenuItem, Section, Sort, Source};
 use crate::equalizer;
 use crate::globe::{self, MapStyle, Turn, View};
 use crate::state::{
-    Button, Ffmpeg, IndexStatus, MINE, NowPlaying, PLAYED, Pane, Playback, Popup, RECENT, SHARE_MOST, SIMILAR, State,
-    thousands,
+    Ffmpeg, IndexStatus, MINE, NowPlaying, PLAYED, Pane, Playback, Popup, RECENT, SHARE_MOST, SIMILAR, State, thousands,
 };
 use crate::theme::Theme;
 use crate::weather::Showing;

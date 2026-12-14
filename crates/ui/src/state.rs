@@ -3,6 +3,7 @@
 //! No I/O here: input goes in, [`Command`]s come out, and [`crate::app`] carries them
 //! out. That keeps this part easy to test.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -11,7 +12,7 @@ use ratatui::layout::{Position, Rect};
 use ratatui::widgets::TableState;
 use termamp_app::config::Config;
 use termamp_app::files::Song;
-use termamp_app::jobs::{Job, Service, song_query};
+use termamp_app::jobs::{Done, Job, Service, song_query};
 use termamp_app::library::{Library, Undone};
 use termamp_app::places::Places;
 use termamp_audio::Event;
@@ -19,6 +20,7 @@ use termamp_core::Station;
 use termamp_core::index::{Index, Location, StationRef, Streams};
 use termamp_core::weather::Units;
 
+use crate::action::Action;
 use crate::browse::{Column, Context, Section, Sort, Source};
 use crate::equalizer::{self, Meter};
 use crate::globe::{MapStyle, Turn};
@@ -26,6 +28,7 @@ use crate::settings::Settings;
 use crate::theme::{Depth, Palette, Theme, default_index};
 use crate::weather::{Picture, Showing};
 
+mod done;
 mod keys;
 mod library;
 mod mouse;
@@ -65,6 +68,8 @@ pub enum Command {
     Play(StationRef),
     Stop,
     SetVolume(f32),
+    /// ffmpeg finished downloading: where its program is.
+    SetFfmpeg(PathBuf),
     /// Work for the background: searches, downloads, the weather and the like.
     Run(Job),
     SaveFavorites,
@@ -74,6 +79,8 @@ pub enum Command {
     SavePlayed,
     /// Theme, equalizer or volume changed.
     SaveSettings,
+    /// The cache of town names changed.
+    SaveTowns,
     Quit,
 }
 
@@ -186,7 +193,7 @@ pub struct Hits {
     pub map: Rect,
     /// The weather's picture under it.
     pub weather: Option<Picture>,
-    pub buttons: Vec<(Rect, Button)>,
+    pub buttons: Vec<(Rect, Action)>,
     /// Keys that can be clicked, as if pressed: the hints at the bottom, the welcome's,
     /// "esc clears" in the search line.
     pub keys: Vec<(Rect, KeyCode)>,
@@ -209,26 +216,6 @@ pub enum Hover {
     Faint(Rect),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Button {
-    /// Pause the station that's playing, or play it again. (Live radio can't really
-    /// pause: it stops, and plays again from what's on air now.) Before anything plays,
-    /// the station played last.
-    Play,
-    /// Add it to the playlist or remove it.
-    Favorite,
-    /// Like the song playing, or unlike it.
-    Like,
-    /// The song playing: opens the menu that looks it up, as `o` does.
-    Song,
-    /// The station before or after it in the playlist.
-    Previous,
-    Next,
-    /// The station's tag number n (from 0), under its name: lists the stations with
-    /// it, as searching `#tag` does.
-    Tag(usize),
-}
-
 impl Hits {
     fn column_at(&self, at: Position) -> Option<(Rect, Pane)> {
         self.columns.iter().copied().find(|(area, _)| area.contains(at))
@@ -240,8 +227,8 @@ impl Hits {
         self.columns.iter().any(|&(_, shown)| shown == pane)
     }
 
-    fn button_at(&self, at: Position) -> Option<Button> {
-        self.buttons.iter().find(|(area, _)| area.contains(at)).map(|&(_, button)| button)
+    fn button_at(&self, at: Position) -> Option<Action> {
+        self.buttons.iter().find(|(area, _)| area.contains(at)).map(|(_, action)| action.clone())
     }
 }
 
@@ -378,6 +365,154 @@ impl State {
             hits: Hits::default(),
             last_click: None,
             pointer: None,
+        }
+    }
+
+    /// Does what a key or click asked for, and returns work for `App` to carry out.
+    pub fn update(&mut self, action: Action) -> Vec<Command> {
+        match action {
+            Action::PlayPause => self.toggle(),
+            Action::PlaySelected => {
+                if self.selected_song().is_some() {
+                    self.open_song_menu()
+                } else {
+                    match self.selected_station().cloned() {
+                        Some(station) => self.play(station),
+                        None => {
+                            self.go_right();
+                            Vec::new()
+                        }
+                    }
+                }
+            }
+            Action::Play(station) => self.play(station),
+            Action::PlayFavorite(number) => self.play_favorite(number),
+            Action::Next => self.step(1),
+            Action::Previous => self.step(-1),
+            Action::ChangeVolume(by) => self.change_volume(by),
+            Action::ToggleFavorite => match self.target_station() {
+                Some(station) => self.toggle_favorite(station),
+                None => {
+                    self.say("Select a station first, then press f.".into());
+                    Vec::new()
+                }
+            },
+            Action::ToggleFavoritePlaying => {
+                let station = self.now.as_ref().map(|now| now.station.clone());
+                station.map(|station| self.toggle_favorite(station)).unwrap_or_default()
+            }
+            Action::ToggleFavoriteOn(station) => self.toggle_favorite(station),
+            Action::Like => self.toggle_like(),
+            Action::Undo => self.undo_remove(),
+            Action::MoveFavorite(by) => self.move_favorite(by),
+            Action::OpenSongMenu => self.open_song_menu(),
+            Action::OpenPlayingSong => {
+                self.popup = self.song_playing().map(|title| Popup::SongMenu(title.to_string()));
+                Vec::new()
+            }
+            Action::LookupSong(service) => {
+                let Some(Popup::SongMenu(title)) = self.popup.take() else { return Vec::new() };
+                self.say(format!("Looking up “{title}” on {}…", service.name()));
+                vec![Command::Run(Job::OpenSong { service, query: song_query(&title) })]
+            }
+            Action::Share => {
+                self.share();
+                Vec::new()
+            }
+            Action::TogglePick(row) => {
+                self.tick(row);
+                Vec::new()
+            }
+            Action::MovePicker(code) => {
+                self.on_picker_key(code);
+                Vec::new()
+            }
+            Action::StartSearch => {
+                self.search_active = true;
+                Vec::new()
+            }
+            Action::CloseSearch => {
+                self.search_active = false;
+                Vec::new()
+            }
+            Action::FinishSearch(now) => {
+                self.search_active = false;
+                if self.search_due.is_some() {
+                    self.search_due = Some(now);
+                    return self.on_tick(now);
+                }
+                Vec::new()
+            }
+            Action::DeleteSearchChar(now) => {
+                self.search_text.pop();
+                self.text_changed(now)
+            }
+            Action::TypeSearch { ch, at } => {
+                self.search_text.push(ch);
+                self.text_changed(at)
+            }
+            Action::ClearSearch(now) => {
+                self.search_text.clear();
+                self.text_changed(now)
+            }
+            Action::SearchTag(number) => {
+                let tag = self.now.as_ref().and_then(|now| now.station.tag_list().nth(number));
+                tag.map(|tag| self.search_tag(&tag)).unwrap_or_default()
+            }
+            Action::CycleSort => {
+                self.cycle_sort();
+                Vec::new()
+            }
+            Action::ToggleBestStreams => self.toggle_best_streams(),
+            Action::ToggleLikedOnly => {
+                self.toggle_liked_only();
+                Vec::new()
+            }
+            Action::Focus(pane) => {
+                self.search_active = false;
+                self.focus_pane(pane);
+                Vec::new()
+            }
+            Action::CyclePane(by) => {
+                self.cycle_pane(by);
+                Vec::new()
+            }
+            Action::LeaveBox => {
+                self.box_focus = None;
+                Vec::new()
+            }
+            Action::GoRight => {
+                self.go_right();
+                Vec::new()
+            }
+            Action::GoLeft => {
+                self.go_left();
+                Vec::new()
+            }
+            Action::MoveCursor(code) => {
+                self.move_cursor(code);
+                Vec::new()
+            }
+            Action::Jump(source) => {
+                self.jump(source);
+                Vec::new()
+            }
+            Action::CycleEqualizer => self.cycle_equalizer(),
+            Action::CycleTheme => self.cycle_theme(),
+            Action::ToggleGlobe => self.toggle_globe(),
+            Action::ToggleUnits => self.toggle_units(),
+            Action::OpenHelp => {
+                let seen = matches!(self.popup, Some(Popup::Intro));
+                self.popup = Some(Popup::Help);
+                if seen { vec![Command::SaveSettings] } else { Vec::new() }
+            }
+            Action::ClosePopup => {
+                let seen = matches!(self.popup, Some(Popup::Intro));
+                self.popup = None;
+                if seen { vec![Command::SaveSettings] } else { Vec::new() }
+            }
+            Action::RetryFfmpeg => self.get_ffmpeg(),
+            Action::Quit => vec![Command::Quit],
         }
     }
 

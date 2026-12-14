@@ -73,7 +73,7 @@ pub(super) fn draw_tags(frame: &mut Frame, row: Rect, state: &mut State, t: &The
         if gap > 0 {
             spans.push(" · ".fg(t.dim));
         }
-        tags.push((Rect { x: row.x + x + gap, width, ..row }, Button::Tag(i)));
+        tags.push((Rect { x: row.x + x + gap, width, ..row }, Action::SearchTag(i)));
         spans.push(tag.fg(t.dim));
         x += gap + width;
     }
@@ -90,7 +90,7 @@ pub(super) fn draw_star(frame: &mut Frame, at: Rect, state: &mut State, t: &Them
     }
     let star = if state.is_favorite(&now.station.stationuuid) { "★".fg(t.star) } else { "☆".fg(t.dim) };
     frame.render_widget(Paragraph::new(star), at);
-    state.hits.buttons.push((at, Button::Favorite));
+    state.hits.buttons.push((at, Action::ToggleFavoritePlaying));
 }
 
 /// In the header, after the dot: how long it has played (dim while paused: the
@@ -147,10 +147,10 @@ pub(super) fn draw_song(frame: &mut Frame, row: Rect, state: &mut State, t: &The
         frame.render_widget(Paragraph::new(format), Rect { x: row.right() - width, width, ..row });
     }
     if let Some(song) = song_at {
-        state.hits.buttons.push((song, Button::Song));
+        state.hits.buttons.push((song, Action::OpenPlayingSong));
     }
     if let Some(heart) = heart {
-        state.hits.buttons.push((heart, Button::Like));
+        state.hits.buttons.push((heart, Action::Like));
     }
 }
 
@@ -199,17 +199,17 @@ pub(super) fn draw_controls(frame: &mut Frame, row: Rect, state: &mut State, t: 
         left_end = start.saturating_sub(2);
     }
 
-    let buttons: Vec<(&str, Button)> = match &state.now {
+    let buttons: Vec<(&str, Action)> = match &state.now {
         Some(now) => {
             let play = if now.playback.is_active() { " ❚❚ Pause " } else { "  ▶ Play  " };
-            vec![(play, Button::Play), (" ‹‹ ", Button::Previous), (" ›› ", Button::Next)]
+            vec![(play, Action::PlayPause), (" ‹‹ ", Action::Previous), (" ›› ", Action::Next)]
         }
-        None if !state.library.recent.is_empty() => vec![("  ▶ Play  ", Button::Play)],
+        None if !state.library.recent.is_empty() => vec![("  ▶ Play  ", Action::PlayPause)],
         None => Vec::new(),
     };
     let mut x = row.x;
     for (label, button) in buttons {
-        let main = button == Button::Play;
+        let main = button == Action::PlayPause;
         let line = if main {
             let label = label.fg(t.on_accent).bg(t.accent).bold();
             Line::from(vec!["▐".fg(t.accent), label, "▌".fg(t.accent)])

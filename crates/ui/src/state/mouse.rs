@@ -52,33 +52,29 @@ impl State {
         self.pointer = Some(at);
         if self.modal() {
             if matches!(self.popup, Some(Popup::Qr(_))) {
-                self.on_picker_mouse(mouse.kind, at, now);
-                return Vec::new();
+                return self.on_picker_mouse(mouse.kind, at, now);
             }
             if !matches!(mouse.kind, MouseEventKind::Down(_)) {
                 return Vec::new();
             }
             let key = self.hits.overlay_keys.iter().find(|(area, _)| area.contains(at)).map(|&(_, code)| code);
             return match &self.popup {
-                Some(Popup::Ffmpeg(_)) => key.map(|code| self.on_key(KeyEvent::from(code), now)).unwrap_or_default(),
+                Some(Popup::Ffmpeg(_)) => key.map(|code| self.on_hint(code, now)).unwrap_or_default(),
                 Some(Popup::Intro) => {
                     // A click anywhere closes it, as a key does; its `?` opens the help.
-                    self.on_key(KeyEvent::from(key.unwrap_or(KeyCode::Esc)), now)
+                    self.on_hint(key.unwrap_or(KeyCode::Esc), now)
                 }
                 Some(Popup::SongMenu(_)) => match key {
                     // A service does what it says; anywhere else closes the menu.
-                    Some(code) => self.on_key(KeyEvent::from(code), now),
-                    None => {
-                        self.popup = None;
-                        Vec::new()
-                    }
+                    Some(code) => self.on_hint(code, now),
+                    None => self.update(Action::ClosePopup),
                 },
                 Some(Popup::Help) => {
                     // A key does what it says; anywhere else closes help. The ones whose
                     // setting help shows keep it open, so you see it change.
                     self.popup = None;
                     let Some(code) = key else { return Vec::new() };
-                    let commands = self.on_key(KeyEvent::from(code), now);
+                    let commands = self.on_hint(code, now);
                     if matches!(code, KeyCode::Char('e' | 'm' | 'w' | 't' | 's' | 'b')) {
                         self.popup = Some(Popup::Help);
                     }
@@ -90,13 +86,13 @@ impl State {
         match mouse.kind {
             MouseEventKind::ScrollDown | MouseEventKind::ScrollUp if self.hits.player.contains(at) => {
                 let step = if mouse.kind == MouseEventKind::ScrollUp { VOLUME_STEP } else { -VOLUME_STEP };
-                self.change_volume(step)
+                self.update(Action::ChangeVolume(step))
             }
             MouseEventKind::ScrollDown | MouseEventKind::ScrollUp => {
                 if let Some((_, pane)) = self.hits.column_at(at) {
                     self.focus_pane(pane);
                     let code = if mouse.kind == MouseEventKind::ScrollDown { KeyCode::Down } else { KeyCode::Up };
-                    self.move_cursor(code);
+                    return self.update(Action::MoveCursor(code));
                 }
                 Vec::new()
             }
@@ -107,23 +103,21 @@ impl State {
 
     /// The mouse in the QR picker: a click on a station ticks or unticks it, a key does
     /// what it says, a click anywhere else closes the picker; the wheel moves the cursor.
-    fn on_picker_mouse(&mut self, kind: MouseEventKind, at: Position, now: Instant) {
+    fn on_picker_mouse(&mut self, kind: MouseEventKind, at: Position, now: Instant) -> Vec<Command> {
         let key = self.hits.overlay_keys.iter().find(|(area, _)| area.contains(at)).map(|&(_, code)| code);
         let row = self.hits.picks.iter().find(|(area, _)| area.contains(at)).map(|&(_, row)| row);
         match (kind, row, key) {
-            (MouseEventKind::ScrollDown, ..) => self.on_picker_key(KeyCode::Down),
-            (MouseEventKind::ScrollUp, ..) => self.on_picker_key(KeyCode::Up),
+            (MouseEventKind::ScrollDown, ..) => self.update(Action::MovePicker(KeyCode::Down)),
+            (MouseEventKind::ScrollUp, ..) => self.update(Action::MovePicker(KeyCode::Up)),
             (MouseEventKind::Down(_), Some(row), _) => {
                 if let Some(Popup::Qr(picker)) = &mut self.popup {
                     picker.table.select(Some(row));
                 }
-                self.tick(row);
+                self.update(Action::TogglePick(row))
             }
-            (MouseEventKind::Down(_), None, Some(code)) => {
-                self.on_key(KeyEvent::from(code), now);
-            }
-            (MouseEventKind::Down(_), None, None) => self.popup = None,
-            _ => {}
+            (MouseEventKind::Down(_), None, Some(code)) => self.on_hint(code, now),
+            (MouseEventKind::Down(_), None, None) => self.update(Action::ClosePopup),
+            _ => Vec::new(),
         }
     }
 
@@ -131,16 +125,13 @@ impl State {
     /// clicking the star column adds it to the playlist or takes it out.
     pub(super) fn on_click(&mut self, at: Position, now: Instant) -> Vec<Command> {
         if let Some(&(_, code)) = self.hits.keys.iter().find(|(area, _)| area.contains(at)) {
-            return self.on_key(KeyEvent::from(code), now);
+            return self.on_hint(code, now);
         }
         if let Some(&(_, pane)) = self.hits.titles.iter().find(|(area, _)| area.contains(at)) {
-            self.search_active = false;
-            self.focus_pane(pane);
-            return Vec::new();
+            return self.update(Action::Focus(pane));
         }
         if self.hits.search.contains(at) {
-            self.search_active = true;
-            return Vec::new();
+            return self.update(Action::StartSearch);
         }
         self.search_active = false;
         if self.hits.volume.contains(at) {
@@ -160,8 +151,8 @@ impl State {
             self.say(format!("Equalizer: {}. Click it or press e to change.", self.eq_style.label()));
             return vec![Command::SaveSettings];
         }
-        if let Some(button) = self.hits.button_at(at) {
-            return self.press(button);
+        if let Some(action) = self.hits.button_at(at) {
+            return self.update(action);
         }
         if self.hits.player.contains(at) {
             return Vec::new();
@@ -187,42 +178,20 @@ impl State {
         if song {
             // The heart likes or unlikes it; a double-click looks it up.
             return if at.x == area.x {
-                self.toggle_like()
+                self.update(Action::Like)
             } else if double {
-                self.open_song_menu()
+                self.update(Action::OpenSongMenu)
             } else {
                 Vec::new()
             };
         }
         match station {
-            Some(station) if at.x == area.x => self.toggle_favorite(station),
-            Some(station) if (was_current || double) && !self.is_playing(&station.stationuuid) => self.play(station),
-            None if double => {
-                self.go_right();
-                Vec::new()
+            Some(station) if at.x == area.x => self.update(Action::ToggleFavoriteOn(station)),
+            Some(station) if (was_current || double) && !self.is_playing(&station.stationuuid) => {
+                self.update(Action::Play(station))
             }
+            None if double => self.update(Action::GoRight),
             _ => Vec::new(),
-        }
-    }
-
-    /// The buttons in the Now playing panel act on the station playing.
-    pub(super) fn press(&mut self, button: Button) -> Vec<Command> {
-        if button == Button::Play {
-            return self.toggle();
-        }
-        let Some(station) = self.now.as_ref().map(|now| now.station.clone()) else { return Vec::new() };
-        match button {
-            Button::Favorite => self.toggle_favorite(station),
-            Button::Like => self.toggle_like(),
-            // The song playing, even when a liked song is selected (which `o` looks up).
-            Button::Song => {
-                self.popup = self.song_playing().map(|title| Popup::SongMenu(title.to_string()));
-                Vec::new()
-            }
-            Button::Previous => self.step(-1),
-            Button::Next => self.step(1),
-            Button::Tag(n) => station.tag_list().nth(n).map(|tag| self.search_tag(&tag)).unwrap_or_default(),
-            Button::Play => Vec::new(),
         }
     }
 }

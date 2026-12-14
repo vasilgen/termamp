@@ -434,6 +434,26 @@ fn remembers_theme_equalizer_and_volume() {
 }
 
 #[test]
+fn named_actions_update_the_state() {
+    let mut state = State::new(0.6, true, vec![station("x"), station("y")], Vec::new());
+    state.start();
+    assert_eq!(play_command(&state.update(Action::Next)), Some("x"));
+    assert_eq!(play_command(&state.on_key(key(KeyCode::Char('n')), Instant::now())), Some("y"));
+    assert_eq!(play_command(&state.update(Action::Previous)), Some("x"));
+    assert_eq!(state.update(Action::OpenHelp), vec![]);
+    assert!(matches!(state.popup, Some(Popup::Help)));
+    assert_eq!(state.update(Action::ClosePopup), vec![]);
+    assert!(state.popup.is_none());
+}
+
+#[test]
+fn background_results_return_commands_for_the_app() {
+    let mut state = loaded();
+    let path = PathBuf::from("/tmp/ffmpeg");
+    assert_eq!(state.on_done(Done::Ffmpeg(Ok(path.clone()))), vec![Command::SetFfmpeg(path)]);
+}
+
+#[test]
 fn help_opens_and_closes() {
     let mut state = loaded();
     let now = Instant::now();

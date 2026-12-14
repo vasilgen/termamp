@@ -236,21 +236,4 @@ impl State {
         self.popup = Some(Popup::SongMenu(title));
         Vec::new()
     }
-
-    /// A key in the menu `o` opens: a service's key looks the song up there; esc closes
-    /// it. Other keys do nothing while it's open.
-    pub(super) fn on_song_menu_key(&mut self, key: KeyEvent) -> Vec<Command> {
-        let service = match key.code {
-            KeyCode::Char(ch) => Service::ALL.into_iter().find(|service| service.key() == ch.to_ascii_lowercase()),
-            _ => None,
-        };
-        let closes = matches!(key.code, KeyCode::Esc | KeyCode::Char('q' | 'o'));
-        if service.is_none() && !closes {
-            return Vec::new();
-        }
-        let Some(Popup::SongMenu(title)) = self.popup.take() else { return Vec::new() };
-        let Some(service) = service else { return Vec::new() };
-        self.say(format!("Looking up “{title}” on {}…", service.name()));
-        vec![Command::Run(Job::OpenSong { service, query: song_query(&title) })]
-    }
 }

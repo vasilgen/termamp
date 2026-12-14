@@ -11,13 +11,13 @@ use ratatui::{DefaultTerminal, Frame};
 use serde::de::DeserializeOwned;
 use termamp_app::config;
 use termamp_app::files::{self, Paths, Song};
-use termamp_app::jobs::{Done, Job, Jobs};
+use termamp_app::jobs::{Job, Jobs};
 use termamp_audio::{Analyzer, Engine, download};
 use termamp_core::Station;
 use termamp_core::genres::Genres;
 
 use crate::settings::Settings;
-use crate::state::{Command, Ffmpeg, State};
+use crate::state::{Command, State};
 use crate::theme::{self, Depth};
 use crate::ui;
 
@@ -171,7 +171,7 @@ impl App {
         }
         self.dirty |= self.update_clock();
         for done in self.jobs.done() {
-            let commands = self.on_done(done);
+            let commands = self.state.on_done(done);
             self.dirty = true;
             if self.execute(commands) {
                 return true;
@@ -203,35 +203,6 @@ impl App {
         self.dirty = false;
     }
 
-    /// What a background job brought back.
-    fn on_done(&mut self, done: Done) -> Vec<Command> {
-        let (state, now) = (&mut self.state, Instant::now());
-        match done {
-            Done::Results(generation, result) => state.on_results(generation, result),
-            Done::Located(result) => {
-                if let Some(problem) = state.places.on_located(result, now) {
-                    state.say(problem);
-                }
-            }
-            Done::Weather(key, result) => state.places.on_weather(key, result, now),
-            Done::Town(key, result) => {
-                if state.places.on_town(key, result, now) {
-                    let _ = files::save_towns(&self.paths.towns, &state.places.towns); // only a cache
-                }
-            }
-            Done::IndexProgress(count) => state.on_index_progress(count),
-            Done::Index(index) => return state.on_index(*index),
-            Done::IndexFailed(error) => state.on_index_failed(&error),
-            Done::FfmpegProgress(percent) => return state.on_ffmpeg(Ffmpeg::Downloading(percent)),
-            Done::Ffmpeg(Ok(path)) => {
-                self.engine.set_ffmpeg(Some(path));
-                return state.on_ffmpeg(Ffmpeg::Ready);
-            }
-            Done::Ffmpeg(Err(error)) => return state.on_ffmpeg(Ffmpeg::Missing(error)),
-        }
-        Vec::new()
-    }
-
     /// Carries out commands. Returns true when it's time to quit.
     fn execute(&mut self, commands: Vec<Command>) -> bool {
         for command in commands {
@@ -251,6 +222,10 @@ impl App {
                     self.engine.set_volume(volume);
                     Ok(())
                 }
+                Command::SetFfmpeg(path) => {
+                    self.engine.set_ffmpeg(Some(path));
+                    Ok(())
+                }
                 Command::Run(job) => {
                     self.jobs.run(job);
                     Ok(())
@@ -265,6 +240,10 @@ impl App {
                     .map_err(|error| format!("Couldn't save the songs played: {error:#}")),
                 Command::SaveSettings => files::save_json(&self.paths.settings, &self.state.settings())
                     .map_err(|error| format!("Couldn't save settings: {error:#}")),
+                Command::SaveTowns => {
+                    let _ = files::save_towns(&self.paths.towns, &self.state.places.towns); // only a cache
+                    Ok(())
+                }
                 Command::Quit => return true,
             };
             if let Err(problem) = saved {
