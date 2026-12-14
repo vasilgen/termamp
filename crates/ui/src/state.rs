@@ -149,6 +149,15 @@ pub struct Picker {
     pub table: TableState,
 }
 
+/// The one popup open. A new one replaces the old one; none waits underneath.
+pub enum Popup {
+    Intro,
+    Help,
+    SongMenu(String),
+    Qr(Picker),
+    Ffmpeg(FfmpegPopup),
+}
+
 /// The local copy of the directory.
 #[derive(Debug, Clone, PartialEq)]
 pub enum IndexStatus {
@@ -261,9 +270,6 @@ pub struct State {
     /// Whether the lists are on screen: a very short window shows only the player and
     /// The playlist, which then has the keys.
     lists: bool,
-    /// The introduction, open on the first start of each build until a key or a click
-    /// closes it.
-    pub intro: bool,
     /// This build, from `App` (see `app::build_stamp`): the introduction opens once in
     /// each. A test's is empty.
     pub build: String,
@@ -283,8 +289,9 @@ pub struct State {
     pub now: Option<NowPlaying>,
     pub volume: f32,
     pub ffmpeg: Ffmpeg,
-    pub popup: Option<FfmpegPopup>,
-    pub help: bool,
+    /// The popup on screen, if any: the introduction, help, a song menu, the QR picker
+    /// or ffmpeg's.
+    pub popup: Option<Popup>,
     pub message: Option<(String, Instant)>,
     /// For animations (spinner, scrolling titles).
     pub clock: Instant,
@@ -300,10 +307,6 @@ pub struct State {
     pub map_style: MapStyle,
     /// °C or °F, if you've chosen in the app (see [`State::units`]).
     pub units: Option<Units>,
-    /// The song `o` looks up, while the menu asking where is open.
-    pub song_menu: Option<String>,
-    /// The QR picker (`c`), while it's open: the stations to take to your phone.
-    pub qr: Option<Picker>,
     /// Where the globe faces and where it's turning, once it has been drawn.
     pub globe: Option<Turn>,
 
@@ -339,7 +342,6 @@ impl State {
             box_focus: None,
             middle_row: true,
             lists: true,
-            intro: false,
             build: String::new(),
             focus: 0,
             results: None,
@@ -355,7 +357,6 @@ impl State {
             volume,
             ffmpeg: if ffmpeg_found { Ffmpeg::Ready } else { Ffmpeg::Missing("not installed".into()) },
             popup: None,
-            help: false,
             message: None,
             clock: Instant::now(),
             theme: Theme::default(),
@@ -368,8 +369,6 @@ impl State {
             weather: None,
             map_style: MapStyle::default(),
             units: None,
-            song_menu: None,
-            qr: None,
             globe: None,
             config: Config::default(),
             places: Places::new(&Config::default(), None),
@@ -396,7 +395,7 @@ impl State {
         self.map_style = settings.map;
         self.units = settings.units;
         self.best_streams = settings.best_streams;
-        self.intro = settings.intro.as_deref() != Some(self.build.as_str());
+        self.popup = (settings.intro.as_deref() != Some(self.build.as_str())).then_some(Popup::Intro);
         if let Some(volume) = settings.volume {
             self.volume = volume.clamp(0.0, 1.0);
         }
@@ -416,7 +415,7 @@ impl State {
             best_streams: self.best_streams,
             map: self.map_style,
             units: self.units,
-            intro: (!self.intro).then(|| self.build.clone()),
+            intro: (!matches!(self.popup, Some(Popup::Intro))).then(|| self.build.clone()),
         }
     }
 
@@ -427,7 +426,7 @@ impl State {
 
     /// Whether a popup is open: keys and clicks go to it, and the rest is faded.
     pub fn modal(&self) -> bool {
-        self.popup.is_some() || self.intro || self.help || self.song_menu.is_some() || self.qr.is_some()
+        self.popup.is_some()
     }
 
     /// Opens on the playlist (it's what you come back for), on the station you played

@@ -35,7 +35,7 @@ pub(super) fn popup_block(title: &str, t: &Theme) -> Block<'static> {
 }
 
 pub(super) fn draw_ffmpeg_popup(frame: &mut Frame, state: &mut State, t: &Theme) {
-    let Some(popup) = &state.popup else { return };
+    let Some(Popup::Ffmpeg(popup)) = &state.popup else { return };
     let mut lines = vec![
         Line::from(vec![
             popup.station.display_name().to_string().bold(),
@@ -145,7 +145,8 @@ fn wrapped_rows(line: &Line, width: usize) -> usize {
 /// The menu `o` opens: the song, and where to look it up, two services to a row. Each
 /// can be clicked.
 pub(super) fn draw_song_menu(frame: &mut Frame, state: &mut State, t: &Theme) {
-    let Some(title) = state.song_menu.clone() else { return };
+    let Some(Popup::SongMenu(title)) = &state.popup else { return };
+    let title = title.clone();
     let rows = Service::ALL.len().div_ceil(2);
     let width = (title.width() as u16 + POPUP_EDGES).max(40).min(frame.area().width.saturating_sub(2));
     let area = centered(frame.area(), width, rows as u16 + 6);
@@ -181,7 +182,7 @@ pub(super) fn draw_song_menu(frame: &mut Frame, state: &mut State, t: &Theme) {
 /// phone's camera opens the link, and the page plays them (see [`termamp_app::share`]).
 /// The code is two rows of squares to a line of text, in half blocks.
 pub(super) fn draw_qr(frame: &mut Frame, state: &mut State, t: &Theme) {
-    let Some(picker) = &state.qr else { return };
+    let Some(Popup::Qr(picker)) = &state.popup else { return };
     let (ticked, mut table) = (picker.ticked.clone(), picker.table);
     let playlist = state.library.favorites.clone();
     let ids: Vec<String> = state.shared().iter().map(|station| station.stationuuid.clone()).collect();
@@ -290,7 +291,7 @@ pub(super) fn draw_qr(frame: &mut Frame, state: &mut State, t: &Theme) {
     let (hints, spots) = key_hints(&keys, usize::MAX, "", t);
     frame.render_widget(Paragraph::new(hints), keys_row);
     clickable(&mut state.hits.overlay_keys, keys_row, spots);
-    if let Some(picker) = &mut state.qr {
+    if let Some(Popup::Qr(picker)) = &mut state.popup {
         picker.table = table; // keep the scroll position
     }
 

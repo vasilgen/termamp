@@ -21,7 +21,10 @@ impl State {
             |areas: Vec<Rect>| areas.into_iter().filter(|area| area.contains(at)).min_by_key(|area| area.area());
         if self.modal() {
             let key = smallest(self.hits.overlay_keys.iter().map(|&(area, _)| area).collect()).map(Hover::Button);
-            let cursor = self.qr.as_ref().and_then(|picker| picker.table.selected());
+            let cursor = match &self.popup {
+                Some(Popup::Qr(picker)) => picker.table.selected(),
+                _ => None,
+            };
             let row = self.hits.picks.iter().find(|&&(area, row)| area.contains(at) && Some(row) != cursor);
             return key.or(row.map(|&(area, _)| Hover::Faint(area)));
         }
@@ -48,7 +51,7 @@ impl State {
         let at = Position::new(mouse.column, mouse.row);
         self.pointer = Some(at);
         if self.modal() {
-            if self.qr.is_some() {
+            if matches!(self.popup, Some(Popup::Qr(_))) {
                 self.on_picker_mouse(mouse.kind, at, now);
                 return Vec::new();
             }
@@ -56,32 +59,33 @@ impl State {
                 return Vec::new();
             }
             let key = self.hits.overlay_keys.iter().find(|(area, _)| area.contains(at)).map(|&(_, code)| code);
-            if self.popup.is_some() {
-                return key.map(|code| self.on_key(KeyEvent::from(code), now)).unwrap_or_default();
-            }
-            if self.intro {
-                // A click anywhere closes it, as a key does; its `?` opens the help.
-                return self.on_key(KeyEvent::from(key.unwrap_or(KeyCode::Esc)), now);
-            }
-            if self.song_menu.is_some() {
-                // A service does what it says; anywhere else closes the menu.
-                return match key {
+            return match &self.popup {
+                Some(Popup::Ffmpeg(_)) => key.map(|code| self.on_key(KeyEvent::from(code), now)).unwrap_or_default(),
+                Some(Popup::Intro) => {
+                    // A click anywhere closes it, as a key does; its `?` opens the help.
+                    self.on_key(KeyEvent::from(key.unwrap_or(KeyCode::Esc)), now)
+                }
+                Some(Popup::SongMenu(_)) => match key {
+                    // A service does what it says; anywhere else closes the menu.
                     Some(code) => self.on_key(KeyEvent::from(code), now),
                     None => {
-                        self.song_menu = None;
+                        self.popup = None;
                         Vec::new()
                     }
-                };
-            }
-            // A key in the help does what it says; anywhere else closes it. The ones
-            // whose setting the help shows keep it open, so you see it change.
-            self.help = false;
-            let Some(code) = key else { return Vec::new() };
-            let commands = self.on_key(KeyEvent::from(code), now);
-            if matches!(code, KeyCode::Char('e' | 'm' | 'w' | 't' | 's' | 'b')) {
-                self.help = true;
-            }
-            return commands;
+                },
+                Some(Popup::Help) => {
+                    // A key does what it says; anywhere else closes help. The ones whose
+                    // setting help shows keep it open, so you see it change.
+                    self.popup = None;
+                    let Some(code) = key else { return Vec::new() };
+                    let commands = self.on_key(KeyEvent::from(code), now);
+                    if matches!(code, KeyCode::Char('e' | 'm' | 'w' | 't' | 's' | 'b')) {
+                        self.popup = Some(Popup::Help);
+                    }
+                    commands
+                }
+                Some(Popup::Qr(_)) | None => Vec::new(),
+            };
         }
         match mouse.kind {
             MouseEventKind::ScrollDown | MouseEventKind::ScrollUp if self.hits.player.contains(at) => {
@@ -110,7 +114,7 @@ impl State {
             (MouseEventKind::ScrollDown, ..) => self.on_picker_key(KeyCode::Down),
             (MouseEventKind::ScrollUp, ..) => self.on_picker_key(KeyCode::Up),
             (MouseEventKind::Down(_), Some(row), _) => {
-                if let Some(picker) = &mut self.qr {
+                if let Some(Popup::Qr(picker)) = &mut self.popup {
                     picker.table.select(Some(row));
                 }
                 self.tick(row);
@@ -118,7 +122,7 @@ impl State {
             (MouseEventKind::Down(_), None, Some(code)) => {
                 self.on_key(KeyEvent::from(code), now);
             }
-            (MouseEventKind::Down(_), None, None) => self.qr = None,
+            (MouseEventKind::Down(_), None, None) => self.popup = None,
             _ => {}
         }
     }
@@ -212,7 +216,7 @@ impl State {
             Button::Like => self.toggle_like(),
             // The song playing, even when a liked song is selected (which `o` looks up).
             Button::Song => {
-                self.song_menu = self.song_playing().map(str::to_string);
+                self.popup = self.song_playing().map(|title| Popup::SongMenu(title.to_string()));
                 Vec::new()
             }
             Button::Previous => self.step(-1),

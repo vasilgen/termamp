@@ -215,7 +215,7 @@ fn introduces_the_app_on_the_first_start_over_a_faded_screen() {
     let mut state = browsing();
     let now = Instant::now();
     state.apply_settings(&Settings::default(), Palette::builtin(), Depth::TrueColor);
-    assert!(state.intro && state.settings().intro.is_none(), "the first start");
+    assert!(matches!(state.popup, Some(Popup::Intro)) && state.settings().intro.is_none(), "the first start");
     let buffer = render(&mut state, 132, 40);
     let text = text_of(&buffer);
     println!("{text}");
@@ -230,20 +230,20 @@ fn introduces_the_app_on_the_first_start_over_a_faded_screen() {
 
     // Any key closes it, for good; `?` goes on to the help, still over a faded screen.
     assert_eq!(state.on_key(key(KeyCode::Char('?')), now), vec![Command::SaveSettings]);
-    assert!(!state.intro && state.help && state.settings().intro == Some(state.build.clone()));
+    assert!(matches!(state.popup, Some(Popup::Help)) && state.settings().intro == Some(state.build.clone()));
     // A new build shows it again, once.
     let seen = Settings { intro: Some("an older build".into()), ..Settings::default() };
     state.apply_settings(&seen, Palette::builtin(), Depth::TrueColor);
-    assert!(state.intro);
-    state.intro = false;
+    assert!(matches!(state.popup, Some(Popup::Intro)));
+    state.popup = Some(Popup::Help);
     assert_eq!(render(&mut state, 132, 40)[name].fg, faded.accent);
-    state.help = false;
+    state.popup = None;
     assert_eq!(render(&mut state, 132, 40)[name].fg, theme.accent, "no popup: the theme's own colours");
     // A click anywhere closes it too.
-    state.intro = true;
+    state.popup = Some(Popup::Intro);
     render(&mut state, 132, 40);
     assert_eq!(click(&mut state, (0, 39), now), vec![Command::SaveSettings]);
-    assert!(!state.intro && !state.help);
+    assert!(state.popup.is_none());
 }
 
 #[test]
@@ -671,7 +671,7 @@ fn clicking_the_playing_song_looks_it_up() {
     let text = text_of(&render(&mut state, 132, 40));
     let (x, y) = find(&text, "♪ Clinic - Energies");
     click(&mut state, (x + 5, y), Instant::now());
-    assert_eq!(state.song_menu.as_deref(), Some("Clinic - Energies"));
+    assert!(matches!(&state.popup, Some(Popup::SongMenu(title)) if title == "Clinic - Energies"));
 }
 
 #[test]
@@ -1015,7 +1015,7 @@ fn likes_songs_with_a_click() {
     assert!(text.lines().nth(usize::from(y)).unwrap().contains("Berlin Jazz"), "the station");
     click(&mut state, (x + 4, y), now);
     click(&mut state, (x + 4, y), now);
-    assert!(state.song_menu.is_some(), "a double-click asks where to look it up");
+    assert!(matches!(state.popup, Some(Popup::SongMenu(_))), "a double-click asks where to look it up");
     let menu = screen(&mut state, 130, 40);
     println!("{menu}");
     assert!(menu.contains("Look the song up on") && menu.contains("Clinic - Energies"), "{menu}");
@@ -1024,10 +1024,10 @@ fn likes_songs_with_a_click() {
     }
     let youtube = vec![Command::Run(Job::OpenSong { service: Service::YouTube, query: "Clinic Energies".into() })];
     assert_eq!(click(&mut state, find(&menu, "y YouTube"), now), youtube, "each service can be clicked");
-    state.song_menu = Some("Clinic - Energies".into());
+    state.popup = Some(Popup::SongMenu("Clinic - Energies".into()));
     render(&mut state, 130, 40);
     assert_eq!(click(&mut state, (0, 0), now), vec![], "a click anywhere else closes it");
-    assert_eq!(state.song_menu, None);
+    assert!(state.popup.is_none());
     assert_eq!(click(&mut state, (x, y), now + DOUBLE_CLICK_GAP), vec![Command::SaveLiked], "the heart unlikes it");
     assert!(state.library.liked.is_empty());
 }
@@ -1073,8 +1073,8 @@ fn the_mouse_does_everything_the_keys_do() {
     let hints = text.lines().last().unwrap().to_string();
     assert!(hints.contains("· ? help ─") && !hints.contains("q quit") && !hints.contains("/ search"), "{hints}");
     click(&mut state, find(&text, "? help"), later);
-    assert!(state.help, "? help");
-    state.help = false;
+    assert!(matches!(state.popup, Some(Popup::Help)), "? help");
+    state.popup = None;
     // The search's box starts a search.
     click(&mut state, find(&text, "/ search stations"), later);
     assert!(state.search_active, "the search's box");
@@ -1105,20 +1105,20 @@ fn the_mouse_does_everything_the_keys_do() {
     assert_ne!(state.sort, sort, "s sort");
 
     // In the help, every key is a button; the ones it shows the setting of keep it open.
-    state.help = true;
+    state.popup = Some(Popup::Help);
     let text = screen(&mut state, 132, 40);
     let theme = state.theme.name.clone();
     let (x, y) = find(&text, "theme: ");
     click(&mut state, (x, y), later);
-    assert!(state.help && state.theme.name != theme, "t theme, and the help stays");
+    assert!(matches!(state.popup, Some(Popup::Help)) && state.theme.name != theme, "t theme, and the help stays");
     let text = screen(&mut state, 132, 40);
     let (x, y) = find(&text, "J K");
     click(&mut state, (x + 2, y), later);
-    assert!(!state.help, "other keys close it");
-    state.help = true;
+    assert!(state.popup.is_none(), "other keys close it");
+    state.popup = Some(Popup::Help);
     render(&mut state, 132, 40);
     click(&mut state, (0, 0), later);
-    assert!(!state.help, "so does a click anywhere else");
+    assert!(state.popup.is_none(), "so does a click anywhere else");
 
     // The ffmpeg popup's keys too.
     state.on_key(key(KeyCode::Char('/')), later);
@@ -1172,7 +1172,7 @@ fn lights_up_what_the_pointer_is_over() {
     assert!((volume.x..volume.right()).all(|x| buffer[(x, volume.y)].bg == state.theme.selection_dim), "a faint bar");
     state.pointer = None;
     // In the help, its keys.
-    state.help = true;
+    state.popup = Some(Popup::Help);
     let text = screen(&mut state, 132, 40);
     let theme = find(&text, "theme: ");
     state.on_pointer(ratatui::layout::Position::new(theme.0, theme.1));
@@ -1265,8 +1265,8 @@ fn keeps_the_songs_played_and_stations_like_the_one_playing() {
     let later = now + Duration::from_secs(1);
     click(&mut state, (area.x + 10, area.y + 1), later);
     click(&mut state, (area.x + 10, area.y + 1), later);
-    assert_eq!(state.song_menu.as_deref(), Some("Clinic - Energies"));
-    state.song_menu = None;
+    assert!(matches!(&state.popup, Some(Popup::SongMenu(title)) if title == "Clinic - Energies"));
+    state.popup = None;
 
     // Short: no middle row, so Tab goes between the playlist and the lists.
     render(&mut state, 132, 30);
@@ -1436,7 +1436,7 @@ fn picks_stations_from_the_playlist_for_a_qr_code() {
     // An empty playlist: nothing to share.
     let mut state = browsing();
     state.on_key(key(KeyCode::Char('c')), now);
-    assert!(state.qr.is_none());
+    assert!(state.popup.is_none());
     assert!(state.message.as_ref().is_some_and(|(message, _)| message.contains("playlist is empty")));
 
     // The playlist: the first five ticked, the code says them, in your order.
@@ -1449,7 +1449,7 @@ fn picks_stations_from_the_playlist_for_a_qr_code() {
     state.start();
     let text = screen(&mut state, 132, 44);
     click(&mut state, find(&text, "c share"), now); // the playlist's hint, as if pressed
-    assert!(state.qr.is_some(), "{text}");
+    assert!(matches!(state.popup, Some(Popup::Qr(_))), "{text}");
     let colours = state.theme.qr_colours();
     let buffer = render(&mut state, 132, 44);
     let text = text_of(&buffer);
@@ -1507,11 +1507,11 @@ fn picks_stations_from_the_playlist_for_a_qr_code() {
 
     // Esc closes it, and so does a click outside the stations and the keys.
     state.on_key(key(KeyCode::Esc), now);
-    assert!(state.qr.is_none());
+    assert!(state.popup.is_none());
     state.on_key(key(KeyCode::Char('c')), now);
     screen(&mut state, 132, 44);
     click(&mut state, (1, 1), now);
-    assert!(state.qr.is_none());
+    assert!(state.popup.is_none());
 
     // The theme goes along, so the phone's player wears the same colours.
     state.on_key(key(KeyCode::Char('t')), now);

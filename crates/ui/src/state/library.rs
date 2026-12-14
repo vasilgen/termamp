@@ -177,23 +177,23 @@ impl State {
         }
         self.message = None; // the picker shows what's said while it's open
         let ticked = (0..count).map(|row| row < SHARE_MOST).collect();
-        self.qr = Some(Picker { ticked, table: TableState::default().with_selected(Some(0)) });
+        self.popup = Some(Popup::Qr(Picker { ticked, table: TableState::default().with_selected(Some(0)) }));
     }
 
     /// The stations ticked in the QR picker, in the playlist's order.
     pub fn shared(&self) -> Vec<&StationRef> {
-        let Some(picker) = &self.qr else { return Vec::new() };
+        let Some(Popup::Qr(picker)) = &self.popup else { return Vec::new() };
         self.library.favorites.iter().zip(&picker.ticked).filter(|&(_, &on)| on).map(|(station, _)| station).collect()
     }
 
     /// A key in the QR picker: ↑↓ move, space ticks and unticks; esc closes it. Other
     /// keys do nothing while it's open.
     pub(super) fn on_picker_key(&mut self, code: KeyCode) {
-        let Some(picker) = &mut self.qr else { return };
+        let Some(Popup::Qr(picker)) = &mut self.popup else { return };
         let (row, last) = (picker.table.selected().unwrap_or(0), picker.ticked.len().saturating_sub(1));
         let to = match code {
             KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | 'c') => {
-                self.qr = None;
+                self.popup = None;
                 return;
             }
             KeyCode::Char(' ') => return self.tick(row),
@@ -211,7 +211,7 @@ impl State {
     /// Ticks the station on `row` of the QR picker, or unticks it. One more than
     /// [`SHARE_MOST`] is refused.
     pub(super) fn tick(&mut self, row: usize) {
-        let Some(picker) = &mut self.qr else { return };
+        let Some(Popup::Qr(picker)) = &mut self.popup else { return };
         let full = picker.ticked.iter().filter(|&&on| on).count() >= SHARE_MOST;
         let Some(ticked) = picker.ticked.get_mut(row) else { return };
         if !*ticked && full {
@@ -233,7 +233,7 @@ impl State {
             self.say("No song to look up: pick a liked song, or play a station that says what's on.".into());
             return Vec::new();
         };
-        self.song_menu = Some(title);
+        self.popup = Some(Popup::SongMenu(title));
         Vec::new()
     }
 
@@ -248,7 +248,8 @@ impl State {
         if service.is_none() && !closes {
             return Vec::new();
         }
-        let (Some(title), Some(service)) = (self.song_menu.take(), service) else { return Vec::new() };
+        let Some(Popup::SongMenu(title)) = self.popup.take() else { return Vec::new() };
+        let Some(service) = service else { return Vec::new() };
         self.say(format!("Looking up “{title}” on {}…", service.name()));
         vec![Command::Run(Job::OpenSong { service, query: song_query(&title) })]
     }

@@ -125,7 +125,7 @@ impl State {
             Event::NeedsFfmpeg { format } => {
                 now.playback = Playback::Stopped;
                 now.stop_the_clock();
-                self.popup = Some(FfmpegPopup { station: now.station.clone(), format });
+                self.popup = Some(Popup::Ffmpeg(FfmpegPopup { station: now.station.clone(), format }));
             }
             Event::Buffering(true) => now.playback = Playback::Buffering,
             Event::Buffering(false) => now.playback = Playback::Playing,
@@ -158,7 +158,8 @@ impl State {
             return Vec::new();
         }
         // Play what was waiting for ffmpeg, or the muffled station again, properly.
-        if let Some(popup) = self.popup.take() {
+        if matches!(self.popup, Some(Popup::Ffmpeg(_))) {
+            let Some(Popup::Ffmpeg(popup)) = self.popup.take() else { unreachable!() };
             return self.play(popup.station);
         }
         if self.now.as_ref().is_some_and(|now| now.muffled && now.playback.is_active()) {

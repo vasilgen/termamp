@@ -63,7 +63,7 @@ use crate::browse::{Column, Entries, MenuItem, Section, Sort, Source};
 use crate::equalizer;
 use crate::globe::{self, MapStyle, Turn, View};
 use crate::state::{
-    Button, Ffmpeg, IndexStatus, MINE, NowPlaying, PLAYED, Pane, Playback, RECENT, SHARE_MOST, SIMILAR, State,
+    Button, Ffmpeg, IndexStatus, MINE, NowPlaying, PLAYED, Pane, Playback, Popup, RECENT, SHARE_MOST, SIMILAR, State,
     thousands,
 };
 use crate::theme::Theme;
@@ -186,16 +186,13 @@ pub fn draw(frame: &mut Frame, state: &mut State) {
         draw_lists(frame, inside(body), state, &under);
     }
     draw_hints(frame, hints, state, &under);
-    if state.popup.is_some() {
-        draw_ffmpeg_popup(frame, state, &t);
-    } else if state.intro {
-        draw_intro(frame, state, &t);
-    } else if state.song_menu.is_some() {
-        draw_song_menu(frame, state, &t);
-    } else if state.qr.is_some() {
-        draw_qr(frame, state, &t);
-    } else if state.help {
-        draw_help(frame, state, &t);
+    match &state.popup {
+        Some(Popup::Ffmpeg(_)) => draw_ffmpeg_popup(frame, state, &t),
+        Some(Popup::Intro) => draw_intro(frame, state, &t),
+        Some(Popup::SongMenu(_)) => draw_song_menu(frame, state, &t),
+        Some(Popup::Qr(_)) => draw_qr(frame, state, &t),
+        Some(Popup::Help) => draw_help(frame, state, &t),
+        None => {}
     }
     draw_hover(frame, state, &t);
 }

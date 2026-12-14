@@ -372,6 +372,19 @@ fn gets_ffmpeg_and_plays_once_it_is_there() {
 }
 
 #[test]
+fn ffmpeg_replaces_the_current_popup() {
+    let mut state = loaded();
+    state.ffmpeg = Ffmpeg::Missing("not installed".into());
+    let now = Instant::now();
+    state.on_key(key(KeyCode::Enter), now);
+    state.on_key(key(KeyCode::Char('?')), now);
+    state.on_engine(Event::NeedsFfmpeg { format: "HLS".into() });
+    assert!(matches!(state.popup, Some(Popup::Ffmpeg(_))));
+    state.on_key(key(KeyCode::Esc), now);
+    assert!(state.popup.is_none(), "help doesn't wait underneath");
+}
+
+#[test]
 fn plays_a_muffled_station_again_once_ffmpeg_is_there() {
     let mut state = loaded();
     state.ffmpeg = Ffmpeg::Missing("not installed".into());
@@ -425,9 +438,9 @@ fn help_opens_and_closes() {
     let mut state = loaded();
     let now = Instant::now();
     state.on_key(key(KeyCode::Char('?')), now);
-    assert!(state.help);
+    assert!(matches!(state.popup, Some(Popup::Help)));
     assert!(state.on_key(key(KeyCode::Char('q')), now).is_empty(), "q closes help instead of quitting");
-    assert!(!state.help);
+    assert!(state.popup.is_none());
 }
 
 #[test]
@@ -553,15 +566,15 @@ fn likes_songs_and_looks_them_up() {
     // dash; other keys wait; esc closes the menu.
     let air = |service| vec![Command::Run(Job::OpenSong { service, query: "Air La femme d'argent".into() })];
     assert_eq!(state.on_key(key(KeyCode::Char('o')), now), vec![]);
-    assert_eq!(state.song_menu.as_deref(), Some("Air - La femme d'argent"));
+    assert!(matches!(&state.popup, Some(Popup::SongMenu(title)) if title == "Air - La femme d'argent"));
     assert_eq!(state.on_key(key(KeyCode::Char('j')), now), vec![], "not a service");
     assert_eq!(state.on_key(key(KeyCode::Char('y')), now), air(Service::YouTube));
-    assert_eq!(state.song_menu, None, "it closes");
+    assert!(state.popup.is_none(), "it closes");
     state.on_key(key(KeyCode::Char('o')), now);
     assert_eq!(state.on_key(key(KeyCode::Char('a')), now), air(Service::AppleMusic));
     state.on_key(key(KeyCode::Char('o')), now);
     assert_eq!(state.on_key(key(KeyCode::Esc), now), vec![]);
-    assert_eq!(state.song_menu, None);
+    assert!(state.popup.is_none());
 
     // L again unlikes it; u brings it back.
     assert_eq!(state.on_key(key(KeyCode::Char('L')), now), vec![Command::SaveLiked]);

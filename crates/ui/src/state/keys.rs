@@ -9,27 +9,25 @@ impl State {
         if ctrl && key.code == KeyCode::Char('c') {
             return vec![Command::Quit];
         }
-        if self.popup.is_some() {
-            return self.on_popup_key(key);
-        }
-        if self.intro {
-            // Any key closes it; `?` goes on to the help.
-            self.intro = false;
-            self.help = key.code == KeyCode::Char('?');
-            return vec![Command::SaveSettings];
-        }
-        if self.song_menu.is_some() {
-            return self.on_song_menu_key(key);
-        }
-        if self.qr.is_some() {
-            self.on_picker_key(key.code);
-            return Vec::new();
-        }
-        if self.help {
-            if matches!(key.code, KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | '?')) {
-                self.help = false;
+        match &self.popup {
+            Some(Popup::Ffmpeg(_)) => return self.on_popup_key(key),
+            Some(Popup::Intro) => {
+                // Any key closes it; `?` goes on to the help.
+                self.popup = (key.code == KeyCode::Char('?')).then_some(Popup::Help);
+                return vec![Command::SaveSettings];
             }
-            return Vec::new();
+            Some(Popup::SongMenu(_)) => return self.on_song_menu_key(key),
+            Some(Popup::Qr(_)) => {
+                self.on_picker_key(key.code);
+                return Vec::new();
+            }
+            Some(Popup::Help) => {
+                if matches!(key.code, KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | '?')) {
+                    self.popup = None;
+                }
+                return Vec::new();
+            }
+            None => {}
         }
         if self.search_active {
             return self.on_search_key(key, ctrl, now);
@@ -68,7 +66,7 @@ impl State {
             KeyCode::Char('b') => return self.toggle_best_streams(),
             KeyCode::Char('+' | '=') => return self.change_volume(VOLUME_STEP),
             KeyCode::Char('-' | '_') => return self.change_volume(-VOLUME_STEP),
-            KeyCode::Char('?') => self.help = true,
+            KeyCode::Char('?') => self.popup = Some(Popup::Help),
             KeyCode::Char('e') => return self.cycle_equalizer(),
             KeyCode::Char('t') => return self.cycle_theme(),
             KeyCode::Char('m') => return self.toggle_globe(),
