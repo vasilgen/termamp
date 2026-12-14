@@ -2,6 +2,8 @@
 //! song, the buttons and the volume. And how long it has played, for the header.
 
 use super::*;
+use crate::player::view::play_buttons;
+use crate::shared::Ui;
 
 /// The station's name in big letters, in a box `width` columns wide and `rows` rows for
 /// the name: on one line or two, cut short with "…" when it's longer. None if there's no
@@ -199,34 +201,9 @@ pub(super) fn draw_controls(frame: &mut Frame, row: Rect, state: &mut State, t: 
         left_end = start.saturating_sub(2);
     }
 
-    let buttons: Vec<(&str, Action)> = match &state.now {
-        Some(now) => {
-            let play = if now.playback.is_active() { " ❚❚ Pause " } else { "  ▶ Play  " };
-            vec![(play, Action::PlayPause), (" ‹‹ ", Action::Previous), (" ›› ", Action::Next)]
-        }
-        None if !state.library.recent.is_empty() => vec![("  ▶ Play  ", Action::PlayPause)],
-        None => Vec::new(),
-    };
-    let mut x = row.x;
-    for (label, button) in buttons {
-        let main = button == Action::PlayPause;
-        let line = if main {
-            let label = label.fg(t.on_accent).bg(t.accent).bold();
-            Line::from(vec!["▐".fg(t.accent), label, "▌".fg(t.accent)])
-        } else {
-            Line::from(label.fg(t.text))
-        };
-        let width = line.width() as u16;
-        if x + width > row.right() {
-            break;
-        }
-        let area = Rect { x, width, ..row };
-        frame.render_widget(Paragraph::new(line), area);
-        // What a click presses and the pointer lights up; of Play, the label on its colour.
-        let area = if main { Rect { x: x + 1, width: width - 2, ..row } } else { area };
-        state.hits.buttons.push((area, button));
-        x += width + u16::from(main);
-    }
+    let playing = state.now.as_ref().map(|now| now.playback.is_active());
+    let has_last = !state.library.recent.is_empty();
+    let x = play_buttons(&mut Ui::new(frame, &mut state.hits, t), row, playing, has_last);
     // Before anything has played, which station Play plays.
     let Some(last) = state.library.recent.first().filter(|_| state.now.is_none()) else { return };
     let after = Line::from(last.display_name().to_string().fg(t.dim));

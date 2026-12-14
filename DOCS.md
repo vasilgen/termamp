@@ -84,6 +84,8 @@ This crate builds the `termamp` command.
 - `main.rs`: reads the command-line options, opens the audio output and the terminal, and starts the `App`.
 - `app.rs`: `App`, which runs everything (see [The main loop](#the-main-loop)).
 - `action.rs`: `Action`, everything a key or click can ask the app to do.
+- `player/view.rs`: the player's drawing components. `play_buttons` gets only whether the station is playing and whether there's a last station, plus the shared `Ui` and where to draw.
+- `shared.rs`: `Ui`, what drawing components share: the screen, the theme and the clickable areas. Its `button` and `primary_button` draw a button and record its `Action`.
 - `state.rs`: `State`, everything the screen shows, and the `Command`s it returns. Its `update` does each `Action`. `Popup` is the one popup open, if any; a new popup replaces the old one. How input and events change the state is split by area in `state/`:
   - `view.rs`: the columns, the boxes and moving around them. While you search, the playlist's box shows the results instead (`column()` hands out the results for that box). Recent has a box of its own; when it isn't on screen (a narrow or short window), it goes back in the Library.
   - `keys.rs` and `mouse.rs`: which `Action` each key and click sends. While a popup is open (`State::modal`), keys and clicks go to it. The introduction opens once in each build: `app::build_stamp` names the build by when the program file was written, and the `intro` setting keeps the one whose introduction you closed. If another popup interrupts it, closing that popup returns to the app, not the introduction.
