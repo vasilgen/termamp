@@ -2,7 +2,7 @@
 
 Internet radio in your terminal. About 60,000 stations from [radio-browser.info](https://www.radio-browser.info), browsed by genre and country, with a Winamp-style player, a live equalizer and a globe that turns to each station. In Rust, with [ratatui](https://ratatui.rs).
 
-> **Early version.** For now you build it from source. It's used daily on macOS, and its tests run on Linux and Windows too. Ready-made downloads are on the way, and later a desktop app for people who don't use a terminal.
+> **Early version.** For now you build it from source. It's used daily on macOS, and its tests run on Linux and Windows too. Ready-made downloads are on the way.
 
 Free and open source, under the MIT licence.
 

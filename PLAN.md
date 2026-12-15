@@ -1,0 +1,134 @@
+# termamp: the plan
+
+What's next comes first, then the decisions and open questions, then what's done.
+
+**In short:** the terminal app, polished and open source (MIT). No server: termamp.com is static files on GitHub Pages.
+
+## Next: to the launch
+
+One item at a time, each tried in the app before the next.
+
+### 1. The interface, rewritten
+
+The interface was rewritten in one go, once the play buttons had shown the style. So it's easy to follow: the Elm architecture, which is Redux's pattern, and components like React's, with no libraries. Explained in DOCS.md, "The Elm architecture". The app looks and works as before: the 88 tests of the state and the screen pass (84 as before, four new). A review of the new code against the old found five differences, all now fixed with a test each: the layout was planned with the app frame's columns counted in; the pointer's highlight was drawn before the new scroll position was known; the globe no longer fell back to your city for a station with no place; the globe and its picture moved while their box was hidden; the equalizer's bar count was reset while it was off.
+
+First, across the whole app:
+
+- [x] **One popup:** one field for the five of them. A new popup replaces the old one; none waits underneath.
+- [x] **Actions:** keys and clicks send named actions, and one `update` does them. Implemented in `action.rs`, `State::update`, and buttons that store `Action`s; background results moved to `State::on_done`. Position-specific list and volume clicks stay special.
+
+Then one part of the screen at a time. For each: its state in one place, its drawing as components (small functions that get only what they need, with `ui.button(area, label, action)` and the like), and its files in one folder.
+
+- [x] **The player:** the play buttons first, to judge the style; then the rest of it, the volume and the equalizer. `Player` is in `player/state.rs`; the components are in `player/view.rs`.
+- [x] **The search.** `Search` is in `search/state.rs`; the box is in `search/view.rs`.
+- [x] **The globe and the weather.** `Globe` is in `globe/state.rs`; the box is in `globe/view.rs`. The globe's turning and the weather's picture moved from drawing to `on_tick`. `Spot` (where the globe faces, with the time and the weather there) is what the globe's and the player's components get.
+- [x] **The popups:** the introduction, the help, the song menu, the QR picker, ffmpeg's. Each has a file in `popups/`, with its logic.
+- [x] **The header and the hints,** and the look (the theme and the other settings). `Look` is in `look.rs`; the header and the hints are in `view.rs`.
+- [x] **The lists,** last: the hardest, as they show what's in the other parts. `Lists` is in `lists/state.rs`; the playlist and songs are in `lists/library.rs`; the drawing is in `lists/view.rs`. `Marks` is what a list's rows need to know about the rest.
+
+To finish:
+
+- [x] **Drawing only reads:** it can't change `State`. Drawing returns what it noted (`Drawn`: where things are to click, how far the lists are scrolled, how many bars fit), and `State::on_drawn` keeps it. The explanations moved to DOCS.md. The line counts: `ui` 5,356 of 2,500 (5,009 before this piece); the budgets are item 4's.
+
+As built, beside the plan in `ELM-ARCHITECTURE.md`: `State` has 20 fields, not 16; `lists/` has a fourth file, `library.rs`; `look.rs` is at the top. That file is kept as the record of the plan, with a line at the top saying where the explanations went.
+
+Left out: ratatui-kit and reratui (as much code, many new packages, async), iocraft (replaces ratatui), tui-realm, React itself.
+
+### 2. Sharing
+
+Three changes, in this order.
+
+- [x] **My stations becomes the Playlist** everywhere: the app, the help, the introduction, the README, DOCS.md and the site. `f` adds and removes; `y` opens it. `favorites.json` and the code keep the old word. "Playlist" is used in titles and headings, "the playlist" in sentences.
+- [x] **The QR picker.** `c` opens it on the playlist; it's the only way to share (to share a station, add it with `f` first).
+  - The code on the left, the playlist on the right (under it in a narrow window). The first 5 are ticked; ↑↓ and space, or a click, tick and untick; the code redraws at once; a sixth tick is refused.
+  - Each row is marked: ▶ plays in the web player; ↗ plain http, opens in a new tab.
+  - The theme's colours, dark on light (Paper the other way round); black on white when a theme can't reach 7:1. A test checks every built-in theme.
+  - As built: the code's squares are the box colour and the text colour. The popup keeps room for the biggest code its stations can make, so it doesn't jump as you tick (the code sits top left in that room). Over the list, "Tick up to 5 · 3 ticked"; under it, what ↗ means, only when a station has it. A refused tick says "5 at most: untick one first." inside the popup. The wheel moves the cursor; a click outside the rows and keys closes it. An empty playlist: `c` says to add stations with `f`. The playlist's hint line shows `c share`. Too small a window: the list still works, with "Make the window bigger to see the code."
+- [x] **The web player, redone** (`web/session/`), with no scrolling:
+  - The player: the logo (or the initials), the name, play/pause. No previous and next, no tags, no time. The lock screen and headphones get play and pause only, nothing more (whether an iPhone still shows ±10 s is up to iOS).
+  - Up to 5 stations, each a logo and a name: tap one to play it. A link with more shows the first 5.
+  - ↗ plain-http ones are tried over https first, as now (it saves some, like GotRadio and 100Hitz); if that fails, the error line offers to open the stream in a new tab, a second tap (browsers open tabs only on a tap). The app's line under the picker becomes "↗ plain http: may open in a new tab".
+  - On a phone, one column, the rows in alternating colours. On a computer, a 3 × 2 grid: the player is the first place, the 5 stations the rest. Empty places are faint boxes.
+  - The stations fill the rest of the screen, its full height and width: flat, no borders, the TUI feel (the first build had them in a bordered box). The player stays a box titled in its border.
+  - The TUI feel: boxes titled in their top border, one monospace font, ▶ and the bar on the station playing, the `⠋` spinner while connecting, an error line only when needed.
+  - The app's theme travels in the link (`#amber.…`; none means Phosphor, so old links keep working; your own theme sends its base). A test keeps the page's six palettes in step with the theme files. No logo, or one on plain http or that fails to load: the station's initials.
+  - As built: the player's title (in its top border) says ready, connecting (with the spinner), buffering, playing, paused or stopped. Logos under 32 px stay initials. The page's colours are the theme files' own (`--page`, `--box`, `--text`, `--weak`, `--accent`, `--on-accent`, `--line`, `--focus`, `--selection`, `--warn`); stripes, faint frames and hovers are worked out with `color-mix`. The home page keeps Phosphor. Fixed on the way: Pause showed only once the sound started, "connecting" turned into "buffering" at once, pausing never said so, and a failed stream kept its Pause button.
+
+### 3. Polish
+
+- [x] **Theme order:** Classic, Amber, Phosphor, Catppuccin, Gruvbox, Paper (the light one last). Classic is the default (`theme::default_index`), on the site too: `style.css`'s `:root`, links without a theme (`share::DEFAULT_THEME`), the favicon and the browser bar. Theme files without a `base` still start from Phosphor, whose file sets every colour.
+- [x] **Back to the station played last:** termamp opens with the playlist's cursor on it (if it's in the playlist); before anything has played, Space and Play play it, as the Play button says (Enter plays the row under the cursor); `autoplay = true` in `config.toml` plays it at start (off by default).
+- [x] **Boxes with a line on the left only** (after trying no frames at all): it curves into a box's title, runs only beside what's inside, faint or in the focus colour. A column more room on the right; a blank row under every list's title from 32 rows.
+- [x] **The station's name in one font** (large, dots and slim are gone, and `T` and a click on the name with them): small block letters, three rows a line, on one line or two. Six rows are kept for the name whatever it is, so the tags stay on one row; a one-line name is right over them. In a window under 44 rows the equalizer has a row less for it. Tried and left out: small dots (braille).
+- [x] **The equalizer:** thin, LED and off; the wide style is gone (without gaps it looked like thin). The bars sit side by side and fill the width (columns left over are shared among them). Off, it keeps its place, so nothing moves, and all of it lights up and can be clicked; in a short window it gives up all rows but one.
+- [x] **The play buttons:** Play/Pause first, on a block of colour with half a column more at each end (`▐ ❚❚ Pause ▌`); then Previous and Next, only their symbols, side by side (`‹‹  ››`), so it stands out; they fill with the accent colour under the pointer. Tried and left out: `|◀ ▶|`, and outlines with rounded corners (three rows tall, and a filled one can't be round).
+- [x] **Looking a song up:** Spotify (`s`) and Apple Music (`a`), YouTube (`y`) and YouTube Music (`m`), Bandcamp (`b`) and SoundCloud (`c`), a pair to a row. Tried and left out: Deezer, Tidal, Amazon Music, Qobuz.
+- [x] **The weather by the globe:** at the bottom of the box, the place and the time, and under a short faint line (the globe in the middle of what's left) a picture of the weather on two rows with the temperature and the words beside it. The pictures are drawn in braille dots, as the globe is (not one-column symbols such as ☁), and move three times round when a station starts or the weather changes (the temperature too), then rest: sun, moon, sun or moon behind a cloud, cloud, fog, rain, snow, storm. The sun or the moon by where the sun is now, as the globe works it out. Words too long for the box are left out. Where there's no globe, words alone. `w`, or a click on the weather: °C (the default) or °F, remembered; the weather is always fetched in °C, so it changes at once. To do with the motion setting: stop the pictures too.
+- [ ] **The motion setting:** all motion is optional, and on by default. One setting turns it all off: effects B and C, the glitch, the stars' twinkle, the globe's turn (it jumps instead), the pulsing dot, a long name's scrolling (cut with "…" instead). It's kept with the other settings and shown in the help; its key is still to choose (suggested: `x`). The equalizer keeps its own `e`, as off is one of its styles.
+- [ ] **Stars by the globe:** at night where the station is, stars beside the globe, in the space around it, in braille dots like the globe. They twinkle, subtly: now and then one star, slowly (an exception to the effects' rule that nothing loops but the sound). Frames only while one twinkles; off with the motion setting. They come at sunset itself, not at the next weather request.
+- [ ] **Pixels where images show** (Ghostty, kitty, WezTerm, iTerm2, Windows Terminal; half blocks or braille elsewhere): the globe as a shaded sphere (night, stars, the weather, a comet to each new station), station logos.
+- [ ] **Effects B, with tachyonfx:** popups grow, the help slides up, the QR code draws in, columns slide, a new song title types in.
+- [ ] **Effects C:** static or a glitch on a station change, a boot sequence (any key skips it), the screen collapsing on quit.
+
+The rules: 150 to 400 ms; nothing loops except what shows the sound, and the stars' subtle twinkle; frames only while something moves; measure the CPU. Any of these can move to after the launch.
+
+### 4. A code review
+
+After the polish, before the installs: the whole code read again, to make it better and shorter. One change at a time, each tried in the app.
+
+- [ ] **Better:** bugs, unclear code, needless work (the CPU and memory while playing, at the start, while the station list loads). One issue found: every start asks radio-browser for Top stations, though the saved list has them.
+- [ ] **Less code of our own:** ready crates where they replace code we wrote, and ratatui's own widgets where they'd do. To check, for example: the base64 in `share.rs` (`base64`), the wrapping in the popups (`textwrap`), the scroll bars (ratatui's `Scrollbar`), the search line (`tui-input`). A crate earns its place when it removes clearly more than it adds, keeps the program under 15 MB, and has a licence that fits MIT. **Done:** the copying from term.fm is gone; the letters and the short country names are data files; `icy.rs` is half as long. **Left out:** the `icy-metadata` crate (it loses accented titles from older stations, and holds the sound back on slow streams). **Kept:** searching online until the first download is done, as it's all a new user has to play.
+- [ ] **The budgets:** the line counts nearer their budgets: `ui` 4,862 of 2,500; `core` and `audio` a little over, or the budgets set to what's right.
+- [ ] **Tools:** `cargo machete` (crates we don't use), `cargo bloat` (what makes the program big), `cargo deny` (licences and security advisories; it helps with the licence notices too), clippy's stricter lints.
+
+### 5. Open source
+
+Moved ahead of the QR picker, so the QR code and the web player can be tried live on termamp.com.
+
+- [x] The repo, `vasilgen/termamp`.
+- [x] Pages on: the source "GitHub Actions", the domain `termamp.com`, HTTPS. The site is live.
+- [x] Check a QR code on a phone: it opens the player on termamp.com, still the old one until change 3.
+
+### 6. Installs
+
+No signing: none of these is a browser download.
+
+- [ ] **`dist`** builds on a version tag: macOS (Apple Silicon, Intel), Linux (x86-64, ARM64; an older Ubuntu; ALSA), Windows (x86-64, ARM64). `scripts/package.sh` goes.
+- [ ] **Licence notices** (`cargo about`) and the data credits in each download.
+- [ ] **ffmpeg for Windows** in the downloader (a pinned build, checked by its SHA-256).
+- [ ] **The commands:** `curl -fsSL https://termamp.com/install.sh | sh`, `brew install vasilgen/tap/termamp`, `irm https://termamp.com/install.ps1 | iex`, winget, Scoop, `cargo install termamp`.
+- [ ] **A trial release** (`v0.1.1`) on a clean Mac, a Windows virtual machine and Linux.
+- [ ] **The README, the site and DOCS.md** with the commands.
+
+### 7. The launch
+
+- [ ] A GIF and a short video, recorded in Ghostty or WezTerm.
+- [ ] A newsletter sign-up on the site (Buttondown or Kit), linked from the README and the help. The app collects nothing.
+- [ ] **Counting users, from outside the app:** the app stays without telemetry. A cookieless counter on termamp.com (no cookies, no banner, nothing personal; it must ignore the part of the link after `#`, which holds the stations), so `/session` shows how often QR codes are opened. GitHub Pages gives no logs, so a counter script is the only way to count the site. The rest from the download numbers: GitHub's per release file, and crates.io's. The README's privacy section says what the site counts.
+- [ ] The first release.
+
+## Decisions
+
+| Topic        | Decision |
+| ------------ | -------- |
+| Stack        | Rust only; ratatui and tachyonfx; threads, no async; no web runtime |
+| Interface    | The Elm architecture (as Redux), with no libraries |
+| Releases     | MIT; the terminal app, unsigned |
+| Site         | Static, on GitHub Pages |
+| Server       | None (`ssh termamp.com` dropped) |
+| Privacy      | No telemetry, no accounts, no ads. Users counted from outside the app: downloads, and a cookieless counter on the site |
+| Out of scope | Song ripping, charging for the stations, relaying streams, phone apps, a web app, a desktop window |
+| Budgets      | Line budgets as a soft guard; the release program under 15 MB |
+
+## Open questions
+
+- Which of the polish comes before the launch.
+- The Homebrew tap: `vasilgen/homebrew-tap` or a `termamp` organization.
+- The newsletter service.
+- The site counter, chosen at the launch: GoatCounter (open source) or Cloudflare Web Analytics.
+
+## Done
+
+- The interface rewrite (item 1): one popup, actions, the state in parts, a folder for each feature, components that get only what they need, and drawing that only reads.
+- The README and this plan; Effects A and the ssh idea dropped; the sharing feature decided.
+- The app as it is: about 60,000 stations, with a local copy of the directory; columns by genre and country; instant search; My stations, with `n`, `p` and `1`–`9`; Recent, Played songs and likes, More like this; the player with the name in big letters, an equalizer (peaks, afterglow) and a globe with the town, time and weather; the QR code to the phone; the mouse everywhere; six themes and your own; any window size; an introduction; ffmpeg when needed. The site: the home page and the phone player. Four crates, `core`, `audio`, `app` and `ui`.

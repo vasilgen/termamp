@@ -46,7 +46,7 @@ app     your library, settings, places, background jobs   (uses core and audio)
 ui      the terminal app: the screen, keys and the mouse   (uses all three)
 ```
 
-The first three know nothing about the screen: they never use ratatui. That keeps them simple to test, and lets a different front end (a desktop window, say) use them as they are.
+The first three know nothing about the screen: they never use ratatui. That keeps them simple to test, and lets other programs use them as they are.
 
 ### `crates/core`: stations and the web
 
@@ -132,7 +132,7 @@ This makes `State` easy to test: a test presses keys and checks the commands tha
 - `needs_draw()`: true if anything changed, or something moves (the equalizer, the globe turning).
 - `draw(frame)`: draws the screen.
 
-`App::run` is the terminal's loop. About 30 times a second, it waits up to 33 milliseconds for an event and calls `handle`, then `update`, then `draw` if `needs_draw`. A desktop window can drive the same `App` with its own events. `handle` and `update` return true when it's time to quit.
+`App::run` is the terminal's loop. About 30 times a second, it waits up to 33 milliseconds for an event and calls `handle`, then `update`, then `draw` if `needs_draw`. `handle` and `update` return true when it's time to quit.
 
 ## Drawing the screen
 
