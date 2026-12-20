@@ -19,6 +19,8 @@ pub struct Settings {
     pub map: globe::MapStyle,
     /// °C or °F, once you've chosen in the app; before that, the config's.
     pub units: Option<Units>,
+    /// Motion off (`x`): nothing moves but what shows the sound.
+    pub still: bool,
     /// The build whose introduction was seen last: a new build shows it again (see
     /// `app::build_stamp`).
     pub intro: Option<String>,
@@ -42,10 +44,14 @@ mod tests {
             best_streams: true,
             map: globe::MapStyle::Off,
             units: Some(Units::Fahrenheit),
+            still: true,
             intro: Some("1765000000".into()),
         };
         save_json(&path, &settings).unwrap();
         assert_eq!(load_json::<Settings>(&path), settings);
+        // A file from before the motion setting: motion is on.
+        std::fs::write(&path, r#"{ "theme": "Amber" }"#).unwrap();
+        assert!(!load_json::<Settings>(&path).still);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

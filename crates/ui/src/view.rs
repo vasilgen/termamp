@@ -210,7 +210,7 @@ fn draw_header(ui: &mut Ui, area: Rect, state: &State) {
     frame.render_widget(Paragraph::new(name), name_area);
 
     let dot = match &state.player.now {
-        Some(now) if now.playback == Playback::Playing => {
+        Some(now) if now.playback == Playback::Playing && !state.look.still => {
             let seconds = now.started.map_or(0.0, |started| started.elapsed().as_secs_f32());
             t.accent_toward_page((1.0 - (seconds * TAU / PULSE).cos()) / 2.0 * PULSE_DEPTH)
         }

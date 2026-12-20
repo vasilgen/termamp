@@ -343,6 +343,7 @@ impl State {
             Action::CycleTheme => self.cycle_theme(),
             Action::ToggleGlobe => self.toggle_globe(),
             Action::ToggleUnits => self.toggle_units(),
+            Action::ToggleMotion => self.toggle_motion(),
             Action::OpenHelp => self.open_help(),
             Action::ClosePopup => self.close_popup(),
             Action::RetryFfmpeg => self.player.get_ffmpeg(),

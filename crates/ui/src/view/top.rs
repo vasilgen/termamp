@@ -164,7 +164,7 @@ pub(super) fn draw_player(ui: &mut Ui, area: Rect, state: &State, rows: &[Part],
             (Part::Tags, Some(now)) => {
                 tags(ui, row, &now.station, spot.as_ref());
             }
-            (Part::Song, Some(now)) => song(ui, row, now, &state.player.ffmpeg, liked),
+            (Part::Song, Some(now)) => song(ui, row, now, &state.player.ffmpeg, liked, state.look.still),
             (Part::Controls, _) => {
                 let playing = now.map(|now| now.playback.is_active());
                 let volume = (!rows.contains(&Part::Volume)).then_some(state.player.volume);

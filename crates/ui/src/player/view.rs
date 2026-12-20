@@ -210,9 +210,10 @@ pub fn tags(ui: &mut Ui, row: Rect, station: &Station, spot: Option<&Spot>) {
     ui.text(row, Line::from(spans));
 }
 
-/// `♪ Song title  ♡` on the left, scrolling when it's too long: click the song to look
-/// it up (as `o`), the heart to like it (♥ once it's `liked`). The format on the right.
-pub fn song(ui: &mut Ui, row: Rect, now: &NowPlaying, ffmpeg: &Ffmpeg, liked: bool) {
+/// `♪ Song title  ♡` on the left, scrolling when it's too long (cut with "…" instead
+/// when `still`, motion off): click the song to look it up (as `o`), the heart to like
+/// it (♥ once it's `liked`). The format on the right.
+pub fn song(ui: &mut Ui, row: Rect, now: &NowPlaying, ffmpeg: &Ffmpeg, liked: bool, still: bool) {
     let t = ui.t;
     let format = format_line(now, ffmpeg, t);
     let beside = usize::from(row.width).saturating_sub(format.width() + 4);
@@ -220,14 +221,20 @@ pub fn song(ui: &mut Ui, row: Rect, now: &NowPlaying, ffmpeg: &Ffmpeg, liked: bo
         if format.width() > 0 && beside >= 16 { (beside, true) } else { (usize::from(row.width), false) };
     if let Some(title) = now.title.as_ref().filter(|_| now.playback == Playback::Playing) {
         // "♪ " before the title, "  ♡" after it.
-        let (song, start) = marquee(title, room.saturating_sub(5), now.title_since.elapsed());
+        let song = if still {
+            truncate(Line::from(song_spans(title, title, 0, t)), room.saturating_sub(5))
+        } else {
+            let (song, start) = marquee(title, room.saturating_sub(5), now.title_since.elapsed());
+            Line::from(song_spans(title, &song, start, t))
+        };
+        let width = song.width() as u16;
         let mark = if liked { "♥".fg(t.star) } else { "♡".fg(t.dim) };
-        let heart_x = row.x + 2 + song.width() as u16 + 2;
+        let heart_x = row.x + 2 + width + 2;
         let mut spans = vec!["♪ ".fg(t.accent)];
-        spans.extend(song_spans(title, &song, start, t));
+        spans.extend(song.spans);
         spans.extend(["  ".into(), mark]);
         ui.text(Rect { width: room as u16, ..row }, Line::from(spans));
-        let song_at = Rect { width: (2 + song.width() as u16).min(room as u16), ..row };
+        let song_at = Rect { width: (2 + width).min(room as u16), ..row };
         ui.hits.buttons.push((song_at, Action::OpenPlayingSong));
         if heart_x < row.x + room as u16 {
             ui.hits.buttons.push((Rect { x: heart_x, width: 1, ..row }, Action::LikePlaying));

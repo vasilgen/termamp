@@ -72,6 +72,7 @@ impl State {
             KeyCode::Char('t') => Action::CycleTheme,
             KeyCode::Char('m') => Action::ToggleGlobe,
             KeyCode::Char('w') => Action::ToggleUnits,
+            KeyCode::Char('x') => Action::ToggleMotion,
             KeyCode::Char('n' | '>') => Action::Next,
             KeyCode::Char('p' | '<') => Action::Previous,
             // The letters underlined in the boxes' titles (see `Source::key`).

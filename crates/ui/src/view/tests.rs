@@ -201,6 +201,70 @@ fn the_dot_pulses_while_the_radio_plays() {
 }
 
 #[test]
+fn motion_off_stops_what_moves() {
+    use termamp_app::places::weather_key;
+    use termamp_core::weather::{Place, Weather};
+
+    use crate::globe::{Turn, View};
+
+    let mut state = browsing();
+    let now = Instant::now();
+    // x turns motion off, says so, and it's kept; the help shows it.
+    assert_eq!(state.on_key(key(KeyCode::Char('x')), now), vec![Command::SaveSettings]);
+    assert!(state.look.still && state.settings().still);
+    assert!(state.message.as_ref().is_some_and(|(text, _)| text.starts_with("Motion off")));
+    state.popup = Some(Popup::Help);
+    assert!(screen(&mut state, 132, 44).contains("motion: off"));
+    state.popup = None;
+
+    // The dot in the header stays lit while the radio plays.
+    playing(&mut state);
+    state.player.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs_f32(PULSE / 2.0));
+    assert_eq!(render(&mut state, 132, 40)[(3, 0)].fg, state.look.theme.accent);
+
+    // A long song title is cut with "…", and stays put.
+    let long = "Artist – A very long song title, which goes on and on and on, far past the end of the row";
+    state.on_engine(Event::Title(long.into()));
+    let song = |state: &mut State| screen(state, 132, 40).lines().find(|line| line.contains('♪')).unwrap().to_string();
+    let first = song(&mut state);
+    assert!(first.contains("Artist – A very long") && first.contains('…'), "{first}");
+    state.player.now.as_mut().unwrap().title_since = Instant::now().checked_sub(Duration::from_secs(10)).unwrap();
+    assert_eq!(song(&mut state), first);
+
+    // The globe jumps to a station instead of turning, even if it was turning.
+    render(&mut state, 132, 44);
+    assert!(!state.hits.map.is_empty(), "the globe is on screen");
+    let away = View { longitude: -100.0, latitude: 0.0 };
+    state.globe.turn = Some(Turn::facing(away, now));
+    state.look.still = false;
+    state.move_globe(now);
+    assert!(state.globe.turn.unwrap().is_turning(now), "with motion on, it turns");
+    state.look.still = true;
+    state.move_globe(now);
+    let turn = state.globe.turn.unwrap();
+    assert!(turn.target() != away && !turn.is_turning(now), "with motion off, it's there");
+
+    // The weather's picture rests from the start, so nothing is drawn again for it.
+    let mut state = browsing();
+    state.look.still = true;
+    let tokyo = (35.7, 139.7);
+    state.places.home = Some(Place {
+        name: "Tokyo".into(),
+        country: "Japan".into(),
+        country_code: "JP".into(),
+        latitude: tokyo.0,
+        longitude: tokyo.1,
+    });
+    let rain = Weather { temperature: 11.0, code: 61, utc_offset: 9 * 3600 };
+    state.places.on_weather(weather_key(tokyo.0, tokyo.1), Ok(rain), now);
+    render(&mut state, 132, 44); // the globe goes on screen
+    render(&mut state, 132, 44);
+    let shown = state.globe.weather.as_ref().expect("the weather");
+    assert!(shown.since.elapsed() >= Duration::from_secs(60), "at rest");
+    assert!(!state.is_animating());
+}
+
+#[test]
 fn scrolls_long_titles() {
     let title = "Artist – A very long song title";
     assert_eq!(marquee(title, 40, Duration::ZERO).0, title, "fits: stays put");

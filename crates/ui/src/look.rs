@@ -1,6 +1,6 @@
-//! The look: the theme, the equalizer's style, the globe on or off, and the weather in
-//! °C or °F. The keys that change them (`t`, `e`, `m`, `w`), and the settings that keep
-//! them, with the volume and the rest, between runs (see [`Settings`]).
+//! The look: the theme, the equalizer's style, the globe on or off, the weather in °C or
+//! °F, and motion on or off. The keys that change them (`t`, `e`, `m`, `w`, `x`), and the
+//! settings that keep them, with the volume and the rest, between runs (see [`Settings`]).
 
 use termamp_core::weather::Units;
 
@@ -20,6 +20,8 @@ pub struct Look {
     pub map_style: MapStyle,
     /// °C or °F, if you've chosen in the app (see [`State::units`]).
     pub units: Option<Units>,
+    /// Motion off: nothing moves but what shows the sound (see [`State::toggle_motion`]).
+    pub still: bool,
 }
 
 impl Default for Look {
@@ -42,6 +44,7 @@ impl Look {
             depth,
             map_style: settings.map,
             units: settings.units,
+            still: settings.still,
         }
     }
 }
@@ -67,6 +70,7 @@ impl State {
             best_streams: self.lists.best_streams,
             map: self.look.map_style,
             units: self.look.units,
+            still: self.look.still,
             intro: (!matches!(self.popup, Some(Popup::Intro))).then(|| self.build.clone()),
         }
     }
@@ -108,6 +112,24 @@ impl State {
         let units = self.units().next();
         self.look.units = Some(units);
         self.say(format!("Weather: {}. Click it or press w to change.", units.label()));
+        vec![Command::SaveSettings]
+    }
+
+    /// `x`: motion off, or back on. Off, nothing moves but the equalizer, which shows the
+    /// sound (it has its own `e`): the globe jumps to a station instead of turning, the
+    /// dot in the header stays lit, a long song title is cut with "…" instead of
+    /// scrolling, and the weather's pictures rest. The spinner stays: it says something
+    /// is happening.
+    pub(crate) fn toggle_motion(&mut self) -> Vec<Command> {
+        self.look.still = !self.look.still;
+        self.say(
+            if self.look.still {
+                "Motion off. Press x to bring it back."
+            } else {
+                "Motion on. Press x to turn it off."
+            }
+            .into(),
+        );
         vec![Command::SaveSettings]
     }
 }

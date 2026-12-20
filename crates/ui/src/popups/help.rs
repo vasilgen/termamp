@@ -38,7 +38,7 @@ impl State {
         self.popup = None;
         let Some(code) = key else { return Vec::new() };
         let commands = self.on_hint(code, now);
-        if matches!(code, KeyCode::Char('e' | 'm' | 'w' | 't' | 's' | 'b')) {
+        if matches!(code, KeyCode::Char('e' | 'm' | 'w' | 'x' | 't' | 's' | 'b')) {
             self.popup = Some(Popup::Help);
         }
         commands
@@ -97,6 +97,7 @@ pub fn view(ui: &mut Ui, state: &State) {
         key("m", format!("globe: {}", state.look.map_style.label())),
         key("t", format!("theme: {}", t.name)),
         key("w", format!("weather: {}", state.units().label())),
+        key("x", format!("motion: {}", if state.look.still { "off" } else { "on" })),
         key("q", "quit".into()),
     ];
     let count = state.index.as_ref().map_or_else(

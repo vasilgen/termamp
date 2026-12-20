@@ -68,6 +68,7 @@ Options:
 | e, t                  | Equalizer, theme                         |
 | m                     | Globe on or off                          |
 | w                     | Weather in °C or °F                      |
+| x                     | Motion off or on: the globe, the title, the weather's pictures keep still |
 | ?                     | All the keys                             |
 | q                     | Quit                                     |
 

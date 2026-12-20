@@ -59,6 +59,7 @@ pub enum Action {
     CycleTheme,
     ToggleGlobe,
     ToggleUnits,
+    ToggleMotion,
     OpenHelp,
     ClosePopup,
     RetryFfmpeg,

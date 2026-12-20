@@ -2,7 +2,7 @@
 //! under it. And [`Spot`]: where the station playing is (or your city), with the time,
 //! the weather and the sun there, which the globe's components and the player's get.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use termamp_app::config::Clock;
 use termamp_core::index::Location;
@@ -112,16 +112,17 @@ impl State {
 
     /// Each tick, while the globe is on screen (nothing moves while it's hidden): it
     /// turns to face the station, and the weather's picture moves again when the
-    /// station, the weather or day and night change there.
+    /// station, the weather or day and night change there. With motion off, the globe
+    /// jumps and the picture rests, even if they were moving when it was turned off.
     pub(crate) fn move_globe(&mut self, now: Instant) {
         if self.hits.map.is_empty() {
             return;
         }
-        let target = self.globe_target();
+        let (target, still) = (self.globe_target(), self.look.still);
         match &mut self.globe.turn {
-            Some(turn) if turn.target() != target => turn.turn_to(target, now),
-            Some(_) => {}
-            None => self.globe.turn = Some(Turn::facing(target, now)),
+            Some(turn) if turn.target() == target && !(still && turn.is_turning(now)) => {}
+            Some(turn) if !still => turn.turn_to(target, now),
+            _ => self.globe.turn = Some(Turn::facing(target, now)),
         }
         let found = self.spot_location().filter(|_| self.config.weather).and_then(|(latitude, longitude)| {
             let found = self.places.weather_at(latitude, longitude)?;
@@ -133,8 +134,11 @@ impl State {
         };
         let station = self.player.station().map(|station| station.stationuuid.clone());
         let same = |shown: &Showing| shown.station == station && shown.text == text && shown.day == day;
-        if !self.globe.weather.as_ref().is_some_and(same) {
-            self.globe.weather = Some(Showing { station, text, code, day, since: now });
+        // At rest is as if it began a minute ago: a picture moves for a few seconds.
+        let began = if still { now.checked_sub(Duration::from_secs(60)).unwrap_or(now) } else { now };
+        match &mut self.globe.weather {
+            Some(shown) if same(shown) => shown.since = shown.since.min(began),
+            _ => self.globe.weather = Some(Showing { station, text, code, day, since: began }),
         }
     }
 }
