@@ -379,7 +379,7 @@ pub(super) fn station_rows(
 ) -> (Vec<Vec<Line<'static>>>, Vec<Constraint>) {
     let numbered = source.is_favorites() && state.sort == Sort::Natural;
     let with_format = width >= FORMAT_FROM;
-    let with_ffmpeg = state.ffmpeg != Ffmpeg::Ready;
+    let with_ffmpeg = state.player.ffmpeg != Ffmpeg::Ready;
     let query = match source {
         Source::Search(query) => Some(query.as_str()),
         _ => None,
@@ -390,7 +390,7 @@ pub(super) fn station_rows(
         .map(|(i, station)| {
             let row = first + i;
             let current = highlight == Some(row);
-            let playing = state.is_playing(&station.stationuuid);
+            let playing = state.player.is_playing(&station.stationuuid);
             let star = if state.is_favorite(&station.stationuuid) { "★".fg(t.star) } else { "☆".fg(t.border) };
             let mut name = Vec::new();
             if numbered && row < 9 {

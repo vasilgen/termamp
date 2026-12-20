@@ -5,7 +5,8 @@
 use serde::{Deserialize, Serialize};
 use termamp_core::weather::Units;
 
-use crate::{equalizer, globe};
+use crate::globe;
+use crate::player::equalizer;
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]

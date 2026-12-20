@@ -108,8 +108,8 @@ impl State {
     }
 
     pub(super) fn cycle_equalizer(&mut self) -> Vec<Command> {
-        self.eq_style = self.eq_style.next();
-        self.say(format!("Equalizer: {}. Press e to change.", self.eq_style.label()));
+        self.player.eq_style = self.player.eq_style.next();
+        self.say(format!("Equalizer: {}. Press e to change.", self.player.eq_style.label()));
         vec![Command::SaveSettings]
     }
 

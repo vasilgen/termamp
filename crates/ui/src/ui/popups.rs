@@ -45,7 +45,7 @@ pub(super) fn draw_ffmpeg_popup(frame: &mut Frame, state: &mut State, t: &Theme)
         Line::default(),
     ];
     let mut keys = Vec::new();
-    match &state.ffmpeg {
+    match &state.player.ffmpeg {
         Ffmpeg::Downloading(percent) => {
             lines.push(Line::from(format!("Downloading it: {percent}%. The station plays as soon as it's ready.")));
         }
@@ -369,7 +369,7 @@ pub(super) fn draw_help(frame: &mut Frame, state: &mut State, t: &Theme) {
         key("esc", "clear the search".into()),
         blank(),
         heading("Look"),
-        key("e", format!("equalizer: {}", state.eq_style.label())),
+        key("e", format!("equalizer: {}", state.player.eq_style.label())),
         key("m", format!("globe: {}", state.map_style.label())),
         key("t", format!("theme: {}", t.name)),
         key("w", format!("weather: {}", state.units().label())),
@@ -379,7 +379,7 @@ pub(super) fn draw_help(frame: &mut Frame, state: &mut State, t: &Theme) {
         || "Stations".to_string(),
         |index| format!("{} stations", thousands(index.count(state.streams()))),
     );
-    let ffmpeg = match &state.ffmpeg {
+    let ffmpeg = match &state.player.ffmpeg {
         Ffmpeg::Ready => "ffmpeg ✓".fg(t.dim),
         Ffmpeg::Downloading(percent) => format!("ffmpeg ↓ {percent}% (downloading)").fg(t.dim),
         Ffmpeg::Missing(_) => "ffmpeg ✗ (some stations won't play)".fg(t.warn),

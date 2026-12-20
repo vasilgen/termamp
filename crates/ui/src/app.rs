@@ -85,7 +85,7 @@ impl App {
         state.apply_settings(&settings, themes, depth);
         state.apply_config(config, timezone_city);
         state.places.towns = files::load_towns(&paths.towns);
-        engine.set_volume(state.volume);
+        engine.set_volume(state.player.volume);
         if let Some(problem) = problems.pop() {
             state.say(problem);
         }
@@ -184,10 +184,10 @@ impl App {
                 return true;
             }
         }
-        if self.state.wants_spectrum() {
+        if self.state.player.wants_spectrum() {
             let dt = self.last_spectrum.elapsed().as_secs_f32().min(0.1);
-            let levels = self.analyzer.read(self.engine.tap(), self.state.eq_bars.max(1));
-            self.state.on_spectrum(levels.as_deref(), dt);
+            let levels = self.analyzer.read(self.engine.tap(), self.state.player.eq_bars.max(1));
+            self.state.player.meter.feed(levels.as_deref(), dt);
         }
         self.last_spectrum = Instant::now();
         false

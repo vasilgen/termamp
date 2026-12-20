@@ -108,30 +108,23 @@ impl State {
         self.library.is_liked(title)
     }
 
-    /// The song on air, if the station says what it is.
-    pub fn song_playing(&self) -> Option<&str> {
-        let now = self.now.as_ref().filter(|now| now.playback.is_active())?;
-        now.title.as_deref().map(str::trim).filter(|title| !title.is_empty())
-    }
-
     /// The song under the cursor, in Liked songs or the songs played.
     pub(super) fn selected_song(&self) -> Option<&Song> {
         let column = self.focused()?;
         column.song_at(column.selected()?)
     }
 
-    /// `L`: likes the song under the cursor (in Liked songs or the songs played), or
-    /// else the song playing; unlikes it if it's liked already.
-    pub(super) fn toggle_like(&mut self) -> Vec<Command> {
-        let song = match self.selected_song() {
-            Some(song) => song.clone(),
-            None => {
-                let (Some(title), Some(now)) = (self.song_playing(), &self.now) else {
-                    self.say("No song to like: this station doesn't say what's playing.".into());
-                    return Vec::new();
-                };
-                Song::on(&now.station, title, self.now_unix)
-            }
+    /// The song on air, with its station: what the heart beside it likes.
+    pub(super) fn song_on_air(&self) -> Option<Song> {
+        let station = self.player.station()?;
+        self.player.song().map(|title| Song::on(station, title, self.now_unix))
+    }
+
+    /// Likes the song, or unlikes it if it's liked already.
+    pub(super) fn toggle_like(&mut self, song: Option<Song>) -> Vec<Command> {
+        let Some(song) = song else {
+            self.say("No song to like: this station doesn't say what's playing.".into());
+            return Vec::new();
         };
         if self.is_liked(&song.title) {
             return self.unlike(&song.title);
@@ -159,7 +152,7 @@ impl State {
 
     /// A new song on the station playing: it goes at the top of the songs played.
     pub(super) fn record_played(&mut self, title: &str) -> Vec<Command> {
-        let Some(now) = &self.now else { return Vec::new() };
+        let Some(now) = &self.player.now else { return Vec::new() };
         if !self.library.heard(&now.station, title, self.now_unix) {
             return Vec::new();
         }
@@ -227,7 +220,7 @@ impl State {
     pub(super) fn open_song_menu(&mut self) -> Vec<Command> {
         let title = match self.selected_song() {
             Some(song) => Some(song.title.clone()),
-            None => self.song_playing().map(str::to_string),
+            None => self.player.song().map(str::to_string),
         };
         let Some(title) = title else {
             self.say("No song to look up: pick a liked song, or play a station that says what's on.".into());

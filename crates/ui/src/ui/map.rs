@@ -7,15 +7,6 @@ use super::*;
 /// wide, so at 2 it's round.
 pub(super) const GLOBE_ASPECT: u16 = 2;
 
-/// Room inside the player's box on its right (see [`sides`]): more in a wider box.
-pub(super) fn panel_padding(width: u16) -> u16 {
-    match width {
-        100.. => 5,
-        70.. => 4,
-        _ => 3,
-    }
-}
-
 /// Which part of where the station is: all of it on one line, or the place or the time
 /// alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,7 +19,7 @@ pub(super) enum Caption {
 /// Where the station playing is, or your city before anything plays: its latitude and
 /// longitude.
 fn location(state: &State) -> Option<(f64, f64)> {
-    match &state.now {
+    match &state.player.now {
         Some(_) => state.playing_location().map(|place| (place.latitude, place.longitude)),
         None => state.places.home.as_ref().map(|home| (home.latitude, home.longitude)),
     }
@@ -39,7 +30,7 @@ fn location(state: &State) -> Option<(f64, f64)> {
 /// plays, your city. In at most `room` columns: the weather's words go first, then the
 /// weather, the time and the town. `…` while the weather is on its way.
 pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption) -> Option<Line<'static>> {
-    let (name, code) = match &state.now {
+    let (name, code) = match &state.player.now {
         Some(now) => (state.playing_place_name(), now.station.countrycode.trim().to_uppercase()),
         None => {
             let home = state.places.home.as_ref()?;
@@ -106,7 +97,7 @@ fn weather_lines(state: &mut State, t: &Theme, room: usize) -> Option<Vec<Line<'
     // The sun or the moon by where the sun is now, as the globe has it.
     let day = globe::is_day(globe::subsolar(state.now_unix), longitude, latitude);
     // Another station, or other weather: the picture moves again.
-    let station = state.now.as_ref().map(|now| now.station.stationuuid.clone());
+    let station = state.player.station().map(|station| station.stationuuid.clone());
     let same = |shown: &Showing| shown.station == station && shown.text == short && shown.day == day;
     if !state.weather.as_ref().is_some_and(same) {
         state.weather = Some(Showing { station, text: short.clone(), code, day, since: Instant::now() });

@@ -2,7 +2,7 @@
 
 A guide to the pattern we want termamp's interface to follow. Each part is compared with React and Redux, which many people already know. The first half explains the pattern with small examples. The second half shows what would change in our code, step by step.
 
-**Status:** all of it was built on Dec 14, 2026. This file is the plan it was built from, kept for the record; the explanations now live in DOCS.md, "The Elm architecture". What turned out differently: `State` has 20 fields, not 16; `lists/` has a fourth file, `library.rs`; `look.rs` is at the top; the globe's turning and the weather's picture are in `on_tick`, and drawing returns what it noted (`Drawn`) instead of writing it.
+**Status:** being built, one part at a time: PLAN.md, item 1, says how far it is. One popup, actions and the player are done. Once all of it is, the explanations move to DOCS.md and this file is kept as the record of the plan.
 
 1. [The idea](#1-the-idea)
 2. [The pattern in one small program](#2-the-pattern-in-one-small-program)

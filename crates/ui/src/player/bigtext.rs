@@ -19,7 +19,7 @@ const SPACE: Glyph = [".."; 5];
 
 /// The font: a line for each letter. First the characters it's drawn for (a letter and
 /// its accented ones), then its rows.
-const FONT: &str = include_str!("../assets/letters.txt");
+const FONT: &str = include_str!("../../assets/letters.txt");
 
 fn glyph(ch: char) -> Option<Glyph> {
     let (_, rows) = FONT.lines().filter_map(|line| line.split_once(' ')).find(|(chars, _)| chars.contains(ch))?;

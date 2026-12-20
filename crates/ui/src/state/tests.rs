@@ -4,6 +4,7 @@ use termamp_core::weather::{Place, Weather};
 
 use super::*;
 use crate::browse::Entries;
+use crate::player::equalizer;
 
 pub fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
@@ -349,7 +350,7 @@ fn ignores_stale_results() {
 #[test]
 fn gets_ffmpeg_and_plays_once_it_is_there() {
     let mut state = loaded();
-    state.ffmpeg = Ffmpeg::Missing("offline".into()); // an earlier download failed
+    state.player.ffmpeg = Ffmpeg::Missing("offline".into()); // an earlier download failed
     let now = Instant::now();
     state.on_key(key(KeyCode::Enter), now);
     let needs = state.on_engine(Event::NeedsFfmpeg { format: "HLS".into() });
@@ -357,11 +358,11 @@ fn gets_ffmpeg_and_plays_once_it_is_there() {
     if !termamp_audio::download::available() {
         // No ffmpeg to download for this computer (Windows): the popup says where to get it.
         assert!(needs.is_empty());
-        assert_eq!(state.ffmpeg, Ffmpeg::Missing("offline".into()));
+        assert_eq!(state.player.ffmpeg, Ffmpeg::Missing("offline".into()));
         return;
     }
     assert_eq!(needs, vec![Command::Run(Job::GetFfmpeg)]);
-    assert_eq!(state.ffmpeg, Ffmpeg::Downloading(0));
+    assert_eq!(state.player.ffmpeg, Ffmpeg::Downloading(0));
     assert!(state.on_ffmpeg(Ffmpeg::Downloading(40)).is_empty());
     assert!(state.on_ffmpeg(Ffmpeg::Missing("offline".into())).is_empty());
     assert!(state.popup.is_some(), "still waiting");
@@ -374,7 +375,7 @@ fn gets_ffmpeg_and_plays_once_it_is_there() {
 #[test]
 fn ffmpeg_replaces_the_current_popup() {
     let mut state = loaded();
-    state.ffmpeg = Ffmpeg::Missing("not installed".into());
+    state.player.ffmpeg = Ffmpeg::Missing("not installed".into());
     let now = Instant::now();
     state.on_key(key(KeyCode::Enter), now);
     state.on_key(key(KeyCode::Char('?')), now);
@@ -387,7 +388,7 @@ fn ffmpeg_replaces_the_current_popup() {
 #[test]
 fn plays_a_muffled_station_again_once_ffmpeg_is_there() {
     let mut state = loaded();
-    state.ffmpeg = Ffmpeg::Missing("not installed".into());
+    state.player.ffmpeg = Ffmpeg::Missing("not installed".into());
     let now = Instant::now();
     state.on_key(key(KeyCode::Enter), now);
     state.on_engine(Event::Playing { decoder: termamp_audio::engine::DecoderKind::Native, format: "AAC".into() });
@@ -401,7 +402,7 @@ fn plays_a_muffled_station_again_once_ffmpeg_is_there() {
     assert_eq!(muffled, vec![Command::Run(Job::GetFfmpeg)]);
     assert!(state.message.as_ref().unwrap().0.contains("until ffmpeg has downloaded"));
     assert_eq!(play_command(&state.on_ffmpeg(Ffmpeg::Ready)), Some("a"));
-    assert!(!state.now.as_ref().unwrap().muffled);
+    assert!(!state.player.now.as_ref().unwrap().muffled);
 }
 
 #[test]
@@ -417,7 +418,7 @@ fn remembers_theme_equalizer_and_volume() {
     };
     state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
     assert_eq!(state.theme.name, "Paper", "names match whatever the case");
-    assert_eq!(state.eq_style, equalizer::Style::Led);
+    assert_eq!(state.player.eq_style, equalizer::Style::Led);
 
     assert_eq!(state.on_key(key(KeyCode::Char('t')), now), vec![Command::SaveSettings]);
     assert_eq!(state.theme.name, "Classic", "after the last theme comes the first");
@@ -468,22 +469,22 @@ fn the_equalizer_runs_only_while_needed() {
     let mut state = loaded();
     state.on_index(sample_index()); // no spinner
     let now = Instant::now();
-    assert!(!state.wants_spectrum(), "nothing playing");
+    assert!(!state.player.wants_spectrum(), "nothing playing");
     state.on_key(key(KeyCode::Enter), now);
-    assert!(state.wants_spectrum());
-    state.on_spectrum(Some(&[0.8, 0.4]), 0.03);
+    assert!(state.player.wants_spectrum());
+    state.player.meter.feed(Some(&[0.8, 0.4]), 0.03);
     state.on_key(key(KeyCode::Char(' ')), now); // stop
-    assert!(state.wants_spectrum(), "the bars still have to fall");
+    assert!(state.player.wants_spectrum(), "the bars still have to fall");
     for _ in 0..60 {
-        state.on_spectrum(None, 0.05);
+        state.player.meter.feed(None, 0.05);
     }
-    assert!(!state.wants_spectrum());
+    assert!(!state.player.wants_spectrum());
     state.message = None;
     assert!(!state.is_animating(), "nothing moves: no redrawing");
     state.on_key(key(KeyCode::Enter), now);
     state.on_key(key(KeyCode::Char('e')), now); // led
     state.on_key(key(KeyCode::Char('e')), now); // off
-    assert!(!state.wants_spectrum());
+    assert!(!state.player.wants_spectrum());
 }
 
 #[test]
@@ -547,9 +548,9 @@ fn volume_moves_in_steps_and_stays_in_range() {
     for _ in 0..20 {
         state.on_key(key(KeyCode::Char('+')), now);
     }
-    assert_eq!(state.volume, 1.0);
+    assert_eq!(state.player.volume, 1.0);
     state.on_key(key(KeyCode::Char('-')), now);
-    assert!((state.volume - 0.95).abs() < 1e-6);
+    assert!((state.player.volume - 0.95).abs() < 1e-6);
 }
 
 #[test]

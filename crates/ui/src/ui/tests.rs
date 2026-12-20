@@ -9,7 +9,11 @@ use termamp_app::jobs::Job;
 use termamp_audio::Event;
 
 use super::*;
+use crate::action::Action;
+use crate::player::view::{EQ_ROWS, Part, VOLUME_LABEL, big_letters, player_rows, song_spans};
+use crate::player::{bigtext, equalizer};
 use crate::settings::Settings;
+use crate::shared::{MARQUEE_GAP, MARQUEE_PAUSE, MARQUEE_SPEED, marquee};
 use crate::state::Command;
 use crate::state::tests::{key, loaded, names, play_command, sample_index, station};
 use crate::theme::{Depth, Palette};
@@ -53,7 +57,7 @@ fn click(state: &mut State, (x, y): (u16, u16), now: Instant) -> Vec<Command> {
 
 fn browsing() -> State {
     let mut state = loaded();
-    state.ffmpeg = Ffmpeg::Missing("not installed".into());
+    state.player.ffmpeg = Ffmpeg::Missing("not installed".into());
     state.on_index(sample_index());
     state
 }
@@ -85,9 +89,9 @@ fn draws_the_main_screen() {
     state.on_key(key(KeyCode::Down), now);
     playing(&mut state);
     render(&mut state, 110, 44); // learns how many bars fit
-    let bars = state.eq_bars;
-    state.on_spectrum(Some(&vec![0.2; bars]), 0.03);
-    state.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs(111));
+    let bars = state.player.eq_bars;
+    state.player.meter.feed(Some(&vec![0.2; bars]), 0.03);
+    state.player.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs(111));
     state.message = None;
     let text = screen(&mut state, 110, 44); // narrow: the player across the window
     println!("{text}");
@@ -134,21 +138,22 @@ fn a_station_starting_moves_nothing_under_the_name() {
     // The rows from the equalizer down, in every height: the same before anything plays
     // and once a station does, whether its name is in big letters or not.
     let below = |state: &State, budget: u16| {
-        let rows = player_rows(state, false, budget);
+        let rows = player_rows(&state.player, false, budget);
         let eq = rows.iter().position(|part| *part == Part::Eq).unwrap_or(rows.len());
         (rows.len(), rows[eq..].to_vec())
     };
     let mut state = browsing();
     let before: Vec<_> = (3..=30).map(|budget| below(&state, budget)).collect();
     playing(&mut state);
-    let big = big_name(&state, 66, 3).is_some();
+    let name = |state: &State| state.player.station().unwrap().display_name().to_string();
+    let big = big_letters(&name(&state), 66, 3).is_some();
     let after: Vec<_> = (3..=30).map(|budget| below(&state, budget)).collect();
     assert!(big);
     assert_eq!(before, after);
-    let now = state.now.as_mut().unwrap();
+    let now = state.player.now.as_mut().unwrap();
     let renamed = termamp_core::Station { name: "Радио Тангра".into(), ..(*now.station).clone() };
     now.station = renamed.into(); // a name the font hasn't: plain letters
-    assert!(big_name(&state, 66, 3).is_none());
+    assert!(big_letters(&name(&state), 66, 3).is_none());
     assert_eq!(before, (3..=30).map(|budget| below(&state, budget)).collect::<Vec<_>>());
 }
 
@@ -158,14 +163,18 @@ fn shows_how_long_it_has_played() {
     assert_eq!(elapsed_label(Duration::from_secs(3753)), "1:02:33");
     let mut state = browsing();
     playing(&mut state);
-    state.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs(111));
+    state.player.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs(111));
     state.on_key(key(KeyCode::Char(' ')), Instant::now()); // pause
     let later = Instant::now() + Duration::from_secs(60);
-    assert_eq!(state.now.as_ref().unwrap().elapsed(later).map(|time| time.as_secs()), Some(111), "the clock stops");
+    assert_eq!(
+        state.player.now.as_ref().unwrap().elapsed(later).map(|time| time.as_secs()),
+        Some(111),
+        "the clock stops"
+    );
     let text = screen(&mut state, 130, 30);
     assert!(text.starts_with("╭─ ◉ 01:51 ─"), "in the header, after the dot: {text}");
     state.on_key(key(KeyCode::Char(' ')), Instant::now()); // play: live again, from now
-    assert_eq!(state.now.as_ref().unwrap().elapsed(later), None, "starts again with the sound");
+    assert_eq!(state.player.now.as_ref().unwrap().elapsed(later), None, "starts again with the sound");
 }
 
 #[test]
@@ -174,11 +183,11 @@ fn the_dot_pulses_while_the_radio_plays() {
     let dot = |state: &mut State| render(state, 132, 40)[(3, 0)].fg;
     assert_eq!(dot(&mut state), state.theme.accent, "steady before anything plays");
     playing(&mut state);
-    state.now.as_mut().unwrap().started = Some(Instant::now());
+    state.player.now.as_mut().unwrap().started = Some(Instant::now());
     assert_eq!(dot(&mut state), state.theme.accent, "bright as the sound starts");
-    state.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs_f32(PULSE / 2.0));
+    state.player.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs_f32(PULSE / 2.0));
     assert_eq!(dot(&mut state), state.theme.accent_toward_page(PULSE_DEPTH), "faded half a breath later");
-    state.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs_f32(PULSE));
+    state.player.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs_f32(PULSE));
     assert_eq!(dot(&mut state), state.theme.accent, "bright again");
     state.on_key(key(KeyCode::Char(' ')), Instant::now()); // pause
     assert_eq!(dot(&mut state), state.theme.accent, "steady while paused");
@@ -272,10 +281,10 @@ fn equalizer_help_and_themes() {
     };
     state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
     render(&mut state, 130, 44); // learns how many bars fit
-    let bars = state.eq_bars;
+    let bars = state.player.eq_bars;
     assert!(bars >= 12 && state.hits.equalizer.height == EQ_ROWS, "{:?}", state.hits.equalizer);
     let levels: Vec<f32> = (0..bars).map(|i| i as f32 / bars as f32).collect();
-    state.on_spectrum(Some(&levels), 0.03);
+    state.player.meter.feed(Some(&levels), 0.03);
     let buffer = render(&mut state, 130, 44);
     let text = text_of(&buffer);
     println!("{text}");
@@ -286,13 +295,13 @@ fn equalizer_help_and_themes() {
     assert_eq!(usize::from(eq.width), bars, "a column each");
     assert_eq!(buffer[(0, 0)].bg, Color::Rgb(16, 16, 24), "the classic theme paints its page");
     // Led: bars two columns wide, in lit segments.
-    state.eq_style = equalizer::Style::Led;
+    state.player.eq_style = equalizer::Style::Led;
     for width in 130..136 {
         let buffer = render(&mut state, width, 40);
         let eq = state.hits.equalizer;
         assert!(eq.positions().all(|at| buffer[at].symbol() == "▆"), "lit or dim, every cell, {width} wide");
     }
-    state.eq_style = equalizer::Style::Bar;
+    state.player.eq_style = equalizer::Style::Bar;
 
     state.on_key(key(KeyCode::Char('?')), Instant::now());
     let text = screen(&mut state, 130, 24);
@@ -352,7 +361,7 @@ fn the_player_bar_sets_the_volume() {
     assert_eq!(commands, vec![Command::SetVolume(0.1), Command::SaveSettings]);
     let wheel = MouseEvent { kind: MouseEventKind::ScrollUp, column: x, row: y, modifiers: KeyModifiers::NONE };
     state.on_mouse(wheel, now);
-    assert!((state.volume - 0.15).abs() < 1e-6, "the wheel on the player bar is volume");
+    assert!((state.player.volume - 0.15).abs() < 1e-6, "the wheel on the player bar is volume");
 }
 
 #[test]
@@ -401,10 +410,10 @@ fn a_falling_bar_leaves_an_afterglow() {
     let settings = Settings { theme, intro: Some(String::new()), ..Settings::default() };
     state.apply_settings(&settings, Palette::builtin(), Depth::TrueColor);
     render(&mut state, 130, 44);
-    let bars = state.eq_bars;
-    state.on_spectrum(Some(&vec![1.0; bars]), 0.03);
+    let bars = state.player.eq_bars;
+    state.player.meter.feed(Some(&vec![1.0; bars]), 0.03);
     for _ in 0..8 {
-        state.on_spectrum(Some(&vec![0.0; bars]), 0.04); // silence: the bars fall halfway
+        state.player.meter.feed(Some(&vec![0.0; bars]), 0.04); // silence: the bars fall halfway
     }
     let buffer = render(&mut state, 130, 44);
     let eq = state.hits.equalizer;
@@ -416,7 +425,7 @@ fn a_falling_bar_leaves_an_afterglow() {
     assert_eq!(bar.symbol(), "█");
     assert!(glow.symbol() != " " && brightness(glow.fg) < brightness(bar.fg) * 2 / 3, "{bar:?} {glow:?}");
     for _ in 0..50 {
-        state.on_spectrum(Some(&vec![0.5; bars]), 0.04); // the peak mark falls too
+        state.player.meter.feed(Some(&vec![0.5; bars]), 0.04); // the peak mark falls too
     }
     let buffer = render(&mut state, 130, 44);
     assert_eq!(buffer[(eq.x, eq.bottom() - 3)].symbol(), " ", "the afterglow is gone once the bar stops");
@@ -430,24 +439,24 @@ fn clicking_the_equalizer_goes_through_its_styles() {
     let eq = |state: &mut State| {
         render(state, 130, 24);
         let area = state.hits.equalizer;
-        assert!(area.width > 0, "on screen: {:?}", state.eq_style);
+        assert!(area.width > 0, "on screen: {:?}", state.player.eq_style);
         (area.x, area.y)
     };
     let at = eq(&mut state);
     click(&mut state, at, start);
-    assert_eq!(state.eq_style, equalizer::Style::Led);
+    assert_eq!(state.player.eq_style, equalizer::Style::Led);
     let at = eq(&mut state);
     click(&mut state, at, start + Duration::from_millis(100));
-    assert_eq!(state.eq_style, equalizer::Style::Led, "the second click of a double-click counts once");
+    assert_eq!(state.player.eq_style, equalizer::Style::Led, "the second click of a double-click counts once");
     // Then the next, as e does: off too, where a click brings it back.
     for (i, style) in [equalizer::Style::Off, equalizer::Style::Bar].into_iter().enumerate() {
         let at = eq(&mut state);
         click(&mut state, at, start + Duration::from_secs(1 + i as u64));
-        assert_eq!(state.eq_style, style);
+        assert_eq!(state.player.eq_style, style);
     }
 
     // In a short window: fewer rows, still there.
-    state.eq_style = equalizer::Style::Led;
+    state.player.eq_style = equalizer::Style::Led;
     for (width, height) in [(130, 20), (60, 20), (50, 60)] {
         render(&mut state, width, height);
         assert!(state.hits.equalizer.width > 0 && state.hits.equalizer.height > 0, "{width}×{height}");
@@ -582,7 +591,7 @@ fn the_top_fits_wide_narrow_and_short_windows() {
 
     // Led: as many rows, across the player, which stays the same height. In a taller
     // window, all four.
-    state.eq_style = equalizer::Style::Led;
+    state.player.eq_style = equalizer::Style::Led;
     let led = screen(&mut state, 132, 40);
     assert!(state.hits.equalizer.height == EQ_ROWS - 1 && row(&led, 31).starts_with("╭ Library"));
     let led = screen(&mut state, 132, 44);
@@ -592,7 +601,7 @@ fn the_top_fits_wide_narrow_and_short_windows() {
 
     // Off: a note where it was, and the whole place lights up and turns it back on.
     let on = state.hits.equalizer;
-    state.eq_style = equalizer::Style::Off;
+    state.player.eq_style = equalizer::Style::Off;
     let off = screen(&mut state, 132, 44);
     assert!(off.contains("equalizer off · e or click to show"));
     assert_eq!(state.hits.equalizer, on, "nothing moved");
@@ -600,7 +609,7 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     state.on_pointer(corner.into());
     assert_eq!(state.hover(), Some(crate::state::Hover::Faint(on)));
     click(&mut state, corner, Instant::now());
-    assert_eq!(state.eq_style, equalizer::Style::Bar);
+    assert_eq!(state.player.eq_style, equalizer::Style::Bar);
 
     // Tall and narrow: 2/2/1 too. The player two fifths, padded, the volume on a row of
     // its own; the search and the playlist two fifths; the lists one.
@@ -809,12 +818,12 @@ fn the_globe_turns_to_the_station() {
     screen(&mut state, 132, 44);
     assert_eq!(state.weather.as_ref().unwrap().since, long_ago, "the same station: it rests");
     assert!(!due(&mut state, 61_000));
-    let tokyo_fm = state.now.as_ref().unwrap().station.clone();
+    let tokyo_fm = state.player.now.as_ref().unwrap().station.clone();
     let other = termamp_core::Station { stationuuid: "another".into(), ..(*tokyo_fm).clone() };
-    state.now.as_mut().unwrap().station = other.into();
+    state.player.now.as_mut().unwrap().station = other.into();
     screen(&mut state, 132, 44);
     assert!(state.weather.as_ref().unwrap().since > long_ago, "another, there too: it moves again");
-    state.now.as_mut().unwrap().station = tokyo_fm;
+    state.player.now.as_mut().unwrap().station = tokyo_fm;
     screen(&mut state, 132, 44);
     for (temperature, code) in [(12.0, 0), (12.0, 3), (11.0, 0)] {
         state.weather.as_mut().unwrap().since = long_ago;
@@ -932,10 +941,10 @@ fn shows_the_time_and_weather_here_and_there() {
     let text = screen(&mut state, 100, 30);
     let header = text.lines().next().unwrap().trim_end();
     assert!(header.ends_with("2 stations · ffmpeg ✓ · 14:00 ─╮") && !header.contains("cloudy"), "{header}");
-    state.ffmpeg = Ffmpeg::Downloading(40);
+    state.player.ffmpeg = Ffmpeg::Downloading(40);
     let header = screen(&mut state, 100, 30).lines().next().unwrap().trim_end().to_string();
     assert!(header.ends_with("ffmpeg ↓ 40% · 14:00 ─╮"), "{header}");
-    state.ffmpeg = Ffmpeg::Missing("not installed".into());
+    state.player.ffmpeg = Ffmpeg::Missing("not installed".into());
     let header = screen(&mut state, 100, 30).lines().next().unwrap().trim_end().to_string();
     assert!(header.ends_with("ffmpeg ✗ · 14:00 ─╮"), "{header}");
     let header = screen(&mut state, 24, 30).lines().next().unwrap().trim_end().to_string();
@@ -975,7 +984,7 @@ fn welcomes_you_before_anything_plays() {
     assert_eq!(play_command(&click(&mut state, find(&text, "1 Onda"), now)), None);
     let later = now + Duration::from_secs(1);
     assert_eq!(play_command(&click(&mut state, find(&text, "1 Onda"), later)), Some("Onda Libera FM"));
-    state.now = None;
+    state.player.now = None;
     let text = screen(&mut state, 122, 40);
     assert!(text.contains("▶ Play  ▌  Onda Libera FM"), "now the one played last");
     assert_eq!(play_command(&click(&mut state, find(&text, "▶ Play"), now)), Some("Onda Libera FM"));
@@ -1036,6 +1045,26 @@ fn likes_songs_with_a_click() {
     assert!(state.popup.is_none());
     assert_eq!(click(&mut state, (x, y), now + DOUBLE_CLICK_GAP), vec![Command::SaveLiked], "the heart unlikes it");
     assert!(state.library.liked.is_empty());
+}
+
+#[test]
+fn the_players_heart_likes_the_song_playing() {
+    // The cursor on another song in the songs played: the heart beside the song
+    // playing still likes the song playing, as the song beside it opens its menu.
+    let mut state = framed_everywhere(browsing());
+    playing(&mut state);
+    state.on_engine(Event::Title("Air - Alpha Beta Gaga".into()));
+    let now = Instant::now();
+    render(&mut state, 132, 50);
+    state.update(Action::Focus(Pane::Box(PLAYED)));
+    state.on_key(key(KeyCode::Down), now);
+    assert_eq!(state.boxes[PLAYED].selected(), Some(1), "the cursor on Clinic - Energies");
+    let text = screen(&mut state, 132, 50);
+    let (x, y) = find(&text, "♪ Air - Alpha Beta Gaga");
+    let heart = (x + "♪ Air - Alpha Beta Gaga  ".chars().count() as u16, y);
+    assert_eq!(click(&mut state, heart, now), vec![Command::SaveLiked]);
+    assert!(state.is_liked("Air - Alpha Beta Gaga") && !state.is_liked("Clinic - Energies"));
+    assert!(screen(&mut state, 132, 50).contains("♪ Air - Alpha Beta Gaga  ♥"));
 }
 
 #[test]
@@ -1190,11 +1219,11 @@ fn lights_up_what_the_pointer_is_over() {
 fn the_tags_stay_where_they_are_whatever_the_name() {
     let mut state = browsing();
     state.on_key(key(KeyCode::Enter), Instant::now()); // Berlin Jazz
-    let station = state.now.as_ref().unwrap().station.clone();
+    let station = state.player.now.as_ref().unwrap().station.clone();
     // The row its tags are on, and the one its name ends on, right over them.
     let mut rows = |name: &str, height: u16| {
         let renamed = termamp_core::Station { name: name.into(), tags: "bebop".into(), ..(*station).clone() };
-        state.now.as_mut().unwrap().station = renamed.into();
+        state.player.now.as_mut().unwrap().station = renamed.into();
         let text = screen(&mut state, 130, height);
         let left = |y: u16| text.lines().nth(usize::from(y)).unwrap().chars().skip(1).take(60).collect::<String>();
         let tags = (0..height).find(|&y| left(y).contains("bebop")).unwrap();
@@ -1302,7 +1331,7 @@ fn a_song_is_in_played_once() {
     // Quickly back: the station still plays the same song.
     state.on_key(key(KeyCode::Up), now);
     state.on_key(key(KeyCode::Enter), now);
-    assert_eq!(state.now.as_ref().unwrap().station.name, "Berlin Jazz");
+    assert_eq!(state.player.now.as_ref().unwrap().station.name, "Berlin Jazz");
     assert_eq!(state.on_engine(Event::Title("Clinic - Energies".into())), vec![Command::SavePlayed]);
     assert_eq!(
         names(&state.boxes[PLAYED]),
@@ -1393,7 +1422,7 @@ fn help_fits_narrow_windows() {
 #[test]
 fn draws_the_ffmpeg_popup() {
     let mut state = loaded();
-    state.ffmpeg = Ffmpeg::Missing("not installed".into());
+    state.player.ffmpeg = Ffmpeg::Missing("not installed".into());
     state.on_key(key(KeyCode::Down), Instant::now());
     state.on_key(key(KeyCode::Enter), Instant::now());
     state.on_engine(Event::NeedsFfmpeg { format: "HLS".into() });

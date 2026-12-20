@@ -84,25 +84,27 @@ This crate builds the `termamp` command.
 - `main.rs`: reads the command-line options, opens the audio output and the terminal, and starts the `App`.
 - `app.rs`: `App`, which runs everything (see [The main loop](#the-main-loop)).
 - `action.rs`: `Action`, everything a key or click can ask the app to do.
-- `player/view.rs`: the player's drawing components. `play_buttons` gets only whether the station is playing and whether there's a last station, plus the shared `Ui` and where to draw.
-- `shared.rs`: `Ui`, what drawing components share: the screen, the theme and the clickable areas. Its `button` and `primary_button` draw a button and record its `Action`.
+- `player/`: the player, in one folder:
+  - `state.rs`: `Player`, its part of the state: what's playing (`NowPlaying`, and how it's going, `Playback`), the volume, the equalizer's style and its moving bars, and whether ffmpeg is there. Its methods change only those. What needs other parts too is in `state/playback.rs`, which calls them: Next goes through the playlist, and a station that starts goes first in Recent.
+  - `view.rs`: the player's components, and which rows the player has (`player_rows`). Each component gets only what it needs, plus the shared `Ui` and where to draw. `song` gets the song playing, ffmpeg's state and whether the song is liked; `play_buttons` whether the station is playing and whether there's a last station.
+  - `bigtext.rs`: the station's name in big letters: a small pixel font, drawn in blocks (`▀ ▄ █`). A long name goes on two lines. The letters are a data file, `assets/letters.txt`.
+  - `equalizer.rs`: the equalizer's styles (thin bars, LED segments, off) and how its bars rise and fall, with the faint afterglow a falling bar leaves.
+- `shared.rs`: `Ui`, what drawing components share: the screen, the theme and the clickable areas. Its `button` and `primary_button` draw a button and record its `Action`. And text that has to fit: `truncate` cuts it with "…", `marquee` scrolls a long song title.
 - `state.rs`: `State`, everything the screen shows, and the `Command`s it returns. Its `update` does each `Action`. `Popup` is the one popup open, if any; a new popup replaces the old one. How input and events change the state is split by area in `state/`:
   - `view.rs`: the columns, the boxes and moving around them. While you search, the playlist's box shows the results instead (`column()` hands out the results for that box). Recent has a box of its own; when it isn't on screen (a narrow or short window), it goes back in the Library.
   - `keys.rs` and `mouse.rs`: which `Action` each key and click sends. While a popup is open (`State::modal`), keys and clicks go to it. The introduction opens once in each build: `app::build_stamp` names the build by when the program file was written, and the `intro` setting keeps the one whose introduction you closed. If another popup interrupts it, closing that popup returns to the app, not the introduction.
   - `done.rs`: what a background job brought back. It changes `State` and returns any saving or audio work as `Command`s.
   - `library.rs`: the playlist and liked songs, as you see them. Liked songs are the Played songs box with "liked only" ticked (`v`). (The code and the file `favorites.json` call the playlist "favorites", its old name.)
   - `search.rs`: searching, and the station list as it loads.
-  - `playback.rs`: playing; `n` and `p` (and the player's buttons, and ← → in the playlist), which go through the playlist wherever you are, like a radio's tuning buttons; the volume; ffmpeg.
+  - `playback.rs`: playing, where the player and the rest meet: `n` and `p` (and the player's buttons, and ← → in the playlist), which go through the playlist wherever you are, like a radio's tuning buttons; what the engine says; ffmpeg arriving.
 - `ui.rs`: draws the screen from the `State`: the layout, the header (a dot that pulses while the radio plays, how long the station has played or what's happening, and termamp's name in the middle) and what's under the pointer. The rest is split by screen area in `ui/`:
-  - `player.rs` and `playing.rs`: the top of the screen (the player, the search over the playlist, the globe), and what's playing in the player, row by row: the name and its tags at the top, the buttons at the bottom.
+  - `top.rs`: the top of the screen (the player, the search over the playlist, the globe), and the player's box. The box reads what its components need from `State` (the player, whether the station is in the playlist, whether the song is liked) and hands it to them, row by row: the name and its tags at the top, the buttons at the bottom.
   - `map.rs`: the globe's box: at the bottom, where the station is and the time there, and under a faint line the weather; the globe in the middle of what's left.
-  - `lists.rs`: the search box, the columns and the boxes. A box's title underlines the letter that jumps to it (Libr**a**ry, Pla**y**list, Recent stat**i**ons, Playe**d**, Mo**r**e like this). Text too long for its column is cut with "…" (`truncate` in `ui.rs`), so you can tell.
+  - `lists.rs`: the search box, the columns and the boxes. A box's title underlines the letter that jumps to it (Libr**a**ry, Pla**y**list, Recent stat**i**ons, Playe**d**, Mo**r**e like this). Text too long for its column is cut with "…" (`truncate` in `shared.rs`), so you can tell.
   - `hints.rs`: the keys at the bottom: the box you're in's, then `? help`, which always shows (the box's last keys make way); a dim `·` between them (`key_hints` draws the popups' and the player's key rows too).
   - `popups.rs`: the introduction, help, ffmpeg's popup, the menu that looks a song up, and the QR picker for your phone. Behind a popup the screen is drawn in faded colours (`Theme::faded`): a terminal can't make things see-through, so the colours go most of the way to the background's.
 - `browse.rs`: the Finder-style columns: what each list holds (the playlist, a genre, a country, search results) and how it's sorted.
 - `theme.rs`: colours and themes, and matching colours for terminals that only have 256. The built-in themes are TOML files in `crates/ui/assets/themes/`, read by the same code as your own: a theme's colours are laid over its base theme's, then checked.
-- `bigtext.rs`: the station's name in big letters: a small pixel font, drawn in blocks (`▀ ▄ █`). A long name goes on two lines. The letters are a data file, `assets/letters.txt`.
-- `equalizer.rs`: the equalizer's styles (thin bars, LED segments, off) and how its bars rise and fall, with the faint afterglow a falling bar leaves.
 - `globe.rs`: the globe: projecting places onto it, turning it smoothly, and where it's day or night. The coastlines are a data file, `assets/coastline.txt`.
 - `weather.rs`: the weather's little pictures under the globe, in braille dots. A picture moves for a few seconds when a station starts or the weather changes, then rests; the screen is drawn again only when its next frame is due.
 - `settings.rs`: what the app remembers between runs (theme, equalizer, volume, °C or °F…, and the build whose introduction you've seen).
@@ -197,7 +199,7 @@ Tests live at the bottom of the file they test, in a `#[cfg(test)] mod tests` bl
 ## Where to start
 
 - **Change what a key does:** `State::on_key` in `state/keys.rs`.
-- **Change how something looks:** the matching `draw_…` function in `ui/`, and the colours in `theme.rs`.
+- **Change how something looks:** the matching component (the player's are in `player/view.rs`) or `draw_…` function in `ui/`, and the colours in `theme.rs`.
 - **Add a theme:** a TOML file. Copy one from `crates/ui/assets/themes/` (`phosphor.toml` says what each colour is for). To build it in, add it to `BUILT_IN` in `theme.rs`, in the order `t` goes through them (the light one last). Classic is the one you start with (`default_index`); a theme file without a `base` starts from Phosphor, whose file sets every colour.
 - **Change what gets saved:** `crates/app/src/files.rs`.
 - **Change how a station plays:** `crates/audio/src/engine.rs`.

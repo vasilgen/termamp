@@ -35,7 +35,7 @@ impl State {
 
     /// Where the station playing is, exactly or roughly.
     pub fn playing_location(&self) -> Option<Location> {
-        let station = &self.now.as_ref()?.station;
+        let station = self.player.station()?;
         match &self.index {
             Some(index) => index.location(station),
             None => station.coordinates().map(|(latitude, longitude)| Location { latitude, longitude, exact: true }),
@@ -45,7 +45,7 @@ impl State {
     /// What to call where the station playing is: its town, when its coordinates are
     /// known and the town has been found; otherwise its region, if the directory has one.
     pub fn playing_place_name(&self) -> Option<String> {
-        let now = self.now.as_ref()?;
+        let now = self.player.now.as_ref()?;
         let town = self.playing_location().and_then(|place| self.places.town_at(place));
         town.or_else(|| now.station.region().map(str::to_string))
     }

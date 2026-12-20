@@ -25,6 +25,7 @@ pub enum Action {
     ToggleFavoritePlaying,
     ToggleFavoriteOn(StationRef),
     Like,
+    LikePlaying,
     Undo,
     MoveFavorite(isize),
     OpenSongMenu,

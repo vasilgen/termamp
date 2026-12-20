@@ -1,33 +1,11 @@
-//! The player's box, and how the top of the screen is laid out: which rows the player
-//! gets, and the playlist and the globe beside it. Before anything plays, a greeting.
+//! How the top of the screen is laid out: the player, and the playlist and the globe
+//! beside it. And the player's box, which hands each of its components (see
+//! `player::view`) its part of the state. Before anything plays, a greeting.
 
 use super::*;
-
-/// A row of the player.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Part {
-    /// The first row of the station's name.
-    Name,
-    /// The rest of its rows: room for two lines of big letters, or one. The same for every
-    /// station, so nothing moves.
-    NameMore,
-    /// `its · tags`, under the name. Where the station is goes on the right when there's
-    /// no globe.
-    Tags,
-    /// The equalizer.
-    Eq,
-    /// `♪ Song title`, and the format on the right.
-    Song,
-    /// Pause (or Play), Previous and Next, how long it has played; the volume, unless it
-    /// has a row of its own.
-    Controls,
-    /// The volume across the player, under the buttons: in a narrow window.
-    Volume,
-    /// Space between groups of rows.
-    Gap,
-    /// Space above and below everything, inside the border.
-    Pad,
-}
+use crate::player::view::{
+    Part, big_letters, big_name, controls, equalizer, name, place_room, player_rows, song, tags, volume_bar,
+};
 
 /// The top of the screen, under the header, planned from the window's size. A wide
 /// window has a main row of boxes: the player three sixths, the playlist two, the globe
@@ -78,7 +56,7 @@ impl Top {
             // The globe's box at its smallest: its borders, the globe and the caption.
             let map_least = 2 + MAP_ROWS_MIN + 2;
             let map = if lists && state.map_style != MapStyle::Off && height >= map_least { sixths(1) } else { 0 };
-            let rows = player_rows(state, player < PLAYER_NARROW, height - 2);
+            let rows = player_rows(&state.player, player < PLAYER_NARROW, height - 2);
             return Top { height, rows, widths: Some((player, map)), mine: 0, middle, lists };
         }
         // Stacked, 2/2/1 as in a wide window: two fifths for the player, two for the
@@ -92,67 +70,9 @@ impl Top {
         } else {
             room.saturating_sub(height) // the rest, with no lists under it
         };
-        let rows = player_rows(state, area.width < PLAYER_NARROW, height - 2);
+        let rows = player_rows(&state.player, area.width < PLAYER_NARROW, height - 2);
         Top { height, rows, widths: None, mine, middle: 0, lists }
     }
-}
-
-/// The player's rows, each with how much it matters: in a short window the least
-/// important make way, the padding first, then the song's second rows of room, the
-/// equalizer's fourth row, the song's first rows of room, then the big letters of the
-/// name. In a `narrow` window the volume has a row of its own, under the buttons. The
-/// name in big letters and its tags always count, playing or not, in big letters or
-/// not, so the rows under them stay where they are when a station starts.
-pub(super) fn player_parts(state: &State, narrow: bool) -> Vec<(Part, u8)> {
-    use Part::*;
-    let mut rows = vec![(Pad, 2), (Name, 20)];
-    rows.extend(std::iter::repeat_n((NameMore, 8), bigtext::LINE * bigtext::LINES - 1));
-    rows.extend([(Tags, 9), (Gap, 5)]);
-    // The equalizer keeps three rows before the song loses its room; its fourth goes
-    // early. Off, it keeps its place, so nothing moves, but all rows but one go early.
-    let off = state.eq_style == equalizer::Style::Off;
-    let eq: [u8; EQ_ROWS as usize] = if off { [10, 6, 6, 6] } else { [12, 11, 10, 6] };
-    rows.extend(eq.map(|matters| (Eq, matters)));
-    // The song, with room above and below it: two rows each when there's room.
-    rows.extend([(Gap, 4), (Gap, 7), (Song, 18), (Gap, 7), (Gap, 3), (Controls, 19)]);
-    if narrow {
-        // A row apart from the buttons; it goes before the equalizer, back beside them.
-        rows.extend([(Gap, 2), (Volume, 11)]);
-    }
-    rows.push((Pad, 1));
-    rows
-}
-
-/// The player's rows in `budget` rows. In a short window the least important make
-/// way; in a tall one the room left goes under the name, so the name sits at the top
-/// and the buttons at the bottom.
-pub(super) fn player_rows(state: &State, narrow: bool, budget: u16) -> Vec<Part> {
-    let budget = usize::from(budget);
-    let mut rows = player_parts(state, narrow);
-    while rows.len() > budget {
-        // The last of the least important.
-        let least = rows.iter().enumerate().rev().min_by_key(|(_, (_, matters))| *matters).map_or(0, |(i, _)| i);
-        rows.remove(least);
-    }
-    let mut rows: Vec<Part> = rows.into_iter().map(|(part, _)| part).collect();
-    // What isn't there leaves its rows spare: big letters need whole lines of rows, and
-    // before anything plays there's no name, and no tags.
-    let name = 1 + rows.iter().filter(|part| **part == Part::NameMore).count();
-    let keep = if state.now.is_some() { (name / bigtext::LINE * bigtext::LINE).saturating_sub(1) } else { 0 };
-    let mut more = 0;
-    rows.retain(|part| {
-        more += usize::from(*part == Part::NameMore);
-        *part != Part::NameMore || more <= keep
-    });
-    if state.now.is_none() {
-        rows.retain(|part| *part != Part::Tags);
-    }
-    // The name and its tags at the top, the buttons at the bottom; what's spare between.
-    let spare = budget - rows.len();
-    let top =
-        rows.iter().rposition(|part| matches!(part, Part::Name | Part::NameMore | Part::Tags)).map_or(0, |i| i + 1);
-    rows.splice(top..top, std::iter::repeat_n(Part::Gap, spare));
-    rows
 }
 
 /// The top of the screen: the player, the search over the playlist, and the globe in a
@@ -201,37 +121,57 @@ pub(super) fn draw_player(
     }
     let row_at = |i: usize| Rect { y: inner.y + i as u16, height: 1, ..inner }.intersection(inner);
 
-    // Before anything plays, the same rows welcome you: a greeting, the keys, and the
-    // station you played last.
-    let welcome = state.now.is_none();
+    // What the player shows from the rest of the state: whether the station is in the
+    // playlist and the song liked; before anything plays, the station played last.
+    let station = state.player.station();
+    let favorite = station.is_some_and(|station| state.is_favorite(&station.stationuuid));
+    let title = state.player.now.as_ref().and_then(|now| now.title.as_deref());
+    let liked = title.is_some_and(|title| state.is_liked(title));
+    let last = state.library.recent.first().map(|station| station.display_name().to_string());
+
     for (i, part) in rows.iter().enumerate() {
         let row = row_at(i);
-        match part {
-            Part::Name if welcome => draw_greeting(frame, row, state, t, with_place),
-            Part::Song if welcome => {
+        let now = state.player.now.as_ref();
+        match (part, now) {
+            // Before anything plays, the same rows welcome you: a greeting, the keys, and
+            // the station you played last.
+            (Part::Name, None) => draw_greeting(frame, row, state, t, with_place),
+            (Part::Song, None) => {
                 let keys = [("↑↓ ←→", "browse"), ("⏎", "play"), ("n p", "station"), ("/", "search"), ("?", "keys")];
                 let (line, spots) = key_hints(&keys, usize::from(row.width), "", t);
                 frame.render_widget(Paragraph::new(line), row);
                 clickable(&mut state.hits.keys, row, spots);
             }
-            Part::Name => {
+            (Part::Name, Some(now)) => {
                 let more = rows[i + 1..].iter().take_while(|part| **part == Part::NameMore).count();
                 // The name is right over the tags; a second line goes on top of it.
                 let last = row.y + more as u16;
-                match big_name(state, area.width, more + 1) {
+                let (station, stopped) = (now.station.display_name(), now.playback == Playback::Stopped);
+                let ui = &mut Ui::new(frame, &mut state.hits, t);
+                match big_letters(station, area.width, more + 1) {
                     Some(letters) => {
                         let height = letters.len() as u16;
                         let at = Rect { y: last + 1 - height, height, ..row };
-                        draw_big_name(frame, at.intersection(inner), state, t, letters);
+                        big_name(ui, at.intersection(inner), letters, stopped, favorite);
                     }
-                    None => draw_name(frame, Rect { y: last, ..row }, state, t),
+                    None => name(ui, Rect { y: last, ..row }, station, stopped, favorite),
                 }
             }
-            Part::Tags => draw_tags(frame, row, state, t, with_place),
-            Part::Song => draw_song(frame, row, state, t),
-            Part::Controls => draw_controls(frame, row, state, t, !rows.contains(&Part::Volume)),
-            Part::Volume => draw_volume(frame, row, state, t),
-            Part::NameMore | Part::Eq | Part::Gap | Part::Pad => {}
+            (Part::Tags, Some(now)) => {
+                let room = place_room(&now.station, row.width);
+                let place = with_place.then(|| place_line(state, t, room, Caption::All)).flatten();
+                tags(&mut Ui::new(frame, &mut state.hits, t), row, &now.station, place);
+            }
+            (Part::Song, Some(now)) => {
+                song(&mut Ui::new(frame, &mut state.hits, t), row, now, &state.player.ffmpeg, liked)
+            }
+            (Part::Controls, _) => {
+                let playing = now.map(|now| now.playback.is_active());
+                let volume = (!rows.contains(&Part::Volume)).then_some(state.player.volume);
+                controls(&mut Ui::new(frame, &mut state.hits, t), row, playing, last.as_deref(), volume);
+            }
+            (Part::Volume, _) => volume_bar(&mut Ui::new(frame, &mut state.hits, t), row, state.player.volume),
+            (Part::Tags | Part::NameMore | Part::Eq | Part::Gap | Part::Pad, _) => {}
         }
     }
 
@@ -249,16 +189,10 @@ pub(super) fn draw_player(
     let Some(eq_first) = rows.iter().position(|part| *part == Part::Eq) else { return };
     let eq_rows = rows.iter().filter(|part| **part == Part::Eq).count() as u16;
     let eq_area = Rect { y: inner.y + eq_first as u16, height: eq_rows, ..inner }.intersection(inner);
-    state.hits.equalizer = match state.eq_style {
-        equalizer::Style::Bar => draw_bars(frame, eq_area, state, t, false),
-        equalizer::Style::Led => draw_bars(frame, eq_area, state, t, true),
-        equalizer::Style::Off => {
-            let note = Line::from(vec!["equalizer off · ".fg(t.dim), "e".fg(t.accent), " or click to show".fg(t.dim)]);
-            let middle = Rect { y: eq_area.y + eq_rows.saturating_sub(1) / 2, height: 1, ..eq_area };
-            frame.render_widget(Paragraph::new(note), middle.intersection(eq_area));
-            eq_area
-        }
-    };
+    let ui = &mut Ui::new(frame, &mut state.hits, t);
+    if let Some(bars) = equalizer(ui, eq_area, state.player.eq_style, &state.player.meter) {
+        state.player.eq_bars = bars;
+    }
 }
 
 /// `Good evening   pick a station to start`. With `with_place` (there's no map), your

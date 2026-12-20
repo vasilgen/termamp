@@ -1,7 +1,8 @@
 # termamp: notes for Claude
 
 Read this, then PLAN.md (the plan, kept short), then the README and DOCS.md.
-ELM-ARCHITECTURE.md is the plan the interface was rewritten from, kept for the record.
+ELM-ARCHITECTURE.md is the plan the interface is being rewritten from (PLAN.md, item 1,
+says how far it is).
 
 ## How we work
 

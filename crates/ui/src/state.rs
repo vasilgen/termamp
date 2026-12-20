@@ -22,8 +22,8 @@ use termamp_core::weather::Units;
 
 use crate::action::Action;
 use crate::browse::{Column, Context, Section, Sort, Source};
-use crate::equalizer::{self, Meter};
 use crate::globe::{MapStyle, Turn};
+use crate::player::state::{Ffmpeg, Player, VOLUME_STEP};
 use crate::settings::Settings;
 use crate::theme::{Depth, Palette, Theme, default_index};
 use crate::weather::{Picture, Showing};
@@ -58,7 +58,6 @@ pub enum Pane {
 }
 /// The most stations the QR code takes: the phone's player shows five.
 pub const SHARE_MOST: usize = 5;
-const VOLUME_STEP: f32 = 0.05;
 const MESSAGE_FOR: Duration = Duration::from_secs(5);
 const PAGE: usize = 10;
 const DOUBLE_CLICK: Duration = Duration::from_millis(400);
@@ -82,61 +81,6 @@ pub enum Command {
     /// The cache of town names changed.
     SaveTowns,
     Quit,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Playback {
-    Connecting,
-    Playing,
-    Buffering,
-    Reconnecting { attempt: usize, of: usize },
-    Stopped,
-    Failed(String),
-}
-
-impl Playback {
-    pub fn is_active(&self) -> bool {
-        matches!(self, Self::Connecting | Self::Playing | Self::Buffering | Self::Reconnecting { .. })
-    }
-}
-
-pub struct NowPlaying {
-    pub station: StationRef,
-    pub playback: Playback,
-    pub title: Option<String>,
-    /// When the title last changed: long titles scroll, starting from the beginning.
-    pub title_since: Instant,
-    pub format: Option<String>,
-    pub muffled: bool,
-    /// When the sound started, and when it stopped (paused, ended or failed): how long
-    /// it has played, like a classic player's display.
-    pub started: Option<Instant>,
-    pub paused: Option<Instant>,
-}
-
-impl NowPlaying {
-    /// How long it has played: from when the sound started to now, or to when it
-    /// stopped. None until the sound starts.
-    pub fn elapsed(&self, now: Instant) -> Option<Duration> {
-        let started = self.started?;
-        Some(self.paused.unwrap_or(now).saturating_duration_since(started))
-    }
-
-    fn stop_the_clock(&mut self) {
-        if self.started.is_some() && self.paused.is_none() {
-            self.paused = Some(Instant::now());
-        }
-    }
-}
-
-/// Whether ffmpeg is there for the stations that need it.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Ffmpeg {
-    Ready,
-    /// Being downloaded: how far, in percent.
-    Downloading(u8),
-    /// Not there, and why: not installed, or the download failed.
-    Missing(String),
 }
 
 /// The box that says a station needs ffmpeg. It plays when ffmpeg is ready.
@@ -273,9 +217,8 @@ pub struct State {
     pub loading: bool,
     pub list_error: Option<String>,
 
-    pub now: Option<NowPlaying>,
-    pub volume: f32,
-    pub ffmpeg: Ffmpeg,
+    /// What's playing, the volume, the equalizer and ffmpeg.
+    pub player: Player,
     /// The popup on screen, if any: the introduction, help, a song menu, the QR picker
     /// or ffmpeg's.
     pub popup: Option<Popup>,
@@ -287,10 +230,6 @@ pub struct State {
     themes: Vec<Palette>,
     theme_index: usize,
     depth: Depth,
-    pub eq_style: equalizer::Style,
-    pub meter: Meter,
-    /// How many bars the equalizer has room for, as last drawn.
-    pub eq_bars: usize,
     pub map_style: MapStyle,
     /// °C or °F, if you've chosen in the app (see [`State::units`]).
     pub units: Option<Units>,
@@ -340,9 +279,7 @@ impl State {
             pending_query: String::new(),
             loading: false,
             list_error: None,
-            now: None,
-            volume,
-            ffmpeg: if ffmpeg_found { Ffmpeg::Ready } else { Ffmpeg::Missing("not installed".into()) },
+            player: Player::new(volume, ffmpeg_found),
             popup: None,
             message: None,
             clock: Instant::now(),
@@ -350,9 +287,6 @@ impl State {
             themes: Palette::builtin(),
             theme_index: default_index(&Palette::builtin()),
             depth: Depth::TrueColor,
-            eq_style: equalizer::Style::default(),
-            meter: Meter::default(),
-            eq_bars: 20,
             weather: None,
             map_style: MapStyle::default(),
             units: None,
@@ -389,7 +323,7 @@ impl State {
             Action::PlayFavorite(number) => self.play_favorite(number),
             Action::Next => self.step(1),
             Action::Previous => self.step(-1),
-            Action::ChangeVolume(by) => self.change_volume(by),
+            Action::ChangeVolume(by) => self.player.change_volume(by),
             Action::ToggleFavorite => match self.target_station() {
                 Some(station) => self.toggle_favorite(station),
                 None => {
@@ -398,16 +332,26 @@ impl State {
                 }
             },
             Action::ToggleFavoritePlaying => {
-                let station = self.now.as_ref().map(|now| now.station.clone());
+                let station = self.player.station().cloned();
                 station.map(|station| self.toggle_favorite(station)).unwrap_or_default()
             }
             Action::ToggleFavoriteOn(station) => self.toggle_favorite(station),
-            Action::Like => self.toggle_like(),
+            // `L`: the song under the cursor (in Liked songs or the songs played), or
+            // else the one playing.
+            Action::Like => {
+                let song = self.selected_song().cloned().or_else(|| self.song_on_air());
+                self.toggle_like(song)
+            }
+            // The heart beside the song playing: that song, wherever the cursor is.
+            Action::LikePlaying => {
+                let song = self.song_on_air();
+                self.toggle_like(song)
+            }
             Action::Undo => self.undo_remove(),
             Action::MoveFavorite(by) => self.move_favorite(by),
             Action::OpenSongMenu => self.open_song_menu(),
             Action::OpenPlayingSong => {
-                self.popup = self.song_playing().map(|title| Popup::SongMenu(title.to_string()));
+                self.popup = self.player.song().map(|title| Popup::SongMenu(title.to_string()));
                 Vec::new()
             }
             Action::LookupSong(service) => {
@@ -456,7 +400,7 @@ impl State {
                 self.text_changed(now)
             }
             Action::SearchTag(number) => {
-                let tag = self.now.as_ref().and_then(|now| now.station.tag_list().nth(number));
+                let tag = self.player.station().and_then(|station| station.tag_list().nth(number));
                 tag.map(|tag| self.search_tag(&tag)).unwrap_or_default()
             }
             Action::CycleSort => {
@@ -511,7 +455,7 @@ impl State {
                 self.popup = None;
                 if seen { vec![Command::SaveSettings] } else { Vec::new() }
             }
-            Action::RetryFfmpeg => self.get_ffmpeg(),
+            Action::RetryFfmpeg => self.player.get_ffmpeg(),
             Action::Quit => vec![Command::Quit],
         }
     }
@@ -526,13 +470,13 @@ impl State {
             .and_then(|name| self.themes.iter().position(|p| p.name.eq_ignore_ascii_case(name)))
             .unwrap_or_else(|| default_index(&self.themes));
         self.theme = Theme::new(&self.themes[self.theme_index], depth);
-        self.eq_style = settings.equalizer;
+        self.player.eq_style = settings.equalizer;
         self.map_style = settings.map;
         self.units = settings.units;
         self.best_streams = settings.best_streams;
         self.popup = (settings.intro.as_deref() != Some(self.build.as_str())).then_some(Popup::Intro);
         if let Some(volume) = settings.volume {
-            self.volume = volume.clamp(0.0, 1.0);
+            self.player.volume = volume.clamp(0.0, 1.0);
         }
     }
 
@@ -545,8 +489,8 @@ impl State {
     pub fn settings(&self) -> Settings {
         Settings {
             theme: Some(self.theme.name.clone()),
-            equalizer: self.eq_style,
-            volume: Some(self.volume),
+            equalizer: self.player.eq_style,
+            volume: Some(self.player.volume),
             best_streams: self.best_streams,
             map: self.map_style,
             units: self.units,
@@ -604,7 +548,7 @@ impl State {
             commands.push(Command::Run(Job::Search { query: String::new(), generation: self.generation }));
         }
         commands.extend(self.places.locate().map(Command::Run));
-        commands.extend(self.get_ffmpeg());
+        commands.extend(self.player.get_ffmpeg());
         commands
     }
 }

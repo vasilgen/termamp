@@ -10,27 +10,25 @@ One item at a time, each tried in the app before the next.
 
 ### 1. The interface, rewritten
 
-The interface was rewritten in one go, once the play buttons had shown the style. So it's easy to follow: the Elm architecture, which is Redux's pattern, and components like React's, with no libraries. Explained in DOCS.md, "The Elm architecture". The app looks and works as before: the 88 tests of the state and the screen pass (84 as before, four new). A review of the new code against the old found five differences, all now fixed with a test each: the layout was planned with the app frame's columns counted in; the pointer's highlight was drawn before the new scroll position was known; the globe no longer fell back to your city for a station with no place; the globe and its picture moved while their box was hidden; the equalizer's bar count was reset while it was off.
+The interface is being rewritten to the Elm architecture, which is Redux's pattern, with components like React's and no libraries; the plan is `ELM-ARCHITECTURE.md`. One part at a time: after each, the app looks and works as before, and all the tests pass.
 
 First, across the whole app:
 
 - [x] **One popup:** one field for the five of them. A new popup replaces the old one; none waits underneath.
-- [x] **Actions:** keys and clicks send named actions, and one `update` does them. Implemented in `action.rs`, `State::update`, and buttons that store `Action`s; background results moved to `State::on_done`. Position-specific list and volume clicks stay special.
+- [x] **Actions:** keys and clicks send named actions, and one `update` does them. Implemented in `action.rs`, `State::update`, and buttons that store `Action`s; background results moved to `State::on_done`. Position-specific list and volume clicks stay special. The heart beside the song playing has its own action (`LikePlaying`), so it likes that song wherever the cursor is; `L` likes the song under the cursor.
 
 Then one part of the screen at a time. For each: its state in one place, its drawing as components (small functions that get only what they need, with `ui.button(area, label, action)` and the like), and its files in one folder.
 
-- [x] **The player:** the play buttons first, to judge the style; then the rest of it, the volume and the equalizer. `Player` is in `player/state.rs`; the components are in `player/view.rs`.
-- [x] **The search.** `Search` is in `search/state.rs`; the box is in `search/view.rs`.
-- [x] **The globe and the weather.** `Globe` is in `globe/state.rs`; the box is in `globe/view.rs`. The globe's turning and the weather's picture moved from drawing to `on_tick`. `Spot` (where the globe faces, with the time and the weather there) is what the globe's and the player's components get.
-- [x] **The popups:** the introduction, the help, the song menu, the QR picker, ffmpeg's. Each has a file in `popups/`, with its logic.
-- [x] **The header and the hints,** and the look (the theme and the other settings). `Look` is in `look.rs`; the header and the hints are in `view.rs`.
-- [x] **The lists,** last: the hardest, as they show what's in the other parts. `Lists` is in `lists/state.rs`; the playlist and songs are in `lists/library.rs`; the drawing is in `lists/view.rs`. `Marks` is what a list's rows need to know about the rest.
+- [x] **The player:** the play buttons first, to judge the style; then the rest of it. `Player` (what's playing, the volume, the equalizer, ffmpeg) is in `player/state.rs`; the components are in `player/view.rs`, with the player's rows (`player_rows`); `equalizer.rs` and `bigtext.rs` moved to `player/`. As built: the player's box, which reads `State` and hands each component its part, stays with the layout in `ui/top.rs`, as it reads the playlist, the liked songs and where the station is too. The equalizer's double-click memory stays in `State`, beside the lists'. `truncate`, `marquee` and `panel_padding` moved to `shared.rs`. `ui` went from 5,007 lines to 5,049.
+- [ ] **The search.** `Search` in `search/state.rs`; the box in `search/view.rs`.
+- [ ] **The globe and the weather.** `Globe` in `globe/state.rs`; the box in `globe/view.rs`. The globe's turning and the weather's picture move from drawing to `on_tick`. `Spot` (where the globe faces, with the time and the weather there) is what the globe's and the player's components get, instead of all of `State` (`place_line` today).
+- [ ] **The popups:** the introduction, the help, the song menu, the QR picker, ffmpeg's. Each a file in `popups/`, with its logic.
+- [ ] **The header and the hints,** and the look (the theme and the other settings). `Look` in `look.rs`; the header and the hints in `view.rs`.
+- [ ] **The lists,** last: the hardest, as they show what's in the other parts. `Lists` in `lists/state.rs`; the drawing in `lists/view.rs`.
 
 To finish:
 
-- [x] **Drawing only reads:** it can't change `State`. Drawing returns what it noted (`Drawn`: where things are to click, how far the lists are scrolled, how many bars fit), and `State::on_drawn` keeps it. The explanations moved to DOCS.md. The line counts: `ui` 5,356 of 2,500 (5,009 before this piece); the budgets are item 4's.
-
-As built, beside the plan in `ELM-ARCHITECTURE.md`: `State` has 20 fields, not 16; `lists/` has a fourth file, `library.rs`; `look.rs` is at the top. That file is kept as the record of the plan, with a line at the top saying where the explanations went.
+- [ ] **Drawing only reads:** it can't change `State`. Drawing returns what it noted (where things are to click, how far the lists are scrolled, how many bars fit), and `State` keeps it. The explanations move from `ELM-ARCHITECTURE.md` to DOCS.md.
 
 Left out: ratatui-kit and reratui (as much code, many new packages, async), iocraft (replaces ratatui), tui-realm, React itself.
 
@@ -78,7 +76,7 @@ After the polish, before the installs: the whole code read again, to make it bet
 
 - [ ] **Better:** bugs, unclear code, needless work (the CPU and memory while playing, at the start, while the station list loads). One issue found: every start asks radio-browser for Top stations, though the saved list has them.
 - [ ] **Less code of our own:** ready crates where they replace code we wrote, and ratatui's own widgets where they'd do. To check, for example: the base64 in `share.rs` (`base64`), the wrapping in the popups (`textwrap`), the scroll bars (ratatui's `Scrollbar`), the search line (`tui-input`). A crate earns its place when it removes clearly more than it adds, keeps the program under 15 MB, and has a licence that fits MIT. **Done:** the copying from term.fm is gone; the letters and the short country names are data files; `icy.rs` is half as long. **Left out:** the `icy-metadata` crate (it loses accented titles from older stations, and holds the sound back on slow streams). **Kept:** searching online until the first download is done, as it's all a new user has to play.
-- [ ] **The budgets:** the line counts nearer their budgets: `ui` 4,862 of 2,500; `core` and `audio` a little over, or the budgets set to what's right.
+- [ ] **The budgets:** the line counts nearer their budgets: `ui` 5,049 of 2,500; `core` and `audio` a little over, or the budgets set to what's right.
 - [ ] **Tools:** `cargo machete` (crates we don't use), `cargo bloat` (what makes the program big), `cargo deny` (licences and security advisories; it helps with the licence notices too), clippy's stricter lints.
 
 ### 5. Open source
@@ -129,6 +127,5 @@ No signing: none of these is a browser download.
 
 ## Done
 
-- The interface rewrite (item 1): one popup, actions, the state in parts, a folder for each feature, components that get only what they need, and drawing that only reads.
 - The README and this plan; Effects A and the ssh idea dropped; the sharing feature decided.
 - The app as it is: about 60,000 stations, with a local copy of the directory; columns by genre and country; instant search; My stations, with `n`, `p` and `1`–`9`; Recent, Played songs and likes, More like this; the player with the name in big letters, an equalizer (peaks, afterglow) and a globe with the town, time and weather; the QR code to the phone; the mouse everywhere; six themes and your own; any window size; an introduction; ffmpeg when needed. The site: the home page and the phone player. Four crates, `core`, `audio`, `app` and `ui`.

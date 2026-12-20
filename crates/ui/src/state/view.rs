@@ -59,55 +59,34 @@ impl State {
 
     /// The station `f` acts on: the selected one, or the one playing.
     pub fn target_station(&self) -> Option<StationRef> {
-        self.selected_station().cloned().or_else(|| self.now.as_ref().map(|now| now.station.clone()))
+        self.selected_station().or(self.player.station()).cloned()
     }
 
     pub fn is_favorite(&self, uuid: &str) -> bool {
         self.library.is_favorite(uuid)
     }
 
-    /// True if this station is playing (or connecting).
     /// Which streams the lists show. Without ffmpeg, the best one that plays without it.
     pub fn streams(&self) -> Streams {
-        match (self.best_streams, self.ffmpeg == Ffmpeg::Ready) {
+        match (self.best_streams, self.player.ffmpeg == Ffmpeg::Ready) {
             (false, _) => Streams::All,
             (true, true) => Streams::Best,
             (true, false) => Streams::BestWithoutFfmpeg,
         }
     }
 
-    pub fn is_playing(&self, uuid: &str) -> bool {
-        self.now.as_ref().is_some_and(|now| now.playback.is_active() && now.station.stationuuid == uuid)
-    }
-
     /// True while something on screen moves, so the app keeps redrawing.
     pub fn is_animating(&self) -> bool {
         self.loading
             || self.message.is_some()
-            || self.now.as_ref().is_some_and(|now| now.playback == Playback::Playing)
-            || !self.meter.is_still()
+            || self.player.is_moving()
             || matches!(
                 self.index_status,
                 IndexStatus::Loading | IndexStatus::Downloading(_) | IndexStatus::Refreshing(_)
             )
-            || self.now.as_ref().is_some_and(|now| {
-                matches!(now.playback, Playback::Connecting | Playback::Buffering | Playback::Reconnecting { .. })
-            })
             || self.globe.is_some_and(|globe| globe.is_turning(Instant::now()))
             // The weather's picture is due its next frame.
             || (self.hits.weather.is_some() && self.hits.weather != self.weather.as_ref().and_then(Showing::picture))
-    }
-
-    /// True when the equalizer needs fresh levels: it's on, and music plays or the
-    /// bars are still falling.
-    pub fn wants_spectrum(&self) -> bool {
-        self.eq_style != equalizer::Style::Off
-            && (self.now.as_ref().is_some_and(|now| now.playback.is_active()) || !self.meter.is_still())
-    }
-
-    /// New equalizer levels (`None`: no sound), `dt` seconds after the last ones.
-    pub fn on_spectrum(&mut self, levels: Option<&[f32]>, dt: f32) {
-        self.meter.feed(levels, dt);
     }
 
     /// Why columns that need the station list are empty.
@@ -135,7 +114,7 @@ impl State {
             recent: &self.library.recent,
             liked: &self.library.liked,
             played: &self.library.played,
-            playing: self.now.as_ref().map(|now| &now.station),
+            playing: self.player.station(),
             api_top: &self.api_top,
             sort: self.sort,
             streams: self.streams(),

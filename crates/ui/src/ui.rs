@@ -54,38 +54,31 @@ use termamp_app::config::Clock;
 use termamp_app::files::Song;
 use termamp_app::jobs::Service;
 use termamp_core::index::{StationRef, Streams, match_positions};
-use termamp_core::station::{LOSSLESS, Station};
+use termamp_core::station::Station;
 use termamp_core::weather::clock;
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 
-use crate::action::Action;
-use crate::bigtext;
 use crate::browse::{Column, Entries, MenuItem, Section, Sort, Source};
-use crate::equalizer;
 use crate::globe::{self, MapStyle, Turn, View};
-use crate::state::{
-    Ffmpeg, IndexStatus, MINE, NowPlaying, PLAYED, Pane, Playback, Popup, RECENT, SHARE_MOST, SIMILAR, State, thousands,
-};
+use crate::player::state::{Ffmpeg, Playback};
+use crate::shared::{Ui, panel_padding, truncate};
+use crate::state::{IndexStatus, MINE, PLAYED, Pane, Popup, RECENT, SHARE_MOST, SIMILAR, State, thousands};
 use crate::theme::Theme;
 use crate::weather::Showing;
 
 mod hints;
 mod lists;
 mod map;
-mod player;
-mod playing;
 mod popups;
+mod top;
 
 use hints::*;
 use lists::*;
 use map::*;
-use player::*;
-use playing::*;
 use popups::*;
+use top::*;
 
 const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-/// Eighths of a cell, empty to full: bars and the volume wedge.
-const BLOCKS: [&str; 9] = [" ", "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"];
 /// The screen is six columns wide: at the top the player takes four and the map two;
 /// in the lists the Library takes two and the rest four (a list of genres or countries
 /// two, its stations the rest).
@@ -119,24 +112,12 @@ const TOP_ROW_FROM: u16 = 120;
 const PLAYER_NARROW: u16 = 52;
 /// The globe's rows at the least: the blank row at the bottom of its box makes way first.
 const MAP_ROWS_MIN: u16 = 6;
-/// The volume bar's cells (each 5%), and the fewest it's drawn with.
-const VOLUME_BAR: u16 = 20;
-const VOLUME_MIN: u16 = 8;
-/// `▐ ❚❚ Pause ▌`, a column, ` ‹‹ ` and ` ›› `.
-const BUTTONS_WIDTH: u16 = 12 + 1 + 4 + 4;
 /// The lists keep at least this many rows (borders included).
 const LISTS_KEEP: u16 = 8;
 /// From this many rows a wide window has a middle row (Recent, Played, More like this),
 /// as tall as the main row. In a shorter window it's left out, and the main row and the
 /// lists share the window evenly.
 const MIDDLE_FROM: u16 = 36;
-/// The equalizer, across the player's width, this tall in every style.
-const EQ_ROWS: u16 = 4;
-const EQ_MAX_BARS: usize = 128;
-/// Song titles too long for the panel scroll by, after a pause.
-const MARQUEE_SPEED: f64 = 5.0;
-const MARQUEE_PAUSE: Duration = Duration::from_millis(1500);
-const MARQUEE_GAP: &str = "     ";
 /// The dot in the header pulses while the radio plays: a breath this many seconds long,
 /// fading this far towards the page.
 const PULSE: f32 = 2.0;
@@ -276,59 +257,6 @@ fn split_row(frame: &mut Frame, area: Rect, left: Line<'static>, right: Line<'st
     frame.render_widget(Paragraph::new(right), right_area);
 }
 
-/// Cuts a line to `width` columns, ending in "…" if anything was cut.
-fn truncate(line: Line<'static>, width: usize) -> Line<'static> {
-    if line.width() <= width {
-        return line;
-    }
-    let budget = width.saturating_sub(1);
-    let mut used = 0;
-    let mut spans = Vec::new();
-    for span in line.spans {
-        let span_width = span.width();
-        if used + span_width <= budget {
-            used += span_width;
-            spans.push(span);
-            continue;
-        }
-        let mut text = String::new();
-        for ch in span.content.chars() {
-            let ch_width = ch.width().unwrap_or(0);
-            if used + ch_width > budget {
-                break;
-            }
-            used += ch_width;
-            text.push(ch);
-        }
-        spans.push(Span::styled(text, span.style));
-        spans.push(Span::styled("…", span.style));
-        break;
-    }
-    Line::from(spans)
-}
-
-/// The part of `text` to show in `width` columns: all of it if it fits, otherwise a
-/// window that scrolls along `elapsed` after the title appeared, round and round.
-fn marquee(text: &str, width: usize, elapsed: Duration) -> (String, usize) {
-    if text.width() <= width {
-        return (text.to_string(), 0);
-    }
-    let chars: Vec<char> = text.chars().chain(MARQUEE_GAP.chars()).collect();
-    let moved = elapsed.saturating_sub(MARQUEE_PAUSE).as_secs_f64() * MARQUEE_SPEED;
-    let start = moved as usize % chars.len();
-    let mut out = String::new();
-    let mut used = 0;
-    for &ch in chars.iter().cycle().skip(start) {
-        let ch_width = ch.width().unwrap_or(0);
-        if used + ch_width > width {
-            break;
-        }
-        used += ch_width;
-        out.push(ch);
-    }
-    (out, start)
-}
-
 /// The app's name on the left; your clock on the right.
 /// termamp's name in the middle. On the left the dot, pulsing slowly while the radio
 /// plays like a light on air, and how long the station has played or what's happening;
@@ -340,7 +268,7 @@ fn draw_header(frame: &mut Frame, area: Rect, state: &State, t: &Theme) {
     let name_area = Rect { x: area.x + (area.width - width) / 2, width, ..area };
     frame.render_widget(Paragraph::new(name), name_area);
 
-    let dot = match &state.now {
+    let dot = match &state.player.now {
         Some(now) if now.playback == Playback::Playing => {
             let seconds = now.started.map_or(0.0, |started| started.elapsed().as_secs_f32());
             t.accent_toward_page((1.0 - (seconds * TAU / PULSE).cos()) / 2.0 * PULSE_DEPTH)
@@ -375,6 +303,31 @@ fn draw_header(frame: &mut Frame, area: Rect, state: &State, t: &Theme) {
     );
 }
 
+/// In the header, after the dot: how long it has played (dim while paused: the
+/// button says Play), or what's happening, like a classic player's display.
+fn status(state: &State, t: &Theme) -> Line<'static> {
+    let Some(now) = &state.player.now else { return Line::default() };
+    let busy = |what: String| Line::from(vec![spinner(state).fg(t.accent), format!(" {what}").fg(t.dim)]);
+    match &now.playback {
+        Playback::Connecting => busy("connecting".into()),
+        Playback::Buffering => busy("buffering".into()),
+        Playback::Reconnecting { attempt, of } => busy(format!("retry {attempt}/{of}")),
+        Playback::Failed(error) => Line::from(vec!["✗ ".fg(t.error), error.clone().fg(t.error)]),
+        Playback::Playing | Playback::Stopped => {
+            let Some(elapsed) = now.elapsed(Instant::now()) else { return Line::default() };
+            let time = elapsed_label(elapsed);
+            Line::from(if now.playback == Playback::Playing { time.fg(t.text).bold() } else { time.fg(t.dim) })
+        }
+    }
+}
+
+/// `01:51`, or `1:02:33` after an hour.
+fn elapsed_label(elapsed: Duration) -> String {
+    let seconds = elapsed.as_secs();
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if hours > 0 { format!("{hours}:{minutes:02}:{seconds:02}") } else { format!("{minutes:02}:{seconds:02}") }
+}
+
 /// `66,964 stations · ffmpeg ✓ · 09:45`: the station count (or the list loading, or
 /// failing), ffmpeg, your clock. The weather is under the globe. In at most `room`
 /// columns: the least important parts make way first, and the clock always stays.
@@ -395,7 +348,7 @@ fn status_line(state: &State, t: &Theme, room: usize) -> Line<'static> {
         }
         IndexStatus::Failed(_) => parts.push((3, vec!["station list unavailable".fg(t.warn)])),
     }
-    parts.push(match &state.ffmpeg {
+    parts.push(match &state.player.ffmpeg {
         Ffmpeg::Ready => (1, vec!["ffmpeg ✓".fg(t.dim)]),
         Ffmpeg::Downloading(percent) => (1, vec![format!("ffmpeg ↓ {percent}%").fg(t.dim)]),
         Ffmpeg::Missing(_) => (2, vec!["ffmpeg ✗".fg(t.warn)]),

@@ -2,9 +2,7 @@
 
 mod action;
 mod app;
-mod bigtext;
 mod browse;
-mod equalizer;
 mod globe;
 mod player;
 mod settings;

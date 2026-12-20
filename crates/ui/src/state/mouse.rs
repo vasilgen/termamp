@@ -137,8 +137,7 @@ impl State {
         if self.hits.volume.contains(at) {
             // The wedge has one step per cell: the cell clicked is the new top.
             let cells = f32::from(self.hits.volume.width.max(1));
-            self.volume = f32::from(at.x - self.hits.volume.x + 1) / cells;
-            return vec![Command::SetVolume(self.volume), Command::SaveSettings];
+            return self.player.set_volume(f32::from(at.x - self.hits.volume.x + 1) / cells);
         }
         if self.hits.equalizer.contains(at) {
             // The next style, off too, as e does; off, a click on its place brings it
@@ -147,8 +146,8 @@ impl State {
                 return Vec::new();
             }
             self.last_eq_click = Some(now);
-            self.eq_style = self.eq_style.next();
-            self.say(format!("Equalizer: {}. Click it or press e to change.", self.eq_style.label()));
+            self.player.eq_style = self.player.eq_style.next();
+            self.say(format!("Equalizer: {}. Click it or press e to change.", self.player.eq_style.label()));
             return vec![Command::SaveSettings];
         }
         if let Some(action) = self.hits.button_at(at) {
@@ -187,7 +186,7 @@ impl State {
         }
         match station {
             Some(station) if at.x == area.x => self.update(Action::ToggleFavoriteOn(station)),
-            Some(station) if (was_current || double) && !self.is_playing(&station.stationuuid) => {
+            Some(station) if (was_current || double) && !self.player.is_playing(&station.stationuuid) => {
                 self.update(Action::Play(station))
             }
             None if double => self.update(Action::GoRight),
