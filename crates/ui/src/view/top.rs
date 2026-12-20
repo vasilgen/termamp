@@ -97,7 +97,9 @@ pub(super) fn draw_top(ui: &mut Ui, area: Rect, below: Rect, state: &State, top:
     draw_search_and_mine(ui, mine, state, search_rows);
     if map > 0 {
         let spot = state.spot();
-        let view = (state.look.map_style != MapStyle::Off).then(|| state.globe_view(Instant::now()));
+        // Under a popup, in dots: they fade with the rest.
+        let painted = state.globe.painted.as_ref().filter(|_| !state.modal());
+        let view = (state.look.map_style != MapStyle::Off).then(|| (state.globe_view(Instant::now()), painted));
         let picture = state.globe.weather.as_ref().and_then(Showing::picture);
         map_box(ui, map_area, &spot, view, picture, state.twinkle(), state.config.weather);
     }

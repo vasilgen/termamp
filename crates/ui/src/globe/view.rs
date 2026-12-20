@@ -9,7 +9,9 @@ use ratatui::symbols::Marker;
 use ratatui::text::Line;
 use ratatui::widgets::canvas::{Canvas, Circle, Line as CanvasLine, Points};
 
-use super::state::{Spot, Twinkle};
+use ratatui_image::Image;
+
+use super::state::{Painted, Spot, Twinkle};
 use super::weather::Picture;
 use super::{View, coastline, is_day, project};
 use crate::shared::{Ui, framed, sides};
@@ -97,15 +99,15 @@ fn weather_lines(weather: &str, picture: Option<Picture>, t: &Theme, room: usize
 }
 
 /// The globe's box: at the bottom, where the station is and the time there, and under a
-/// faint line the weather (`with_weather`) and its `picture`; the globe, facing `view`
-/// (None: the globe is off, the box empty), in the middle of what's left; at night
-/// there, stars around it, one of which may `twinkle`. A click on the weather switches
-/// °C and °F.
+/// faint line the weather (`with_weather`) and its `picture`; the globe, facing `view`,
+/// in the middle of what's left, in pixels if it's `painted` the size it fits (None:
+/// the globe is off, the box empty); at night there, stars around it, one of which may
+/// `twinkle`. A click on the weather switches °C and °F.
 pub fn map_box(
     ui: &mut Ui,
     area: Rect,
     spot: &Spot,
-    view: Option<View>,
+    globe_view: Option<(View, Option<&Painted>)>,
     picture: Option<Picture>,
     twinkle: Option<Twinkle>,
     with_weather: bool,
@@ -115,7 +117,7 @@ pub fn map_box(
     let inner = block.inner(area);
     ui.frame.render_widget(block, area);
     let aspect = GLOBE_ASPECT;
-    let Some(view) = view.filter(|_| inner.height >= 2) else { return };
+    let Some((view, painted)) = globe_view.filter(|_| inner.height >= 2) else { return };
     // From the bottom up: a blank row when the globe has one to spare, the weather's two
     // rows, the line, the time, the place, and at least a blank row under the globe. The
     // rows are kept while the weather's on its way, so nothing moves.
@@ -137,7 +139,13 @@ pub fn map_box(
         height: rows,
     };
     ui.hits.map = map;
-    globe(ui, map, view, spot);
+    match painted.filter(|painted| painted.shows.cells == (map.width, map.height)) {
+        Some(painted) => {
+            ui.frame.render_widget(Image::new(&painted.picture), map);
+            ui.hits.sphere = Some(painted.shows.clone());
+        }
+        None => globe(ui, map, view, spot),
+    }
     if spot.night {
         // Over the globe, beside it and under it, a column in from the box's sides, and a
         // row clear of the caption.

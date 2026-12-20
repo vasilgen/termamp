@@ -3,6 +3,7 @@
 //! and where the station is) is in [`state`], its box in [`view`], and the weather's
 //! pictures in [`weather`].
 
+pub(crate) mod sphere;
 pub(crate) mod state;
 pub(crate) mod view;
 pub(crate) mod weather;

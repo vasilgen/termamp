@@ -307,12 +307,17 @@ impl Theme {
         Self::new(&faded, self.depth)
     }
 
+    /// The colours it was made from, as RGB: for pictures (the globe in pixels).
+    pub fn palette(&self) -> &Palette {
+        &self.palette
+    }
+
     /// The equalizer's colour at `height`, from 0 (bottom) to 1 (top).
     pub fn equalizer(&self, height: f32) -> Color {
         self.depth.color(self.equalizer_rgb(height))
     }
 
-    fn equalizer_rgb(&self, height: f32) -> Rgb {
+    pub(crate) fn equalizer_rgb(&self, height: f32) -> Rgb {
         let stops = &self.palette.equalizer;
         let position = height.clamp(0.0, 1.0) * (stops.len() - 1) as f32;
         let i = (position.floor() as usize).min(stops.len() - 2);

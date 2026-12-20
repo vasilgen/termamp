@@ -122,11 +122,14 @@ impl State {
                 IndexStatus::Loading | IndexStatus::Downloading(_) | IndexStatus::Refreshing(_)
             )
             || self.globe.turn.is_some_and(|turn| turn.is_turning(Instant::now()))
-            // The weather's picture, on screen, is due its next frame, or a star by the
-            // globe is to twinkle or rest again.
+            // The weather's picture, on screen, is due its next frame, a star by the
+            // globe is to twinkle or rest again, or the globe in pixels was painted
+            // again (it's drawn in dots under a popup).
             || (!self.hits.map.is_empty()
                 && (self.hits.weather != self.globe.weather.as_ref().and_then(Showing::picture)
-                    || self.hits.twinkle != self.twinkle()))
+                    || self.hits.twinkle != self.twinkle()
+                    || (!self.modal()
+                        && self.hits.sphere.as_ref() != self.globe.painted.as_ref().map(|painted| &painted.shows))))
     }
 
     /// Why columns that need the station list are empty.

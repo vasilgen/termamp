@@ -30,6 +30,7 @@ When it starts, termamp loads a copy of the whole station list that it saved bef
 | [nucleo-matcher](https://github.com/helix-editor/nucleo) | Fuzzy search by name, forgiving typos. |
 | [jiff](https://github.com/BurntSushi/jiff) | Your time zone and local time. |
 | [qrcode](https://github.com/kennytm/qrcode-rust) | The QR code that takes stations to your phone (`c`), drawn as text. |
+| [ratatui-image](https://github.com/ratatui/ratatui-image), with [image](https://github.com/image-rs/image) | Pictures in the terminal, for the globe in pixels: it asks the terminal what it can show, and sends a picture its way (kitty's, iTerm2's or sixel). `image` holds the pixels. |
 | [dirs](https://github.com/dirs-dev/dirs-rs) | Where each system keeps app data and caches. |
 | anyhow | Errors with a readable message. |
 
@@ -81,7 +82,7 @@ The first three know nothing about the screen: they never use ratatui. That keep
 
 This crate builds the `termamp` command. It follows the Elm architecture (see [The Elm architecture](#the-elm-architecture)): the state is in parts, and each part of the screen has a folder with its state, what changes it, and its drawing.
 
-- `main.rs`: reads the command-line options, opens the audio output and the terminal, and starts the `App`.
+- `main.rs`: reads the command-line options, opens the audio output and the terminal, asks the terminal whether it shows images, and starts the `App`.
 - `app.rs`: `App`, which runs everything (see [The main loop](#the-main-loop)).
 - `action.rs`: `Action`, everything a key or click can ask the app to do.
 - `state.rs`: `State`, everything the app knows, in parts (the player, the lists, the search, the globe, the look, the popup), and the `Command`s it returns. Its `update` does each `Action`. Here too: the clock's tick (`on_tick`), what a background job brought back (`on_done`), the station list as it loads, and `Hits`, what drawing noted, which `on_drawn` keeps.
@@ -104,6 +105,7 @@ This crate builds the `termamp` command. It follows the Elm architecture (see [T
 - `search/`: `Search` (`state.rs`): what's typed, when the search goes out, and the results; before the station list is there, it searches online. The search box is in `view.rs`.
 - `globe/`: the globe by the player.
   - `mod.rs`: projecting places onto it, turning it smoothly, and where it's day or night. The coastlines are a data file, `assets/coastline.txt`.
+  - `sphere.rs`: the globe in pixels, where the terminal shows images, as pixel art to keep the TUI feel: 4 × 8 blocks a cell in flat colours from the theme (the sea, the land, the night side darker), an outline, day and night dithered where the sun sets, the station and your city as round dots. The land is a picture of the world, one bit a place (`assets/land.pbm`, from Natural Earth). `Sphere` is what it shows; the tick paints it again only when that changes, and drawing only places the picture. Under a popup, and where the terminal can't show images, the globe is in braille dots.
   - `state.rs`: `Globe`: where it faces and the weather's picture, which the clock's tick moves (not drawing). `Spot`: where the station playing is, with the time and the weather there, and whether it's night, which the globe's and the player's components get. `twinkle`: which star twinkles now, from the clock: one every nine seconds, for a second and a half.
   - `view.rs`: the globe's box: at the bottom, where the station is and the time there, and under a faint line the weather; the globe in the middle of what's left. At night there, stars around it: a braille dot in some of the empty cells, always the same ones (a number made from each cell's place picks them).
   - `weather.rs`: the weather's little pictures under the globe, in braille dots. A picture moves for a few seconds when a station starts or the weather changes, then rests; the screen is drawn again only when its next frame is due.

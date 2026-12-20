@@ -31,6 +31,10 @@ ureq = { version = "3.5.2", features = ["json", "platform-verifier"] }
 rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
 ratatui = "0.30.2"
 unicode-width = "0.2.3"
+# Pixels where the terminal shows images (kitty, Ghostty, WezTerm, iTerm2, sixel), half
+# blocks elsewhere: the globe. image for its pixel buffer, and PNG, which iTerm2 is sent.
+ratatui-image = { version = "12.0.0", default-features = false, features = ["crossterm"] }
+image = { version = "0.25.6", default-features = false, features = ["png"] }
 # The QR code that takes a station to your phone. No image support: it's drawn as text.
 qrcode = { version = "0.15.0", default-features = false }
 symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "aac", "ogg", "vorbis", "flac"] }

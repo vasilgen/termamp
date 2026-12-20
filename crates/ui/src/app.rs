@@ -1,6 +1,8 @@
 //! The main loop: reads keys and clicks, runs [`Command`]s, feeds engine events and
 //! what the background jobs bring back into [`State`], and redraws.
 
+use ratatui_image::picker::Picker;
+
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -49,7 +51,8 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(mut engine: Engine, paths: Paths, depth: Depth) -> Self {
+    /// `pixels`: the terminal shows images, and how to send them (see `main`).
+    pub fn new(mut engine: Engine, paths: Paths, depth: Depth, pixels: Option<Picker>) -> Self {
         let mut problems: Vec<String> = Vec::new();
         let favorites: Vec<Station> = load(&paths.favorites, "stations", &mut problems);
         let recent: Vec<Station> = load(&paths.recent, "recently played list", &mut problems);
@@ -85,6 +88,7 @@ impl App {
         state.apply_settings(&settings, themes, depth);
         state.apply_config(config, timezone_city);
         state.places.towns = files::load_towns(&paths.towns);
+        state.globe.picker = pixels;
         engine.set_volume(state.player.volume);
         if let Some(problem) = problems.pop() {
             state.say(problem);

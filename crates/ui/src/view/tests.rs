@@ -950,6 +950,46 @@ fn the_globe_turns_to_the_station() {
 }
 
 #[test]
+fn the_globe_in_pixels_where_images_show() {
+    use ratatui_image::picker::Picker;
+
+    // Half blocks stand in for the terminal's images: the same way through, but in
+    // cells a test can read.
+    let mut state = browsing();
+    state.globe.picker = Some(Picker::halfblocks());
+    // Pixels where there are no dots: braille's 256 letters.
+    let dots = |buffer: &Buffer, map: Rect| {
+        map.positions().filter(|&at| buffer[at].symbol().chars().all(|c| ('⠀'..='⣿').contains(&c))).count()
+    };
+    render(&mut state, 132, 44); // the globe goes on screen, in dots
+    let buffer = render(&mut state, 132, 44); // painted in the tick, placed by drawing
+    let map = state.hits.map;
+    assert_eq!(dots(&buffer, map), 0, "in pixels");
+    assert!(state.hits.sphere.is_some() && !state.is_animating(), "nothing more to draw");
+
+    // A new theme paints it again, at the next tick.
+    state.on_key(key(KeyCode::Char('t')), Instant::now());
+    render(&mut state, 132, 44);
+    assert_eq!(state.globe.painted.as_ref().unwrap().shows.theme, state.look.theme.name);
+    assert_eq!(state.hits.sphere.as_ref().unwrap().theme, state.look.theme.name);
+    state.message = None; // "Theme: …", which is drawn again until it goes
+
+    // Under a popup, in dots, as they fade with the rest; nothing moves meanwhile.
+    state.popup = Some(Popup::Help);
+    let buffer = render(&mut state, 132, 44);
+    assert!(dots(&buffer, map) > 0);
+    assert!(state.hits.sphere.is_none(), "not in pixels");
+    assert!(!state.is_animating(), "nothing to draw");
+    state.popup = None;
+
+    // A window of another size: in dots until it's painted that size, at the next tick.
+    let buffer = render(&mut state, 150, 50);
+    assert!(dots(&buffer, state.hits.map) > 0 && state.is_animating());
+    let buffer = render(&mut state, 150, 50);
+    assert!(dots(&buffer, state.hits.map) == 0 && !state.is_animating());
+}
+
+#[test]
 fn stars_come_out_at_night_by_the_globe() {
     use ratatui::layout::Position;
     use termamp_core::weather::Place;

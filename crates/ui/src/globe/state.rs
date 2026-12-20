@@ -2,6 +2,7 @@
 //! under it. And [`Spot`]: where the station playing is (or your city), with the time,
 //! the weather and the sun there, which the globe's components and the player's get.
 //! At night there, stars by the globe, and now and then one twinkles ([`Twinkle`]).
+//! Where the terminal shows images, the globe in pixels ([`Painted`]).
 
 use std::time::{Duration, Instant};
 
@@ -9,6 +10,12 @@ use termamp_app::config::Clock;
 use termamp_core::index::Location;
 use termamp_core::weather::clock;
 
+use ratatui::layout::Size;
+use ratatui_image::Resize;
+use ratatui_image::picker::Picker;
+use ratatui_image::protocol::Protocol;
+
+use super::sphere::{Sphere, paint};
 use super::weather::Showing;
 use super::{Turn, View, is_day, subsolar};
 use crate::state::State;
@@ -33,6 +40,17 @@ pub struct Globe {
     pub turn: Option<Turn>,
     /// The weather's picture under it.
     pub weather: Option<Showing>,
+    /// The terminal shows images, and how to send them: the globe is drawn in pixels.
+    /// None: in braille dots.
+    pub picker: Option<Picker>,
+    /// The globe in pixels, as last painted.
+    pub painted: Option<Painted>,
+}
+
+/// The globe in pixels: what it shows, and the picture, ready for the terminal.
+pub struct Painted {
+    pub shows: Sphere,
+    pub picture: Protocol,
 }
 
 /// Where the station playing is, or before anything plays your city; the time and the
@@ -146,6 +164,33 @@ impl State {
         self.globe.turn.map_or_else(|| self.globe_target(), |turn| turn.at(now))
     }
 
+    /// Where the terminal shows images, the globe in pixels the size it was last drawn,
+    /// painted again only when what it shows changes (it turns, the sun moves on a
+    /// minute, the station, your city or the theme change, or the window's size). A
+    /// terminal that can't take it after all gets the globe in dots.
+    fn paint_globe(&mut self, now: Instant) {
+        let Some(picker) = &self.globe.picker else { return };
+        let map = self.hits.map;
+        let shows = Sphere {
+            cells: (map.width, map.height),
+            view: self.globe_view(now),
+            minute: self.now_unix.div_euclid(60),
+            station: self.playing_location().map(|place| (place.longitude, place.latitude)),
+            home: self.places.home.as_ref().map(|home| (home.longitude, home.latitude)),
+            theme: self.look.theme.name.clone(),
+        };
+        if self.globe.painted.as_ref().is_some_and(|painted| painted.shows == shows) {
+            return;
+        }
+        let font = picker.font_size();
+        let (width, height) = (u32::from(map.width * font.width), u32::from(map.height * font.height));
+        let pixels = paint(width, height, &shows, &self.look.theme);
+        match picker.new_protocol(pixels.into(), Size::new(map.width, map.height), Resize::Fit(None)) {
+            Ok(picture) => self.globe.painted = Some(Painted { shows, picture }),
+            Err(_) => (self.globe.picker, self.globe.painted) = (None, None),
+        }
+    }
+
     /// Each tick, while the globe is on screen (nothing moves while it's hidden): it
     /// turns to face the station, and the weather's picture moves again when the
     /// station, the weather or day and night change there. With motion off, the globe
@@ -160,6 +205,7 @@ impl State {
             Some(turn) if !still => turn.turn_to(target, now),
             _ => self.globe.turn = Some(Turn::facing(target, now)),
         }
+        self.paint_globe(now);
         let found = self.spot_location().filter(|_| self.config.weather).and_then(|(latitude, longitude)| {
             let found = self.places.weather_at(latitude, longitude)?;
             Some((found.code, found.short(self.units()), is_day(subsolar(self.now_unix), longitude, latitude)))

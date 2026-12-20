@@ -16,6 +16,7 @@ use termamp_core::Station;
 use termamp_core::index::{Index, StationRef};
 
 use crate::action::Action;
+use crate::globe::sphere::Sphere;
 use crate::globe::state::{Globe, Twinkle};
 use crate::globe::weather::Picture;
 use crate::lists::browse::{Section, Source};
@@ -111,6 +112,8 @@ pub struct Hits {
     pub eq_bars: Option<usize>,
     /// The star by the globe that twinkled, if one did.
     pub twinkle: Option<Twinkle>,
+    /// The globe in pixels, if it was drawn so: what it showed.
+    pub sphere: Option<Sphere>,
 }
 
 /// What lights up under the mouse pointer, so it's plain what can be clicked.

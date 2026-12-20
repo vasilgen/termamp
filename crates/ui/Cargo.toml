@@ -19,3 +19,5 @@ jiff.workspace = true
 ratatui.workspace = true
 unicode-width.workspace = true
 qrcode.workspace = true
+ratatui-image.workspace = true
+image.workspace = true

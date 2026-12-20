@@ -2,7 +2,7 @@
 
 What's next comes first, then the decisions and open questions, then what's done.
 
-**In short:** the terminal app, polished and open source (MIT). No server: termamp.com is static files on GitHub Pages.
+**In short:** the terminal app, and the same app in its own window for Windows and macOS, installed like any program, polished and open source (MIT). Nothing paid to Apple or Microsoft. No server: termamp.com is static files on GitHub Pages.
 
 ## Next: to the launch
 
@@ -64,7 +64,10 @@ Three changes, in this order.
 - [x] **The weather by the globe:** at the bottom of the box, the place and the time, and under a short faint line (the globe in the middle of what's left) a picture of the weather on two rows with the temperature and the words beside it. The pictures are drawn in braille dots, as the globe is (not one-column symbols such as ☁), and move three times round when a station starts or the weather changes (the temperature too), then rest: sun, moon, sun or moon behind a cloud, cloud, fog, rain, snow, storm. The sun or the moon by where the sun is now, as the globe works it out. Words too long for the box are left out. Where there's no globe, words alone. `w`, or a click on the weather: °C (the default) or °F, remembered; the weather is always fetched in °C, so it changes at once. With motion off, the pictures rest.
 - [x] **The motion setting:** all motion is optional, and on by default. One setting turns it all off: effects B and C, the glitch, the stars' twinkle, the globe's turn (it jumps instead), the pulsing dot, a long name's scrolling (cut with "…" instead). It's kept with the other settings and shown in the help. The equalizer keeps its own `e`, as off is one of its styles. As built: the key is `x` ("Motion off. Press x to bring it back."); `Look::still`, saved as `still` in the settings (a file without it has motion on). What it stops today: the globe's turn (even one under way), the pulsing dot, the song title's scrolling, and the weather's pictures, which show at rest. The spinner stays, as it says something's happening. The stars and effects B and C, when they come, check `still` too.
 - [x] **Stars by the globe:** at night where the station is, stars beside the globe, in the space around it, in braille dots like the globe. They twinkle, subtly: now and then one star, slowly (an exception to the effects' rule that nothing loops but the sound). Frames only while one twinkles; off with the motion setting. They come at sunset itself, not at the next weather request. As built: one dot in about one empty cell in eleven, in the night coasts' faint colour, always the same cells; every nine seconds one star brightens over 1.5 s (dim, bright, dim), so four frames each time. Night is worked out from the sun, so the stars come with the minute's redraw at sunset. With motion off they stay, still.
-- [ ] **Pixels where images show** (Ghostty, kitty, WezTerm, iTerm2, Windows Terminal; half blocks or braille elsewhere): the globe as a shaded sphere (night, stars, the weather, a comet to each new station), station logos.
+- [ ] **Pixels where images show** (Ghostty, kitty, WezTerm, iTerm2, Windows Terminal; half blocks or braille elsewhere): the globe (night, stars, the weather, a comet to each new station), and the station's name in a better font. No station logos. In three steps:
+  - [x] **The globe in pixels.** As built: `ratatui-image` 12 (MIT) asks the terminal at start and sends the picture its way; `image` holds the pixels (PNG only, for iTerm2). The globe (`globe/sphere.rs`) is pixel art, to keep the TUI feel: 4 × 8 blocks a cell (twice braille's dots each way), flat colours (the sea in the selection's colour, the land in the equalizer's, the night side most of the way to the box's colour), an outline a block wide, day and night dithered where the sun sets, the station and your city as round dots with a dark ring. Tried and left out: a smooth, shaded sphere (not the TUI look), and 2 × 4 blocks a cell (too coarse). The land from Natural Earth (public domain), a 64 KB picture of the world (`assets/land.pbm`). Painted in the tick, only when what it shows changes. Where the terminal answers half blocks only, under a popup, and for a tick after the window changes size, the braille globe. `--no-pixels` keeps the dots. The program went from 9.2 MB to 9.8 MB.
+  - [ ] **The station's name in a better-looking font:** where images show, drawn in pixels like the globe, from a pixel font with more detail than today's 3 × 5 letters and a licence that fits MIT; the same rows as now, so nothing else moves. Elsewhere, today's block letters.
+  - [ ] **The comet** to each new station; the stars and the weather in the picture.
 - [ ] **Effects B, with tachyonfx:** popups grow, the help slides up, the QR code draws in, columns slide, a new song title types in.
 - [ ] **Effects C:** static or a glitch on a station change, a boot sequence (any key skips it), the screen collapsing on quit.
 
@@ -87,18 +90,29 @@ Moved ahead of the QR picker, so the QR code and the web player can be tried liv
 - [x] Pages on: the source "GitHub Actions", the domain `termamp.com`, HTTPS. The site is live.
 - [x] Check a QR code on a phone: it opens the player on termamp.com, still the old one until change 3.
 
-### 6. Installs
+### 6. The desktop app
 
-No signing: none of these is a browser download.
+termamp in its own window, for Windows and macOS: the same app, opened like any program, for people who never use a terminal. It keeps the TUI look: the screen is still text cells in one monospace font, drawn into the window, and the globe is a picture in it.
 
-- [ ] **`dist`** builds on a version tag: macOS (Apple Silicon, Intel), Linux (x86-64, ARM64; an older Ubuntu; ALSA), Windows (x86-64, ARM64). `scripts/package.sh` goes.
+- [ ] **A window for the app:** the same `State`, `update` and screen code; the window's keys, mouse and size go into the same `App::handle`. ratatui draws into the window instead of a terminal; the way to do it is to choose by trying (see the open questions). No web view (no Tauri, no Electron).
+- [ ] **A font in the app:** one monospace font with a licence that fits MIT (OFL is fine), so it looks the same everywhere.
+- [ ] **The app's look as an app:** its icon, its name in the menu bar and the Dock or the taskbar, the window's size remembered.
+
+### 7. Installs
+
+Nothing paid: no Apple Developer Program, no bought Windows certificate.
+
+- [ ] **The desktop app's installers,** built on a version tag (with `cargo-packager`, or `dist` if it can):
+  - **macOS:** `termamp.app` in a `.dmg`, to drag into Applications; Apple Silicon and Intel. Signed ad hoc (free, and Apple Silicon needs a signature), not notarized (that takes the paid programme). Downloaded in a browser, macOS blocks it the first time: System Settings → Privacy & Security → Open Anyway, once (from macOS 15, Control-click → Open no longer does it). The site shows how, with pictures. The install script gets around it: files `curl` downloads aren't marked as from the internet.
+  - **Windows:** a setup program (`.msi` or a setup `.exe`) with a Start-menu entry and an uninstall in Settings. Unsigned, a browser download gets SmartScreen's "Windows protected your PC": More info → Run anyway, once. Scoop and the PowerShell script get around it.
+- [ ] **`dist`** builds the terminal app on a version tag: macOS (Apple Silicon, Intel), Linux (x86-64, ARM64; an older Ubuntu; ALSA), Windows (x86-64, ARM64). `scripts/package.sh` goes.
 - [ ] **Licence notices** (`cargo about`) and the data credits in each download.
 - [ ] **ffmpeg for Windows** in the downloader (a pinned build, checked by its SHA-256).
 - [ ] **The commands:** `curl -fsSL https://termamp.com/install.sh | sh`, `brew install vasilgen/tap/termamp`, `irm https://termamp.com/install.ps1 | iex`, winget, Scoop, `cargo install termamp`.
 - [ ] **A trial release** (`v0.1.1`) on a clean Mac, a Windows virtual machine and Linux.
-- [ ] **The README, the site and DOCS.md** with the commands.
+- [ ] **The README, the site and DOCS.md** with the commands, and the site's download buttons for the desktop app.
 
-### 7. The launch
+### 8. The launch
 
 - [ ] A GIF and a short video, recorded in Ghostty or WezTerm.
 - [ ] A newsletter sign-up on the site (Buttondown or Kit), linked from the README and the help. The app collects nothing.
@@ -111,14 +125,19 @@ No signing: none of these is a browser download.
 | ------------ | -------- |
 | Stack        | Rust only; ratatui and tachyonfx; threads, no async; no web runtime |
 | Interface    | The Elm architecture (as Redux), with no libraries |
-| Releases     | MIT; the terminal app, unsigned |
+| Releases     | MIT; the terminal app, and the desktop app for Windows and macOS (installers). Unsigned or signed ad hoc: nothing paid to Apple or Microsoft |
 | Site         | Static, on GitHub Pages |
 | Server       | None (`ssh termamp.com` dropped) |
 | Privacy      | No telemetry, no accounts, no ads. Users counted from outside the app: downloads, and a cookieless counter on the site |
-| Out of scope | Song ripping, charging for the stations, relaying streams, phone apps, a web app, a desktop window |
+| Out of scope | Song ripping, charging for the stations, relaying streams, phone apps, a web app |
 | Budgets      | Line budgets as a soft guard; the release program under 15 MB |
 
 ## Open questions
+
+- How the desktop app draws its window: `soft_ratatui` or `egui_ratatui` (ratatui drawn into pixels, then shown with `winit`), `ratatui-wgpu`, or our own cell drawing. Chosen by trying each for size, speed and how text looks.
+- The desktop app on Linux too (an AppImage or a `.deb`): little more work, if the window works there.
+- Free signing for Windows: the SignPath Foundation signs open-source projects at no cost, which would take away SmartScreen's warning. To ask. Apple has no free way to notarize.
+- To check: whether winget and a Homebrew cask from our own tap open the apps without the warnings.
 
 - Which of the polish comes before the launch.
 - The Homebrew tap: `vasilgen/homebrew-tap` or a `termamp` organization.
