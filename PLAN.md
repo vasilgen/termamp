@@ -10,7 +10,7 @@ One item at a time, each tried in the app before the next.
 
 ### 1. The interface, rewritten
 
-The interface is being rewritten to the Elm architecture, which is Redux's pattern, with components like React's and no libraries; the plan is `ELM-ARCHITECTURE.md`. One part at a time: after each, the app looks and works as before, and all the tests pass.
+The interface was rewritten to the Elm architecture, which is Redux's pattern, with components like React's and no libraries; the plan is `ELM-ARCHITECTURE.md`. One part at a time: after each, the app looks and works as before, and all the tests pass.
 
 First, across the whole app:
 
@@ -19,16 +19,16 @@ First, across the whole app:
 
 Then one part of the screen at a time. For each: its state in one place, its drawing as components (small functions that get only what they need, with `ui.button(area, label, action)` and the like), and its files in one folder.
 
-- [x] **The player:** the play buttons first, to judge the style; then the rest of it. `Player` (what's playing, the volume, the equalizer, ffmpeg) is in `player/state.rs`; the components are in `player/view.rs`, with the player's rows (`player_rows`); `equalizer.rs` and `bigtext.rs` moved to `player/`. As built: the player's box, which reads `State` and hands each component its part, stays with the layout in `ui/top.rs`, as it reads the playlist, the liked songs and where the station is too. The equalizer's double-click memory stays in `State`, beside the lists'. `truncate`, `marquee` and `panel_padding` moved to `shared.rs`. `ui` went from 5,007 lines to 5,049.
-- [ ] **The search.** `Search` in `search/state.rs`; the box in `search/view.rs`.
-- [ ] **The globe and the weather.** `Globe` in `globe/state.rs`; the box in `globe/view.rs`. The globe's turning and the weather's picture move from drawing to `on_tick`. `Spot` (where the globe faces, with the time and the weather there) is what the globe's and the player's components get, instead of all of `State` (`place_line` today).
-- [ ] **The popups:** the introduction, the help, the song menu, the QR picker, ffmpeg's. Each a file in `popups/`, with its logic.
-- [ ] **The header and the hints,** and the look (the theme and the other settings). `Look` in `look.rs`; the header and the hints in `view.rs`.
-- [ ] **The lists,** last: the hardest, as they show what's in the other parts. `Lists` in `lists/state.rs`; the drawing in `lists/view.rs`.
+- [x] **The player:** the play buttons first, to judge the style; then the rest of it. `Player` (what's playing, the volume, the equalizer, ffmpeg) is in `player/state.rs`; the components are in `player/view.rs`, with the player's rows (`player_rows`); `equalizer.rs` and `bigtext.rs` moved to `player/`. As built: the player's box, which reads `State` and hands each component its part, stays with the layout in `view/top.rs`, as it reads the playlist, the liked songs and where the station is too. The equalizer's double-click memory stays in `State`, beside the lists'. `truncate`, `marquee` and `panel_padding` moved to `shared.rs`. `ui` went from 5,007 lines to 5,049.
+- [x] **The search.** `Search` in `search/state.rs` (what's typed, when it goes out, the results, the online search before the station list is there); the box in `search/view.rs`.
+- [x] **The globe and the weather.** `Globe` in `globe/state.rs`; the box in `globe/view.rs`; `globe.rs` became `globe/mod.rs`, and `weather.rs` moved there. The globe's turning and the weather's picture moved from drawing to `on_tick` (`move_globe`), while the globe is on screen. `Spot` (where the station is, with the time and the weather there, and the dots) is what the globe's and the player's components get; the greeting and the tags take it too.
+- [x] **The popups:** the introduction, the help, the song menu, the QR picker, ffmpeg's. Each a file in `popups/`, with what opens it, its keys (`Popup::action_for`) and its drawing; the mouse while one is open, and the frame they share, are in `popups/mod.rs`. As built: ffmpeg arriving (`on_ffmpeg`) is in `popups/ffmpeg.rs`, as it plays what the popup waited for. `key_hints`, `window` and `draw_scroll_thumb` moved to `shared.rs`.
+- [x] **The header and the hints,** and the look (the theme and the other settings). `Look` in `look.rs`, with the keys `t`, `e`, `m`, `w` and the settings kept between runs; the header and the hints in `view.rs` (the `ui` module became `view`). The hints are a component: `hint_keys` says which keys, `hints` draws them.
+- [x] **The lists,** last: the hardest, as they show what's in the other parts. `Lists` in `lists/state.rs`; the drawing in `lists/view.rs`; `browse.rs` and the playlist's code (`lists/library.rs`) moved there. As built: the lists' methods stay `impl State` (joining code), as nearly all of them read the search results, the hits or the other parts. The rows get `Marks` (what they show of the rest) instead of `State`. `keys.rs` and `mouse.rs` moved to the top; `done.rs`, the tick and the station list's loading went into `state.rs`; the player's joining code into `player/playback.rs`. `state/` keeps only its tests.
 
 To finish:
 
-- [ ] **Drawing only reads:** it can't change `State`. Drawing returns what it noted (where things are to click, how far the lists are scrolled, how many bars fit), and `State` keeps it. The explanations move from `ELM-ARCHITECTURE.md` to DOCS.md.
+- [x] **Drawing only reads:** it can't change `State`. Drawing returns what it noted (where things are to click, how far the lists are scrolled, how many bars fit), and `State` keeps it. The explanations moved from `ELM-ARCHITECTURE.md` to DOCS.md ("The Elm architecture"). As built: `view::draw` is four steps: `State::fit` (the focus stays on what fits the window), `screen` (reads only, returns `Hits`, which now holds the scroll positions and the bar count too), `State::on_drawn`, and the light under the pointer, which needs the new hits. `ui` went from 5,049 lines to 5,336: about half of it the imports of the new files (140 lines of them before, 281 after; stable rustfmt can't merge them), the rest `Spot`, `Lists`, `Look`, `Marks`, `fit` and `on_drawn`.
 
 Left out: ratatui-kit and reratui (as much code, many new packages, async), iocraft (replaces ratatui), tui-realm, React itself.
 
@@ -76,7 +76,7 @@ After the polish, before the installs: the whole code read again, to make it bet
 
 - [ ] **Better:** bugs, unclear code, needless work (the CPU and memory while playing, at the start, while the station list loads). One issue found: every start asks radio-browser for Top stations, though the saved list has them.
 - [ ] **Less code of our own:** ready crates where they replace code we wrote, and ratatui's own widgets where they'd do. To check, for example: the base64 in `share.rs` (`base64`), the wrapping in the popups (`textwrap`), the scroll bars (ratatui's `Scrollbar`), the search line (`tui-input`). A crate earns its place when it removes clearly more than it adds, keeps the program under 15 MB, and has a licence that fits MIT. **Done:** the copying from term.fm is gone; the letters and the short country names are data files; `icy.rs` is half as long. **Left out:** the `icy-metadata` crate (it loses accented titles from older stations, and holds the sound back on slow streams). **Kept:** searching online until the first download is done, as it's all a new user has to play.
-- [ ] **The budgets:** the line counts nearer their budgets: `ui` 5,049 of 2,500; `core` and `audio` a little over, or the budgets set to what's right.
+- [ ] **The budgets:** the line counts nearer their budgets: `ui` 5,336 of 2,500; `core` and `audio` a little over, or the budgets set to what's right.
 - [ ] **Tools:** `cargo machete` (crates we don't use), `cargo bloat` (what makes the program big), `cargo deny` (licences and security advisories; it helps with the licence notices too), clippy's stricter lints.
 
 ### 5. Open source

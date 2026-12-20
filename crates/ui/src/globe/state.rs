@@ -1,0 +1,140 @@
+//! The globe's state: where it faces and where it's turning, and the weather's picture
+//! under it. And [`Spot`]: where the station playing is (or your city), with the time,
+//! the weather and the sun there, which the globe's components and the player's get.
+
+use std::time::Instant;
+
+use termamp_app::config::Clock;
+use termamp_core::index::Location;
+use termamp_core::weather::clock;
+
+use super::weather::Showing;
+use super::{Turn, View, is_day, subsolar};
+use crate::state::State;
+
+#[derive(Default)]
+pub struct Globe {
+    /// Where it faces and where it's turning, once it has been on screen.
+    pub turn: Option<Turn>,
+    /// The weather's picture under it.
+    pub weather: Option<Showing>,
+}
+
+/// Where the station playing is, or before anything plays your city; the time and the
+/// weather there; and the dots the globe shows.
+pub struct Spot {
+    /// What the caption calls it: its town or region, and its country's code (`Munich`
+    /// and `DE`). None before anything plays, if your city isn't known.
+    pub place: Option<(Option<String>, String)>,
+    /// The time there (`12:01`) and the weather (`1° cloudy`). They come together: the
+    /// weather knows the time zone. None with the weather off, or until it comes.
+    pub time: Option<String>,
+    pub weather: Option<String>,
+    /// The weather is on its way: `…` meanwhile.
+    pub waiting: bool,
+    /// The station playing and your city on the globe, as longitude and latitude.
+    pub station: Option<(f64, f64)>,
+    pub home: Option<(f64, f64)>,
+    /// Where the sun is overhead: day and night.
+    pub sun: (f64, f64),
+}
+
+impl State {
+    /// Where the station playing is, exactly or roughly.
+    pub fn playing_location(&self) -> Option<Location> {
+        let station = self.player.station()?;
+        match &self.index {
+            Some(index) => index.location(station),
+            None => station.coordinates().map(|(latitude, longitude)| Location { latitude, longitude, exact: true }),
+        }
+    }
+
+    /// What to call where the station playing is: its town, when its coordinates are
+    /// known and the town has been found; otherwise its region, if the directory has one.
+    pub fn playing_place_name(&self) -> Option<String> {
+        let now = self.player.now.as_ref()?;
+        let town = self.playing_location().and_then(|place| self.places.town_at(place));
+        town.or_else(|| now.station.region().map(str::to_string))
+    }
+
+    /// Where the caption's weather is: the station playing, or before anything plays your
+    /// city. Its latitude and longitude.
+    fn spot_location(&self) -> Option<(f64, f64)> {
+        match &self.player.now {
+            Some(_) => self.playing_location().map(|place| (place.latitude, place.longitude)),
+            None => self.places.home.as_ref().map(|home| (home.latitude, home.longitude)),
+        }
+    }
+
+    /// Where the station playing is, with the time and the weather there.
+    pub fn spot(&self) -> Spot {
+        let place = match &self.player.now {
+            Some(now) => Some((self.playing_place_name(), now.station.countrycode.trim().to_uppercase())),
+            None => {
+                self.places.home.as_ref().map(|home| (Some(home.name.clone()), home.country_code.trim().to_uppercase()))
+            }
+        };
+        let mut spot = Spot {
+            place,
+            time: None,
+            weather: None,
+            waiting: false,
+            station: self.playing_location().map(|place| (place.longitude, place.latitude)),
+            home: self.places.home.as_ref().map(|home| (home.longitude, home.latitude)),
+            sun: subsolar(self.now_unix),
+        };
+        if self.config.weather
+            && let Some((latitude, longitude)) = self.spot_location()
+        {
+            match self.places.weather_at(latitude, longitude) {
+                Some(found) => {
+                    spot.time = Some(clock(self.now_unix, found.utc_offset, self.config.clock == Clock::H12));
+                    spot.weather = Some(found.short(self.units()));
+                }
+                None => spot.waiting = !self.places.weather_failed(latitude, longitude),
+            }
+        }
+        spot
+    }
+
+    /// Where the globe turns to: the station playing, or you; not straight down at a pole.
+    pub fn globe_target(&self) -> View {
+        let station = self.playing_location().map(|place| (place.longitude, place.latitude));
+        let home = self.places.home.as_ref().map(|home| (home.longitude, home.latitude));
+        let (longitude, latitude) = station.or(home).unwrap_or((15.0, 30.0));
+        View { longitude, latitude: latitude.clamp(-55.0, 55.0) }
+    }
+
+    /// Where the globe faces now, turning or not.
+    pub fn globe_view(&self, now: Instant) -> View {
+        self.globe.turn.map_or_else(|| self.globe_target(), |turn| turn.at(now))
+    }
+
+    /// Each tick, while the globe is on screen (nothing moves while it's hidden): it
+    /// turns to face the station, and the weather's picture moves again when the
+    /// station, the weather or day and night change there.
+    pub(crate) fn move_globe(&mut self, now: Instant) {
+        if self.hits.map.is_empty() {
+            return;
+        }
+        let target = self.globe_target();
+        match &mut self.globe.turn {
+            Some(turn) if turn.target() != target => turn.turn_to(target, now),
+            Some(_) => {}
+            None => self.globe.turn = Some(Turn::facing(target, now)),
+        }
+        let found = self.spot_location().filter(|_| self.config.weather).and_then(|(latitude, longitude)| {
+            let found = self.places.weather_at(latitude, longitude)?;
+            Some((found.code, found.short(self.units()), is_day(subsolar(self.now_unix), longitude, latitude)))
+        });
+        let Some((code, text, day)) = found else {
+            self.globe.weather = None; // on its way, or off
+            return;
+        };
+        let station = self.player.station().map(|station| station.stationuuid.clone());
+        let same = |shown: &Showing| shown.station == station && shown.text == text && shown.day == day;
+        if !self.globe.weather.as_ref().is_some_and(same) {
+            self.globe.weather = Some(Showing { station, text, code, day, since: now });
+        }
+    }
+}

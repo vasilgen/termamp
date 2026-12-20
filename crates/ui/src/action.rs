@@ -6,7 +6,7 @@ use ratatui::crossterm::event::KeyCode;
 use termamp_app::jobs::Service;
 use termamp_core::index::StationRef;
 
-use crate::browse::Source;
+use crate::lists::browse::Source;
 use crate::state::Pane;
 
 #[derive(Debug, Clone, PartialEq)]

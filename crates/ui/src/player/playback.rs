@@ -1,13 +1,22 @@
 //! Playing: stations, Next and Previous, pause, what the engine says, and ffmpeg.
 //! What needs only the player is in `Player` (`player/state.rs`).
 
-use super::*;
+use std::time::Instant;
+
+use termamp_audio::Event;
+use termamp_core::index::StationRef;
+
+use crate::lists::browse::{Section, Source};
+use crate::player::state::Ffmpeg;
+use crate::popups::Popup;
+use crate::popups::ffmpeg::FfmpegPopup;
+use crate::state::{Command, State};
 
 impl State {
     /// n p (and the player's buttons): the previous (`by` −1) or next (1) of the playlist,
     /// round from the end to the start, wherever you are. From a station that
     /// isn't one of them, → starts at the first and ← at the last.
-    pub(super) fn step(&mut self, by: isize) -> Vec<Command> {
+    pub(crate) fn step(&mut self, by: isize) -> Vec<Command> {
         let count = self.library.favorites.len();
         if count == 0 {
             self.say("Add stations to the playlist with f; then n and p go through them.".into());
@@ -23,7 +32,7 @@ impl State {
         self.play_favorite(next)
     }
 
-    pub(super) fn play(&mut self, station: StationRef) -> Vec<Command> {
+    pub(crate) fn play(&mut self, station: StationRef) -> Vec<Command> {
         self.player.start(station.clone());
         self.library.played_station(&station);
         // Leave Recent and More like this alone while you're in them, or rows jump under
@@ -40,7 +49,7 @@ impl State {
 
     /// Pause, or play the station on again. Before anything has played, the one played
     /// last, as the Play button says; with none, the station selected.
-    pub(super) fn toggle(&mut self) -> Vec<Command> {
+    pub(crate) fn toggle(&mut self) -> Vec<Command> {
         if self.player.pause() {
             return vec![Command::Stop];
         }
@@ -85,7 +94,7 @@ impl State {
 
     /// The stream's news for the player; ffmpeg's popup and the end of a stream are
     /// for the rest of the screen.
-    pub(super) fn on_playback(&mut self, event: Event) {
+    pub(crate) fn on_playback(&mut self, event: Event) {
         let Some(station) = self.player.station().cloned() else { return };
         match &event {
             Event::NeedsFfmpeg { format } => {
@@ -97,33 +106,8 @@ impl State {
         self.player.on_event(event);
     }
 
-    /// News about ffmpeg: how the download is going, or that it's ready, or failed.
-    pub fn on_ffmpeg(&mut self, status: Ffmpeg) -> Vec<Command> {
-        let was_ready = self.player.ffmpeg == Ffmpeg::Ready;
-        self.player.ffmpeg = status;
-        let ready = self.player.ffmpeg == Ffmpeg::Ready;
-        if ready == was_ready {
-            return Vec::new();
-        }
-        if self.best_streams {
-            self.refresh(); // the best stream can be one that needs ffmpeg now, or not
-        }
-        if !ready {
-            return Vec::new();
-        }
-        // Play what was waiting for ffmpeg, or the muffled station again, properly.
-        if matches!(self.popup, Some(Popup::Ffmpeg(_))) {
-            let Some(Popup::Ffmpeg(popup)) = self.popup.take() else { unreachable!() };
-            return self.play(popup.station);
-        }
-        if self.player.now.as_ref().is_some_and(|now| now.muffled && now.playback.is_active()) {
-            return self.play_again();
-        }
-        Vec::new()
-    }
-
     /// Plays the station that's on again, from the start.
-    pub(super) fn play_again(&mut self) -> Vec<Command> {
+    pub(crate) fn play_again(&mut self) -> Vec<Command> {
         let Some(station) = self.player.station().cloned() else { return Vec::new() };
         self.play(station)
     }

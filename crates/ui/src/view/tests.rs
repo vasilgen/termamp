@@ -5,13 +5,18 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::style::Modifier;
-use termamp_app::jobs::Job;
+use termamp_app::jobs::{Job, Service};
 use termamp_audio::Event;
+use termamp_core::station::Station;
 
 use super::*;
 use crate::action::Action;
+use crate::globe::view::MAP_ROWS_MIN;
+use crate::lists::browse::Section;
+use crate::lists::view::format_cell;
 use crate::player::view::{EQ_ROWS, Part, VOLUME_LABEL, big_letters, player_rows, song_spans};
 use crate::player::{bigtext, equalizer};
+use crate::popups::Popup;
 use crate::settings::Settings;
 use crate::shared::{MARQUEE_GAP, MARQUEE_PAUSE, MARQUEE_SPEED, marquee};
 use crate::state::Command;
@@ -21,7 +26,9 @@ use crate::theme::{Depth, Palette};
 /// Longer than a double-click.
 const DOUBLE_CLICK_GAP: Duration = Duration::from_secs(1);
 
+/// The screen, as the app draws it: after a tick has moved the globe.
 fn render(state: &mut State, width: u16, height: u16) -> Buffer {
+    state.move_globe(Instant::now());
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal.draw(|frame| draw(frame, state)).unwrap();
     terminal.backend().buffer().clone()
@@ -67,7 +74,7 @@ fn browsing() -> State {
 fn framed_everywhere(mut state: State) -> State {
     let mut phosphor = Palette::builtin().into_iter().find(|p| p.name == "Phosphor").unwrap();
     phosphor.panel = None;
-    state.theme = Theme::new(&phosphor, Depth::TrueColor);
+    state.look.theme = Theme::new(&phosphor, Depth::TrueColor);
     state
 }
 
@@ -181,16 +188,16 @@ fn shows_how_long_it_has_played() {
 fn the_dot_pulses_while_the_radio_plays() {
     let mut state = browsing();
     let dot = |state: &mut State| render(state, 132, 40)[(3, 0)].fg;
-    assert_eq!(dot(&mut state), state.theme.accent, "steady before anything plays");
+    assert_eq!(dot(&mut state), state.look.theme.accent, "steady before anything plays");
     playing(&mut state);
     state.player.now.as_mut().unwrap().started = Some(Instant::now());
-    assert_eq!(dot(&mut state), state.theme.accent, "bright as the sound starts");
+    assert_eq!(dot(&mut state), state.look.theme.accent, "bright as the sound starts");
     state.player.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs_f32(PULSE / 2.0));
-    assert_eq!(dot(&mut state), state.theme.accent_toward_page(PULSE_DEPTH), "faded half a breath later");
+    assert_eq!(dot(&mut state), state.look.theme.accent_toward_page(PULSE_DEPTH), "faded half a breath later");
     state.player.now.as_mut().unwrap().started = Instant::now().checked_sub(Duration::from_secs_f32(PULSE));
-    assert_eq!(dot(&mut state), state.theme.accent, "bright again");
+    assert_eq!(dot(&mut state), state.look.theme.accent, "bright again");
     state.on_key(key(KeyCode::Char(' ')), Instant::now()); // pause
-    assert_eq!(dot(&mut state), state.theme.accent, "steady while paused");
+    assert_eq!(dot(&mut state), state.look.theme.accent, "steady while paused");
 }
 
 #[test]
@@ -231,7 +238,7 @@ fn introduces_the_app_on_the_first_start_over_a_faded_screen() {
     assert!(text.contains("Welcome to termamp") && text.contains("Find    browse the Library with ↑↓ and →"));
     assert!(text.contains("⏎ start listening"), "the keys, on its last row");
     // Behind it, everything faded towards the background.
-    let (faded, theme) = (state.theme.faded(), state.theme.clone());
+    let (faded, theme) = (state.look.theme.faded(), state.look.theme.clone());
     let name = find(&text, "termamp");
     assert!(faded.accent != theme.accent && buffer[name].fg == faded.accent, "the header's name, faded");
     // A narrow window wraps it, keys and all.
@@ -261,10 +268,10 @@ fn highlights_search_matches() {
     let now = Instant::now();
     state.on_key(key(KeyCode::Char('/')), now);
     "tkjz".chars().for_each(|c| _ = state.on_key(key(KeyCode::Char(c)), now));
-    state.on_tick(now + crate::state::LOCAL_SEARCH_DELAY);
+    state.on_tick(now + crate::search::state::LOCAL_SEARCH_DELAY);
     let buffer = render(&mut state, 130, 16);
     let (x, y) = find(&text_of(&buffer), "Tokyo Jazz");
-    let matched = state.theme.matched;
+    let matched = state.look.theme.matched;
     assert_eq!(buffer[(x, y)].fg, matched, "T matches");
     assert_ne!(buffer[(x + 1, y)].fg, matched, "o doesn't");
     assert_eq!(buffer[(x + 2, y)].fg, matched, "k matches");
@@ -338,7 +345,7 @@ fn clicks_select_play_and_star() {
     // Clicking Countries in the Library opens it in the next column.
     let countries = find(&screen(&mut state, 130, 30), "Countries");
     click(&mut state, countries, later);
-    assert_eq!(names(&state.columns[1]), ["France", "Germany", "Japan"]);
+    assert_eq!(names(&state.lists.columns[1]), ["France", "Germany", "Japan"]);
 
     // The scroll wheel moves through the column under the pointer.
     let scroll = MouseEvent {
@@ -348,7 +355,7 @@ fn clicks_select_play_and_star() {
         modifiers: KeyModifiers::NONE,
     };
     state.on_mouse(scroll, later);
-    assert_eq!(state.columns[0].selected(), Some(0), "Genres, above Countries");
+    assert_eq!(state.lists.columns[0].selected(), Some(0), "Genres, above Countries");
 }
 
 #[test]
@@ -469,7 +476,7 @@ fn boxes_stand_on_the_page_in_the_apps_frame() {
     state.on_key(key(KeyCode::Right), Instant::now()); // into the Top stations
     let buffer = render(&mut state, 132, 40);
     let text = text_of(&buffer);
-    let t = &state.theme;
+    let t = &state.look.theme;
     let (page, panel) = (t.background.unwrap(), t.panel.unwrap());
     assert_ne!(page, panel);
     // The app's frame: the header on its top edge, the hints on its bottom one.
@@ -524,7 +531,7 @@ fn a_line_parts_the_librarys_groups() {
         state.on_engine(Event::Title(format!("Artist - Song {n}")));
     }
     let buffer = render(&mut state, 132, 40);
-    let bar = buffer.content.iter().any(|cell| cell.symbol() == "▌" && cell.fg == state.theme.scroll);
+    let bar = buffer.content.iter().any(|cell| cell.symbol() == "▌" && cell.fg == state.look.theme.scroll);
     assert!(bar, "{}", text_of(&buffer));
 }
 
@@ -533,7 +540,7 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     let mut state = framed_everywhere(browsing());
     playing(&mut state);
     state.message = None;
-    state.map_style = MapStyle::Off; // the map has a test of its own
+    state.look.map_style = MapStyle::Off; // the map has a test of its own
     let row = |text: &str, y: usize| text.lines().nth(y).unwrap_or_default().to_string();
     let blank = |text: &str, y: usize| row(text, y).trim_matches(['│', '┃', ' ']).is_empty();
     // A row of the boxes' blank edges: no line over or under what's in them.
@@ -572,11 +579,11 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     assert!(row(&wide, 31).contains("  ╭ Top stations · 4") && !row(&wide, 38).contains('╯'), "{wide}");
     let buffer = render(&mut state, 132, 40);
     let edge = &buffer[(44, 31)];
-    assert_eq!((edge.symbol(), edge.fg), ("╭", state.theme.border_focus));
+    assert_eq!((edge.symbol(), edge.fg), ("╭", state.look.theme.border_focus));
     // Where you came from: a dim bar on the Library's row that opened the stations. A box
     // you haven't been in has none.
     let bar = &buffer[(1, 35)];
-    assert_eq!((bar.symbol(), bar.fg), ("▌", state.theme.dim), "{wide}");
+    assert_eq!((bar.symbol(), bar.fg), ("▌", state.look.theme.dim), "{wide}");
     assert!(row(&wide, 35).starts_with("│▌ ▲ Top stations") && row(&wide, 18).starts_with("│  ☆ ▶ Berlin Jazz"));
     // Typing a search: its box is the one you're in.
     state.on_key(key(KeyCode::Char('/')), Instant::now());
@@ -585,7 +592,7 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     let colour = |(x, y): (u16, u16)| buffer[(x, y)].fg;
     let (search, top) = (find(&typing, "│  / "), find(&typing, "╭ Top stations"));
     assert_eq!(search.1, 2, "{typing}");
-    let t = &state.theme;
+    let t = &state.look.theme;
     assert_eq!((colour(search), colour(top)), (t.border_focus, t.border_faint), "{typing}");
     state.on_key(key(KeyCode::Esc), Instant::now());
 
@@ -640,14 +647,14 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     assert!(unlined(&low, 14) && row(&low, 15).contains("Library"), "{low}");
     assert!(!low.contains("Played"), "{low}");
     // Very short and wide: the player and the playlist take it all, side by side.
-    state.map_style = MapStyle::Globe;
+    state.look.map_style = MapStyle::Globe;
     let tiny = screen(&mut state, 132, 29);
     assert!(unlined(&tiny, 27) && row(&tiny, 26).starts_with("│"), "{tiny}");
     assert!(tiny.contains("╭ Playlist") && !tiny.contains("╭ Library") && state.hits.map.is_empty(), "{tiny}");
     // Empty, the playlist doesn't send you to the Library that isn't there; taller, it does.
-    assert!(state.boxes[MINE].empty.contains("make the window taller"), "{}", state.boxes[MINE].empty);
+    assert!(state.lists.boxes[MINE].empty.contains("make the window taller"), "{}", state.lists.boxes[MINE].empty);
     render(&mut state, 132, 40);
-    assert!(state.boxes[MINE].empty.contains("browse the Library"), "{}", state.boxes[MINE].empty);
+    assert!(state.lists.boxes[MINE].empty.contains("browse the Library"), "{}", state.lists.boxes[MINE].empty);
     render(&mut state, 132, 29);
     // The keys stay there: Tab has nowhere else to go, and a's Library isn't on screen.
     state.on_key(key(KeyCode::Tab), Instant::now());
@@ -806,7 +813,7 @@ fn the_globe_turns_to_the_station() {
     // changes; then it rests.
     let ago = |millis| Instant::now().checked_sub(Duration::from_millis(millis)).unwrap();
     let due = |state: &mut State, millis| {
-        let weather = state.weather.as_mut().unwrap();
+        let weather = state.globe.weather.as_mut().unwrap();
         weather.since = ago(millis);
         weather.picture() != state.hits.weather
     };
@@ -814,23 +821,23 @@ fn the_globe_turns_to_the_station() {
     assert!(!due(&mut state, 100), "the moon");
     assert!(due(&mut state, 1200), "a star by it");
     let long_ago = ago(60_000);
-    state.weather.as_mut().unwrap().since = long_ago;
+    state.globe.weather.as_mut().unwrap().since = long_ago;
     screen(&mut state, 132, 44);
-    assert_eq!(state.weather.as_ref().unwrap().since, long_ago, "the same station: it rests");
+    assert_eq!(state.globe.weather.as_ref().unwrap().since, long_ago, "the same station: it rests");
     assert!(!due(&mut state, 61_000));
     let tokyo_fm = state.player.now.as_ref().unwrap().station.clone();
     let other = termamp_core::Station { stationuuid: "another".into(), ..(*tokyo_fm).clone() };
     state.player.now.as_mut().unwrap().station = other.into();
     screen(&mut state, 132, 44);
-    assert!(state.weather.as_ref().unwrap().since > long_ago, "another, there too: it moves again");
+    assert!(state.globe.weather.as_ref().unwrap().since > long_ago, "another, there too: it moves again");
     state.player.now.as_mut().unwrap().station = tokyo_fm;
     screen(&mut state, 132, 44);
     for (temperature, code) in [(12.0, 0), (12.0, 3), (11.0, 0)] {
-        state.weather.as_mut().unwrap().since = long_ago;
+        state.globe.weather.as_mut().unwrap().since = long_ago;
         let changed = Weather { temperature, code, utc_offset: 9 * 3600 };
         state.places.on_weather(weather_key(35.68, 139.76), Ok(changed), now);
         screen(&mut state, 132, 44);
-        assert!(state.weather.as_ref().unwrap().since > long_ago, "{temperature}°, code {code}: it moves again");
+        assert!(state.globe.weather.as_ref().unwrap().since > long_ago, "{temperature}°, code {code}: it moves again");
     }
 
     // A station where you are shows where it is too.
@@ -844,13 +851,13 @@ fn the_globe_turns_to_the_station() {
     state.local_offset = 9 * 3600;
     assert_eq!(caption(&screen(&mut state, 132, 44)), night);
     state.places.home = None;
-    let first = state.globe.unwrap().target();
+    let first = state.globe.turn.unwrap().target();
 
     // Another station: it turns, and the screen keeps redrawing until it's there.
     state.on_key(key(KeyCode::Down), now);
     state.on_key(key(KeyCode::Enter), now);
     render(&mut state, 132, 44);
-    let turn = state.globe.unwrap();
+    let turn = state.globe.turn.unwrap();
     assert_ne!(turn.target(), first);
     assert!(turn.is_turning(Instant::now()) && state.is_animating());
 
@@ -865,7 +872,7 @@ fn the_globe_turns_to_the_station() {
     assert!(state.hits.map.height >= MAP_ROWS_MIN, "a short window: {:?}", state.hits.map);
     state.on_key(key(KeyCode::Char('m')), now);
     render(&mut state, 132, 44);
-    assert_eq!((state.map_style, state.hits.map), (MapStyle::Off, Rect::default()));
+    assert_eq!((state.look.map_style, state.hits.map), (MapStyle::Off, Rect::default()));
     assert_eq!(state.settings().map, MapStyle::Off, "remembered");
     state.on_key(key(KeyCode::Char('m')), now);
     render(&mut state, 132, 44);
@@ -884,7 +891,7 @@ fn shows_the_time_and_weather_here_and_there() {
 
     use termamp_app::places::weather_key;
     let mut state = loaded();
-    state.map_style = MapStyle::Off; // where the station is goes on the right of the live row
+    state.look.map_style = MapStyle::Off; // where the station is goes on the right of the live row
     let at = |name: &str, state_name: &str, coordinates: Option<(f64, f64)>, clicks| termamp_core::Station {
         stationuuid: name.into(),
         name: name.into(),
@@ -1022,7 +1029,7 @@ fn likes_songs_with_a_click() {
 
     // Played, ticked "liked only": the heart, the song and where you heard it.
     click(&mut state, find(&text, "liked only"), now);
-    assert!(state.boxes[PLAYED].source.is_liked());
+    assert!(state.lists.boxes[PLAYED].source.is_liked());
     let text = screen(&mut state, 130, 40);
     println!("{text}");
     assert!(text.contains("[x] liked only"), "{text}");
@@ -1058,7 +1065,7 @@ fn the_players_heart_likes_the_song_playing() {
     render(&mut state, 132, 50);
     state.update(Action::Focus(Pane::Box(PLAYED)));
     state.on_key(key(KeyCode::Down), now);
-    assert_eq!(state.boxes[PLAYED].selected(), Some(1), "the cursor on Clinic - Energies");
+    assert_eq!(state.lists.boxes[PLAYED].selected(), Some(1), "the cursor on Clinic - Energies");
     let text = screen(&mut state, 132, 50);
     let (x, y) = find(&text, "♪ Air - Alpha Beta Gaga");
     let heart = (x + "♪ Air - Alpha Beta Gaga  ".chars().count() as u16, y);
@@ -1112,15 +1119,15 @@ fn the_mouse_does_everything_the_keys_do() {
     state.popup = None;
     // The search's box starts a search.
     click(&mut state, find(&text, "/ search stations"), later);
-    assert!(state.search_active, "the search's box");
+    assert!(state.search.active, "the search's box");
     state.on_key(key(KeyCode::Char('j')), later);
     state.on_key(key(KeyCode::Char('a')), later);
     let text = screen(&mut state, 132, 30);
     click(&mut state, find(&text, "⏎ done"), later);
-    assert!(!state.search_active, "⏎ done");
+    assert!(!state.search.active, "⏎ done");
     let text = screen(&mut state, 132, 30);
     click(&mut state, find(&text, "esc clears"), later);
-    assert!(state.search_text.is_empty() && state.results.is_none(), "esc clears");
+    assert!(state.search.text.is_empty() && state.search.results.is_none(), "esc clears");
     assert_eq!(state.pane(), Pane::Box(MINE), "The playlist, where the results were");
     // → open in the Library, until a list of stations, which can be sorted.
     state.on_key(key(KeyCode::Char('a')), later);
@@ -1135,17 +1142,17 @@ fn the_mouse_does_everything_the_keys_do() {
         assert_eq!(state.focus(), focus + 1, "→ open");
         text = screen(&mut state, 132, 30);
     }
-    let sort = state.sort;
+    let sort = state.lists.sort;
     click(&mut state, find(&text, "s sort"), later);
-    assert_ne!(state.sort, sort, "s sort");
+    assert_ne!(state.lists.sort, sort, "s sort");
 
     // In the help, every key is a button; the ones it shows the setting of keep it open.
     state.popup = Some(Popup::Help);
     let text = screen(&mut state, 132, 40);
-    let theme = state.theme.name.clone();
+    let theme = state.look.theme.name.clone();
     let (x, y) = find(&text, "theme: ");
     click(&mut state, (x, y), later);
-    assert!(matches!(state.popup, Some(Popup::Help)) && state.theme.name != theme, "t theme, and the help stays");
+    assert!(matches!(state.popup, Some(Popup::Help)) && state.look.theme.name != theme, "t theme, and the help stays");
     let text = screen(&mut state, 132, 40);
     let (x, y) = find(&text, "J K");
     click(&mut state, (x + 2, y), later);
@@ -1181,7 +1188,7 @@ fn the_mouse_does_everything_the_keys_do() {
 fn lights_up_what_the_pointer_is_over() {
     let mut state = browsing();
     let text = screen(&mut state, 132, 30);
-    let accent = state.theme.accent;
+    let accent = state.look.theme.accent;
     // A key hint at the bottom.
     let help = find(&text, "? help");
     assert!(state.on_pointer(ratatui::layout::Position::new(help.0 + 2, help.1)), "on a hint: draw again");
@@ -1194,7 +1201,7 @@ fn lights_up_what_the_pointer_is_over() {
     let (x, y) = (row.0, row.1 + 1);
     assert!(state.on_pointer(ratatui::layout::Position::new(x, y)));
     let buffer = render(&mut state, 132, 30);
-    assert_eq!(buffer[(x, y)].bg, state.theme.selection_dim, "a faint bar on the row");
+    assert_eq!(buffer[(x, y)].bg, state.look.theme.selection_dim, "a faint bar on the row");
     // Nothing clickable: nothing lights up.
     assert!(state.on_pointer(ratatui::layout::Position::new(0, 0)));
     assert_eq!(state.hover(), None);
@@ -1204,7 +1211,10 @@ fn lights_up_what_the_pointer_is_over() {
     let volume = state.hits.volume;
     state.on_pointer(ratatui::layout::Position::new(volume.x + 1, volume.y));
     let buffer = render(&mut state, 132, 40);
-    assert!((volume.x..volume.right()).all(|x| buffer[(x, volume.y)].bg == state.theme.selection_dim), "a faint bar");
+    assert!(
+        (volume.x..volume.right()).all(|x| buffer[(x, volume.y)].bg == state.look.theme.selection_dim),
+        "a faint bar"
+    );
     state.pointer = None;
     // In the help, its keys.
     state.popup = Some(Popup::Help);
@@ -1252,8 +1262,8 @@ fn keeps_the_songs_played_and_stations_like_the_one_playing() {
     assert_eq!(state.on_engine(Event::Title("Clinic - Energies".into())), vec![], "the same one again");
     assert_eq!(state.on_engine(Event::Title("Berlin Jazz".into())), vec![], "the station's name");
     state.on_engine(Event::Title("Air - Alpha Beta Gaga".into()));
-    assert_eq!(names(&state.boxes[PLAYED]), ["Air - Alpha Beta Gaga", "Clinic - Energies"]);
-    assert_eq!(names(&state.boxes[SIMILAR]), ["Tokyo Jazz"], "it shares a tag");
+    assert_eq!(names(&state.lists.boxes[PLAYED]), ["Air - Alpha Beta Gaga", "Clinic - Energies"]);
+    assert_eq!(names(&state.lists.boxes[SIMILAR]), ["Tokyo Jazz"], "it shares a tag");
 
     // A tall, wide window: the middle row, under the main one, two fifths of the
     // window, a third of the width each: Recent, Played, More like this.
@@ -1283,10 +1293,10 @@ fn keeps_the_songs_played_and_stations_like_the_one_playing() {
     state.on_key(key(KeyCode::Tab), now);
     assert_eq!(state.pane(), Pane::Box(SIMILAR));
     assert_eq!(play_command(&state.on_key(key(KeyCode::Enter), now)), Some("Tokyo Jazz"));
-    assert_eq!(state.boxes[SIMILAR].title, "More like Berlin Jazz");
+    assert_eq!(state.lists.boxes[SIMILAR].title, "More like Berlin Jazz");
     state.on_key(key(KeyCode::Char('r')), now);
     assert_eq!(
-        (state.boxes[SIMILAR].title.as_str(), names(&state.boxes[SIMILAR])),
+        (state.lists.boxes[SIMILAR].title.as_str(), names(&state.lists.boxes[SIMILAR])),
         ("More like Tokyo Jazz", vec!["Berlin Jazz".to_string()])
     );
     state.on_key(key(KeyCode::Esc), now);
@@ -1334,7 +1344,7 @@ fn a_song_is_in_played_once() {
     assert_eq!(state.player.now.as_ref().unwrap().station.name, "Berlin Jazz");
     assert_eq!(state.on_engine(Event::Title("Clinic - Energies".into())), vec![Command::SavePlayed]);
     assert_eq!(
-        names(&state.boxes[PLAYED]),
+        names(&state.lists.boxes[PLAYED]),
         ["Clinic - Energies", "Air - Alpha Beta Gaga"],
         "it moves up, not in twice"
     );
@@ -1377,10 +1387,10 @@ fn a_tag_under_the_name_lists_its_stations() {
     click(&mut state, (tag.x + 1, tag.y), now);
     let text = screen(&mut state, 130, 40);
     println!("{text}");
-    assert_eq!(state.search_text, "#jazz", "as if you'd searched it");
+    assert_eq!(state.search.text, "#jazz", "as if you'd searched it");
     assert_eq!(names(state.column(Pane::Box(MINE)).unwrap()), ["Berlin Jazz", "Tokyo Jazz"], "in the playlist's box");
     state.on_key(key(KeyCode::Esc), now);
-    assert!(state.results.is_none() && state.search_text.is_empty(), "esc goes back");
+    assert!(state.search.results.is_none() && state.search.text.is_empty(), "esc goes back");
 }
 
 #[test]
@@ -1491,7 +1501,7 @@ fn picks_stations_from_the_playlist_for_a_qr_code() {
     let text = screen(&mut state, 132, 44);
     click(&mut state, find(&text, "c share"), now); // the playlist's hint, as if pressed
     assert!(matches!(state.popup, Some(Popup::Qr(_))), "{text}");
-    let colours = state.theme.qr_colours();
+    let colours = state.look.theme.qr_colours();
     let buffer = render(&mut state, 132, 44);
     let text = text_of(&buffer);
     println!("{text}");
@@ -1558,7 +1568,7 @@ fn picks_stations_from_the_playlist_for_a_qr_code() {
     state.on_key(key(KeyCode::Char('t')), now);
     state.on_key(key(KeyCode::Char('c')), now);
     let text = screen(&mut state, 132, 44);
-    let theme = state.theme.base();
+    let theme = state.look.theme.base();
     assert_ne!(theme, "phosphor");
     assert!(text.contains(&format!("https://termamp.com/session#{theme}.")), "{text}");
 }

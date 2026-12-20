@@ -2,15 +2,19 @@
 
 mod action;
 mod app;
-mod browse;
 mod globe;
+mod keys;
+mod lists;
+mod look;
+mod mouse;
 mod player;
+mod popups;
+mod search;
 mod settings;
 mod shared;
 mod state;
 mod theme;
-mod ui;
-mod weather;
+mod view;
 
 use std::io::stdout;
 

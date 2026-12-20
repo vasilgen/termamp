@@ -1,42 +1,41 @@
 //! The globe's box: the globe turning to the station, and where it is, the time there
-//! and the weather.
+//! and the weather. And the line that says where the station is, which the player shows
+//! too when there's no globe.
 
-use super::*;
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Stylize};
+use ratatui::symbols::Marker;
+use ratatui::text::Line;
+use ratatui::widgets::canvas::{Canvas, Circle, Line as CanvasLine, Points};
+
+use super::state::Spot;
+use super::weather::Picture;
+use super::{View, coastline, is_day, project};
+use crate::shared::{Ui, framed, sides};
+use crate::theme::Theme;
 
 /// How many columns the globe takes per row: a cell is about twice as tall as it's
 /// wide, so at 2 it's round.
-pub(super) const GLOBE_ASPECT: u16 = 2;
+const GLOBE_ASPECT: u16 = 2;
+/// The globe's rows at the least: the blank row at the bottom of its box makes way first.
+pub const MAP_ROWS_MIN: u16 = 6;
 
 /// Which part of where the station is: all of it on one line, or the place or the time
 /// alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Caption {
+pub enum Caption {
     All,
     Place,
     Time,
-}
-
-/// Where the station playing is, or your city before anything plays: its latitude and
-/// longitude.
-fn location(state: &State) -> Option<(f64, f64)> {
-    match &state.player.now {
-        Some(_) => state.playing_location().map(|place| (place.latitude, place.longitude)),
-        None => state.places.home.as_ref().map(|home| (home.latitude, home.longitude)),
-    }
 }
 
 /// `Munich, DE · 12:01 · 1° cloudy`: where the station playing is (its town, or its
 /// region, and its country's code), the time there and the weather; before anything
 /// plays, your city. In at most `room` columns: the weather's words go first, then the
 /// weather, the time and the town. `…` while the weather is on its way.
-pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption) -> Option<Line<'static>> {
-    let (name, code) = match &state.player.now {
-        Some(now) => (state.playing_place_name(), now.station.countrycode.trim().to_uppercase()),
-        None => {
-            let home = state.places.home.as_ref()?;
-            (Some(home.name.clone()), home.country_code.trim().to_uppercase())
-        }
-    };
+pub fn place_line(spot: &Spot, t: &Theme, room: usize, caption: Caption) -> Option<Line<'static>> {
+    let (name, code) = spot.place.as_ref()?;
     let place = |with_name: bool| {
         let text = match (name.as_deref().filter(|_| with_name), code.is_empty()) {
             (Some(name), false) => format!("{name}, {code}"),
@@ -45,21 +44,13 @@ pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption
         };
         (!text.is_empty()).then(|| text.fg(t.text))
     };
-    let (mut time, mut weather, mut degrees) = (None, None, None);
-    if state.config.weather
-        && let Some((latitude, longitude)) = location(state)
-    {
-        match state.places.weather_at(latitude, longitude) {
-            Some(found) => {
-                time = Some(clock(state.now_unix, found.utc_offset, state.config.clock == Clock::H12).fg(t.text));
-                let short = found.short(state.units());
-                degrees = short.split(' ').next().map(|text| text.to_string().fg(t.text));
-                weather = Some(short.fg(t.text));
-            }
-            None if !state.places.weather_failed(latitude, longitude) => time = Some("…".fg(t.dim)),
-            None => {}
-        }
-    }
+    let time = match &spot.time {
+        Some(time) => Some(time.clone().fg(t.text)),
+        None => spot.waiting.then(|| "…".fg(t.dim)),
+    };
+    let weather = spot.weather.clone().map(|weather| weather.fg(t.text));
+    let degrees =
+        spot.weather.as_ref().and_then(|weather| weather.split(' ').next()).map(|text| text.to_string().fg(t.text));
     let variants = match caption {
         Caption::All => vec![
             [place(true), time.clone(), weather],
@@ -87,23 +78,10 @@ pub(super) fn place_line(state: &State, t: &Theme, room: usize, caption: Caption
         .find(|line| line.width() > 0 && line.width() <= room)
 }
 
-/// The weather where the station is, on two rows: its picture, and beside it the
-/// temperature and the words, if they fit in `room` columns.
-fn weather_lines(state: &mut State, t: &Theme, room: usize) -> Option<Vec<Line<'static>>> {
-    let (latitude, longitude) = location(state)?;
-    let found = state.places.weather_at(latitude, longitude)?;
-    let (code, short) = (found.code, found.short(state.units()));
-    let (degrees, words) = short.split_once(' ').unwrap_or((&short, ""));
-    // The sun or the moon by where the sun is now, as the globe has it.
-    let day = globe::is_day(globe::subsolar(state.now_unix), longitude, latitude);
-    // Another station, or other weather: the picture moves again.
-    let station = state.player.station().map(|station| station.stationuuid.clone());
-    let same = |shown: &Showing| shown.station == station && shown.text == short && shown.day == day;
-    if !state.weather.as_ref().is_some_and(same) {
-        state.weather = Some(Showing { station, text: short.clone(), code, day, since: Instant::now() });
-    }
-    let picture = state.weather.as_ref().and_then(Showing::picture);
-    state.hits.weather = picture;
+/// The weather on two rows: its `picture`, and beside it the temperature and the
+/// words, if they fit in `room` columns.
+fn weather_lines(weather: &str, picture: Option<Picture>, t: &Theme, room: usize) -> Vec<Line<'static>> {
+    let (degrees, words) = weather.split_once(' ').unwrap_or((weather, ""));
     let line = |row: usize, words: &str| {
         let picture = picture.map(|picture| {
             let color = if picture.bright { t.accent } else { t.text };
@@ -115,24 +93,35 @@ fn weather_lines(state: &mut State, t: &Theme, room: usize) -> Option<Vec<Line<'
     if lines[1].width() > room {
         lines[1] = line(1, "");
     }
-    Some(lines)
+    lines
 }
 
-/// The globe's box: at the bottom, where the station is and the time there, and under a
-/// faint line the weather; the globe in the middle of what's left.
-pub(super) fn draw_map_box(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme) {
+/// The globe's box, when the globe is `on`: at the bottom, where the station is and the
+/// time there, and under a faint line the weather (`with_weather`) and its `picture`;
+/// the globe, facing `view`, in the middle of what's left. A click on the weather
+/// switches °C and °F.
+pub fn map_box(
+    ui: &mut Ui,
+    area: Rect,
+    spot: &Spot,
+    view: View,
+    picture: Option<Picture>,
+    on: bool,
+    with_weather: bool,
+) {
+    let t = ui.t;
     let block = framed(false, t).padding(sides(3));
     let inner = block.inner(area);
-    frame.render_widget(block, area);
+    ui.frame.render_widget(block, area);
     let aspect = GLOBE_ASPECT;
-    if state.map_style == MapStyle::Off || inner.height < 2 {
+    if !on || inner.height < 2 {
         return;
     }
     // From the bottom up: a blank row when the globe has one to spare, the weather's two
     // rows, the line, the time, the place, and at least a blank row under the globe. The
     // rows are kept while the weather's on its way, so nothing moves.
     let widest = inner.width / aspect;
-    let (text, line) = if state.config.weather { (4, 1) } else { (1, 0) };
+    let (text, line) = if with_weather { (4, 1) } else { (1, 0) };
     let room = inner.height.saturating_sub(text + line + 1);
     let pad = u16::from(room > MAP_ROWS_MIN.min(widest));
     let rows = (room - pad).min(widest);
@@ -148,20 +137,21 @@ pub(super) fn draw_map_box(frame: &mut Frame, area: Rect, state: &mut State, t: 
         width,
         height: rows,
     };
-    draw_map(frame, map, state, t);
+    ui.hits.map = map;
+    globe(ui, map, view, spot);
     // The words may go a column into the globe's padding. Each line is in the middle, the
     // weather's two as one.
     let words = Rect { x: area.x + 2, width: area.width.saturating_sub(4), ..inner };
     let room = usize::from(words.width);
-    let mut draw = |lines: Vec<Line>, y: u16| {
+    let mut draw = |lines: Vec<Line<'static>>, y: u16| {
         let width = lines.iter().map(Line::width).max().unwrap_or_default() as u16;
         let at = Rect { x: words.x + words.width.saturating_sub(width) / 2, y, width, height: lines.len() as u16 };
         let at = at.intersection(words);
-        frame.render_widget(Paragraph::new(lines), at);
+        ui.text(at, lines);
         at
     };
-    let place = place_line(state, t, room, Caption::Place);
-    let time = place_line(state, t, room, Caption::Time);
+    let place = place_line(spot, t, room, Caption::Place);
+    let time = place_line(spot, t, room, Caption::Time);
     let weather_at = bottom - 2;
     if time.is_some() {
         draw(vec![Line::from("─".repeat(room / 2).fg(t.border_faint))], weather_at - 1);
@@ -169,39 +159,22 @@ pub(super) fn draw_map_box(frame: &mut Frame, area: Rect, state: &mut State, t: 
     for (line, y) in place.into_iter().chain(time).zip(place_at..) {
         draw(vec![line], y);
     }
-    if let Some(lines) = weather_lines(state, t, room) {
-        let at = draw(lines, weather_at);
-        state.hits.keys.push((at, KeyCode::Char('w')));
+    if let Some(weather) = &spot.weather {
+        let at = draw(weather_lines(weather, picture, t, room), weather_at);
+        ui.hits.weather = picture;
+        ui.hits.keys.push((at, KeyCode::Char('w')));
     }
 }
 
-/// The globe in its box.
-pub(super) fn draw_map(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme) {
-    state.hits.map = area;
-    draw_globe(frame, area, state, t, false);
-}
-
-/// The globe, turning to face the station playing (or your city): coastlines, bright
-/// where it's day and dim where it's night, over a faint grid every 30°. The station is
-/// an amber dot, your city a small white one. `small`: the folded bar's, a few
-/// characters across, without the grid or your city.
-pub(super) fn draw_globe(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme, small: bool) {
-    let now = Instant::now();
-    let station = state.playing_location().map(|place| (place.longitude, place.latitude));
-    let home = state.places.home.as_ref().map(|home| (home.longitude, home.latitude));
-    // Face the station, or you; not straight down at a pole.
-    let (longitude, latitude) = station.or(home).unwrap_or((15.0, 30.0));
-    let target = View { longitude, latitude: latitude.clamp(-55.0, 55.0) };
-    let turn = state.globe.get_or_insert_with(|| Turn::facing(target, now));
-    if turn.target() != target {
-        turn.turn_to(target, now);
-    }
-    let view = turn.at(now);
-    let place = |lon: f64, lat: f64| globe::project(view, lon, lat);
+/// The globe, facing `view`: coastlines, bright where it's day and dim where it's night,
+/// over a faint grid every 30°. The station is an amber dot, your city a small white one.
+pub fn globe(ui: &mut Ui, area: Rect, view: View, spot: &Spot) {
+    let t = ui.t;
+    let place = |lon: f64, lat: f64| project(view, lon, lat);
 
     // The grid, dotted: a point every 6° along the parallels and meridians.
     let mut grid = Vec::new();
-    for i in (0..60).filter(|_| !small) {
+    for i in 0..60 {
         let along = -180.0 + 6.0 * f64::from(i);
         for parallel in [-60.0, -30.0, 0.0, 30.0, 60.0] {
             grid.extend(place(along, parallel));
@@ -214,12 +187,11 @@ pub(super) fn draw_globe(frame: &mut Frame, area: Rect, state: &mut State, t: &T
     }
     // The coasts: every point, and a line to the next one when it's near (the data
     // runs on from one coast to the next).
-    let sun = globe::subsolar(state.now_unix);
     let (mut day, mut night) = ((Vec::new(), Vec::new()), (Vec::new(), Vec::new()));
-    for pair in globe::coastline().windows(2) {
+    for pair in coastline().windows(2) {
         let ((lon, lat), (next_lon, next_lat)) = (pair[0], pair[1]);
         let Some(here) = place(lon, lat) else { continue };
-        let (points, lines) = if globe::is_day(sun, lon, lat) { &mut day } else { &mut night };
+        let (points, lines) = if is_day(spot.sun, lon, lat) { &mut day } else { &mut night };
         points.push(here);
         if (lon - next_lon).abs() < 5.0
             && (lat - next_lat).abs() < 5.0
@@ -245,12 +217,12 @@ pub(super) fn draw_globe(frame: &mut Frame, area: Rect, state: &mut State, t: &T
                     ctx.draw(&CanvasLine { x1, y1, x2, y2, color });
                 }
             }
-            if let Some((x, y)) = home.filter(|_| !small).and_then(|(lon, lat)| place(lon, lat)) {
+            if let Some((x, y)) = spot.home.and_then(|(lon, lat)| place(lon, lat)) {
                 ctx.print(x, y, "•".fg(t.text).bold());
             }
-            if let Some((x, y)) = station.and_then(|(lon, lat)| place(lon, lat)) {
+            if let Some((x, y)) = spot.station.and_then(|(lon, lat)| place(lon, lat)) {
                 ctx.print(x, y, "●".fg(t.matched).bold());
             }
         });
-    frame.render_widget(canvas, area);
+    ui.frame.render_widget(canvas, area);
 }

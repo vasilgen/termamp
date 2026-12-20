@@ -4,43 +4,26 @@
 //! out. That keeps this part easy to test.
 
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Position, Rect};
-use ratatui::widgets::TableState;
 use termamp_app::config::Config;
-use termamp_app::files::Song;
-use termamp_app::jobs::{Done, Job, Service, song_query};
-use termamp_app::library::{Library, Undone};
+use termamp_app::jobs::{Done, Job};
+use termamp_app::library::Library;
 use termamp_app::places::Places;
-use termamp_audio::Event;
 use termamp_core::Station;
-use termamp_core::index::{Index, Location, StationRef, Streams};
-use termamp_core::weather::Units;
+use termamp_core::index::{Index, StationRef};
 
 use crate::action::Action;
-use crate::browse::{Column, Context, Section, Sort, Source};
-use crate::globe::{MapStyle, Turn};
-use crate::player::state::{Ffmpeg, Player, VOLUME_STEP};
-use crate::settings::Settings;
-use crate::theme::{Depth, Palette, Theme, default_index};
-use crate::weather::{Picture, Showing};
-
-mod done;
-mod keys;
-mod library;
-mod mouse;
-mod playback;
-mod search;
-mod view;
-
-/// Wait this long after the last keystroke before searching the directory online
-/// (before the station list has downloaded) or the local station list.
-pub const ONLINE_SEARCH_DELAY: Duration = Duration::from_millis(400);
-pub const LOCAL_SEARCH_DELAY: Duration = Duration::from_millis(120);
-pub const MIN_SEARCH_CHARS: usize = 2;
+use crate::globe::state::Globe;
+use crate::globe::weather::Picture;
+use crate::lists::browse::{Section, Source};
+use crate::lists::state::Lists;
+use crate::look::Look;
+use crate::player::state::{Ffmpeg, Player};
+use crate::popups::Popup;
+use crate::search::state::Search;
 
 /// The boxes, by their place in [`State::boxes`]: under the lists the songs played and
 /// stations like the one playing; at the top, beside or under the player, the playlist.
@@ -56,11 +39,8 @@ pub enum Pane {
     List(usize),
     Box(usize),
 }
-/// The most stations the QR code takes: the phone's player shows five.
-pub const SHARE_MOST: usize = 5;
 const MESSAGE_FOR: Duration = Duration::from_secs(5);
-const PAGE: usize = 10;
-const DOUBLE_CLICK: Duration = Duration::from_millis(400);
+pub(crate) const PAGE: usize = 10;
 /// Something for the app to do.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
@@ -83,32 +63,6 @@ pub enum Command {
     Quit,
 }
 
-/// The box that says a station needs ffmpeg. It plays when ffmpeg is ready.
-pub struct FfmpegPopup {
-    pub station: StationRef,
-    /// Why ffmpeg is needed, e.g. "HLS".
-    pub format: String,
-}
-
-/// The QR picker (`c`): the playlist, with the stations the code takes to your phone
-/// ticked.
-#[derive(Debug, Default)]
-pub struct Picker {
-    /// One for each station in the playlist, in its order: in the code or not.
-    pub ticked: Vec<bool>,
-    /// The row with the cursor, and how far the list is scrolled.
-    pub table: TableState,
-}
-
-/// The one popup open. A new one replaces the old one; none waits underneath.
-pub enum Popup {
-    Intro,
-    Help,
-    SongMenu(String),
-    Qr(Picker),
-    Ffmpeg(FfmpegPopup),
-}
-
 /// The local copy of the directory.
 #[derive(Debug, Clone, PartialEq)]
 pub enum IndexStatus {
@@ -122,7 +76,9 @@ pub enum IndexStatus {
     Failed(String),
 }
 
-/// Clickable things, recorded by [`crate::ui`] while drawing.
+/// What drawing noted, for the state to keep (see [`State::on_drawn`]): where things are
+/// to click, how far the lists scrolled to keep their cursors in sight, and how many
+/// equalizer bars fit.
 #[derive(Debug, Default)]
 pub struct Hits {
     /// The list area of each column on screen (the boxes under the lists too), and
@@ -148,6 +104,11 @@ pub struct Hits {
     /// Column titles, and the path to the columns scrolled out of view on the left: a
     /// click goes to that column (they're the back buttons).
     pub titles: Vec<(Rect, Pane)>,
+    /// How far each list on screen is scrolled, and the QR picker's list.
+    pub scrolled: Vec<(Pane, usize)>,
+    pub picker: Option<usize>,
+    /// How many bars of the equalizer fit.
+    pub eq_bars: Option<usize>,
 }
 
 /// What lights up under the mouse pointer, so it's plain what can be clicked.
@@ -161,17 +122,17 @@ pub enum Hover {
 }
 
 impl Hits {
-    fn column_at(&self, at: Position) -> Option<(Rect, Pane)> {
+    pub(crate) fn column_at(&self, at: Position) -> Option<(Rect, Pane)> {
         self.columns.iter().copied().find(|(area, _)| area.contains(at))
     }
 
     /// True if the column was drawn: the boxes under the lists aren't in a short or a
     /// narrow window.
-    fn shows(&self, pane: Pane) -> bool {
+    pub(crate) fn shows(&self, pane: Pane) -> bool {
         self.columns.iter().any(|&(_, shown)| shown == pane)
     }
 
-    fn button_at(&self, at: Position) -> Option<Action> {
+    pub(crate) fn button_at(&self, at: Position) -> Option<Action> {
         self.buttons.iter().find(|(area, _)| area.contains(at)).map(|(_, action)| action.clone())
     }
 }
@@ -181,41 +142,13 @@ pub struct State {
     pub index_status: IndexStatus,
     /// Favorites, Recent, Liked songs and the songs played. Set before [`State::start`].
     pub library: Library,
-    /// Most played stations from the API, shown until the station list is ready.
-    api_top: Vec<StationRef>,
-    pub sort: Sort,
-    /// Only the best stream of each station (`b`).
-    pub best_streams: bool,
-
-    /// The Finder columns, Library first.
-    pub columns: Vec<Column>,
-    focus: usize,
-    /// The boxes under the lists: the songs played ([`PLAYED`]), and stations like the
-    /// one playing ([`SIMILAR`]).
-    pub boxes: Vec<Column>,
-    /// The box keys act on, if they act on one (Tab goes there) instead of the lists.
-    box_focus: Option<usize>,
-    /// Whether the middle row (Recent, Played, More like this) is on screen: without
-    /// it, as in a narrow or short window, Recent goes back in the Library.
-    middle_row: bool,
-    /// Whether the lists are on screen: a very short window shows only the player and
-    /// The playlist, which then has the keys.
-    lists: bool,
+    /// The Finder columns and the boxes, where the keys are, and how they're sorted.
+    pub lists: Lists,
     /// This build, from `App` (see `app::build_stamp`): the introduction opens once in
     /// each. A test's is empty.
     pub build: String,
-    /// Search results, shown instead of the columns while there's a search.
-    pub results: Option<Column>,
-    /// Online results in their natural order, for re-sorting.
-    online_results: Vec<StationRef>,
-
-    pub search_text: String,
-    pub search_active: bool,
-    search_due: Option<Instant>,
-    generation: u64,
-    pending_query: String,
-    pub loading: bool,
-    pub list_error: Option<String>,
+    /// What's typed in the search box, and the results.
+    pub search: Search,
 
     /// What's playing, the volume, the equalizer and ffmpeg.
     pub player: Player,
@@ -226,30 +159,22 @@ pub struct State {
     /// For animations (spinner, scrolling titles).
     pub clock: Instant,
 
-    pub theme: Theme,
-    themes: Vec<Palette>,
-    theme_index: usize,
-    depth: Depth,
-    pub map_style: MapStyle,
-    /// °C or °F, if you've chosen in the app (see [`State::units`]).
-    pub units: Option<Units>,
-    /// Where the globe faces and where it's turning, once it has been drawn.
-    pub globe: Option<Turn>,
+    /// The theme, the globe on or off, °C or °F.
+    pub look: Look,
+    /// Where the globe faces, and the weather's picture under it.
+    pub globe: Globe,
 
     pub config: Config,
-    /// The weather's picture under the globe.
-    pub weather: Option<Showing>,
     /// Your city, the weather there and where the station playing is, and its town.
     pub places: Places,
     /// The last click on the equalizer: a double-click counts once.
-    last_eq_click: Option<Instant>,
+    pub(crate) last_eq_click: Option<Instant>,
     /// Your offset from UTC in seconds, and the time (seconds since 1970), kept up to
     /// date by the app.
     pub local_offset: i32,
     pub now_unix: i64,
 
     pub hits: Hits,
-    last_click: Option<(Instant, Pane, usize)>,
     /// Where the mouse pointer is, if it has moved over the app.
     pub pointer: Option<Position>,
 }
@@ -260,44 +185,21 @@ impl State {
             index: None,
             index_status: IndexStatus::Loading,
             library: Library::new(favorites, recent, Vec::new(), Vec::new()),
-            api_top: Vec::new(),
-            sort: Sort::Natural,
-            best_streams: false,
-            columns: Vec::new(),
-            boxes: Vec::new(),
-            box_focus: None,
-            middle_row: true,
-            lists: true,
+            lists: Lists { middle_row: true, on_screen: true, ..Lists::default() },
             build: String::new(),
-            focus: 0,
-            results: None,
-            online_results: Vec::new(),
-            search_text: String::new(),
-            search_active: false,
-            search_due: None,
-            generation: 0,
-            pending_query: String::new(),
-            loading: false,
-            list_error: None,
+            search: Search::default(),
             player: Player::new(volume, ffmpeg_found),
             popup: None,
             message: None,
             clock: Instant::now(),
-            theme: Theme::default(),
-            themes: Palette::builtin(),
-            theme_index: default_index(&Palette::builtin()),
-            depth: Depth::TrueColor,
-            weather: None,
-            map_style: MapStyle::default(),
-            units: None,
-            globe: None,
+            look: Look::default(),
+            globe: Globe::default(),
             config: Config::default(),
             places: Places::new(&Config::default(), None),
             last_eq_click: None,
             local_offset: 0,
             now_unix: 0,
             hits: Hits::default(),
-            last_click: None,
             pointer: None,
         }
     }
@@ -350,15 +252,8 @@ impl State {
             Action::Undo => self.undo_remove(),
             Action::MoveFavorite(by) => self.move_favorite(by),
             Action::OpenSongMenu => self.open_song_menu(),
-            Action::OpenPlayingSong => {
-                self.popup = self.player.song().map(|title| Popup::SongMenu(title.to_string()));
-                Vec::new()
-            }
-            Action::LookupSong(service) => {
-                let Some(Popup::SongMenu(title)) = self.popup.take() else { return Vec::new() };
-                self.say(format!("Looking up “{title}” on {}…", service.name()));
-                vec![Command::Run(Job::OpenSong { service, query: song_query(&title) })]
-            }
+            Action::OpenPlayingSong => self.open_playing_song(),
+            Action::LookupSong(service) => self.lookup_song(service),
             Action::Share => {
                 self.share();
                 Vec::new()
@@ -372,32 +267,35 @@ impl State {
                 Vec::new()
             }
             Action::StartSearch => {
-                self.search_active = true;
+                self.search.active = true;
                 Vec::new()
             }
             Action::CloseSearch => {
-                self.search_active = false;
+                self.search.active = false;
                 Vec::new()
             }
             Action::FinishSearch(now) => {
-                self.search_active = false;
-                if self.search_due.is_some() {
-                    self.search_due = Some(now);
+                self.search.active = false;
+                if self.search.due.is_some() {
+                    self.search.due = Some(now); // search now instead of waiting
                     return self.on_tick(now);
                 }
                 Vec::new()
             }
             Action::DeleteSearchChar(now) => {
-                self.search_text.pop();
-                self.text_changed(now)
+                self.search.text.pop();
+                self.search.changed(now, self.index.is_some());
+                Vec::new()
             }
             Action::TypeSearch { ch, at } => {
-                self.search_text.push(ch);
-                self.text_changed(at)
+                self.search.text.push(ch);
+                self.search.changed(at, self.index.is_some());
+                Vec::new()
             }
             Action::ClearSearch(now) => {
-                self.search_text.clear();
-                self.text_changed(now)
+                self.search.text.clear();
+                self.search.changed(now, self.index.is_some());
+                Vec::new()
             }
             Action::SearchTag(number) => {
                 let tag = self.player.station().and_then(|station| station.tag_list().nth(number));
@@ -413,7 +311,7 @@ impl State {
                 Vec::new()
             }
             Action::Focus(pane) => {
-                self.search_active = false;
+                self.search.active = false;
                 self.focus_pane(pane);
                 Vec::new()
             }
@@ -422,7 +320,7 @@ impl State {
                 Vec::new()
             }
             Action::LeaveBox => {
-                self.box_focus = None;
+                self.lists.box_focus = None;
                 Vec::new()
             }
             Action::GoRight => {
@@ -445,39 +343,28 @@ impl State {
             Action::CycleTheme => self.cycle_theme(),
             Action::ToggleGlobe => self.toggle_globe(),
             Action::ToggleUnits => self.toggle_units(),
-            Action::OpenHelp => {
-                let seen = matches!(self.popup, Some(Popup::Intro));
-                self.popup = Some(Popup::Help);
-                if seen { vec![Command::SaveSettings] } else { Vec::new() }
-            }
-            Action::ClosePopup => {
-                let seen = matches!(self.popup, Some(Popup::Intro));
-                self.popup = None;
-                if seen { vec![Command::SaveSettings] } else { Vec::new() }
-            }
+            Action::OpenHelp => self.open_help(),
+            Action::ClosePopup => self.close_popup(),
             Action::RetryFfmpeg => self.player.get_ffmpeg(),
             Action::Quit => vec![Command::Quit],
         }
     }
 
-    /// Themes to choose from, and what was chosen last time.
-    pub fn apply_settings(&mut self, settings: &Settings, themes: Vec<Palette>, depth: Depth) {
-        self.themes = if themes.is_empty() { Palette::builtin() } else { themes };
-        self.depth = depth;
-        self.theme_index = settings
-            .theme
-            .as_ref()
-            .and_then(|name| self.themes.iter().position(|p| p.name.eq_ignore_ascii_case(name)))
-            .unwrap_or_else(|| default_index(&self.themes));
-        self.theme = Theme::new(&self.themes[self.theme_index], depth);
-        self.player.eq_style = settings.equalizer;
-        self.map_style = settings.map;
-        self.units = settings.units;
-        self.best_streams = settings.best_streams;
-        self.popup = (settings.intro.as_deref() != Some(self.build.as_str())).then_some(Popup::Intro);
-        if let Some(volume) = settings.volume {
-            self.player.volume = volume.clamp(0.0, 1.0);
+    /// What drawing noted: the lists keep how far they scrolled, the player how many
+    /// equalizer bars fit, and clicks go where things were drawn.
+    pub fn on_drawn(&mut self, mut hits: Hits) {
+        for (pane, offset) in std::mem::take(&mut hits.scrolled) {
+            if let Some(column) = self.column_mut(pane) {
+                *column.table.offset_mut() = offset;
+            }
         }
+        if let (Some(offset), Some(Popup::Qr(picker))) = (hits.picker, &mut self.popup) {
+            *picker.table.offset_mut() = offset;
+        }
+        if let Some(bars) = hits.eq_bars {
+            self.player.eq_bars = bars;
+        }
+        self.hits = hits;
     }
 
     /// The config file, and the city in the time zone's name for when it names none.
@@ -486,45 +373,23 @@ impl State {
         self.config = config;
     }
 
-    pub fn settings(&self) -> Settings {
-        Settings {
-            theme: Some(self.theme.name.clone()),
-            equalizer: self.player.eq_style,
-            volume: Some(self.player.volume),
-            best_streams: self.best_streams,
-            map: self.map_style,
-            units: self.units,
-            intro: (!matches!(self.popup, Some(Popup::Intro))).then(|| self.build.clone()),
-        }
-    }
-
-    /// °C or °F: what you chose with `w`, or else the config's.
-    pub fn units(&self) -> Units {
-        self.units.unwrap_or(self.config.units)
-    }
-
-    /// Whether a popup is open: keys and clicks go to it, and the rest is faded.
-    pub fn modal(&self) -> bool {
-        self.popup.is_some()
-    }
-
     /// Opens on the playlist (it's what you come back for), on the station you played
     /// last if it's there; the lists below on Genres, which fill in once the station list
     /// is ready. With no stations of your own yet, the lists have the keys. With
     /// `autoplay` in the config, the station you played last starts playing.
     pub fn start(&mut self) -> Vec<Command> {
         let library = self.new_column(Source::Library);
-        self.columns = vec![library];
+        self.lists.columns = vec![library];
         let (mine, recent) = (Source::Section(Section::Favorites), Source::Section(Section::Recent));
-        self.boxes = vec![
+        self.lists.boxes = vec![
             self.new_column(Source::Played),
             self.new_column(Source::Similar),
             self.new_column(mine),
             self.new_column(recent),
         ];
         self.select(0, 0); // Genres
-        self.focus = 1;
-        if !self.columns[1].is_empty() {
+        self.lists.focus = 1;
+        if !self.lists.columns[1].is_empty() {
             self.select(1, 0);
         }
         if !self.library.favorites.is_empty() {
@@ -532,7 +397,7 @@ impl State {
             let last = self.library.recent.first().map(|station| station.stationuuid.as_str());
             let row = self.library.favorites.iter().position(|station| Some(station.stationuuid.as_str()) == last);
             if let Some(row) = row {
-                self.boxes[MINE].table.select(Some(row));
+                self.lists.boxes[MINE].table.select(Some(row));
             }
         }
         let mut commands = Vec::new();
@@ -542,14 +407,98 @@ impl State {
             commands.extend(self.play(last));
         }
         if self.index.is_none() {
-            self.generation += 1;
-            self.loading = true;
-            self.pending_query.clear();
-            commands.push(Command::Run(Job::Search { query: String::new(), generation: self.generation }));
+            commands.push(self.search.ask_online(String::new())); // the Top stations
         }
         commands.extend(self.places.locate().map(Command::Run));
         commands.extend(self.player.get_ffmpeg());
         commands
+    }
+}
+
+/// The station list as it loads, and the clock's tick.
+impl State {
+    /// The clock's tick: messages go after a while, the globe turns, and the weather
+    /// and the search go out when they're due.
+    pub fn on_tick(&mut self, now: Instant) -> Vec<Command> {
+        if self.message.as_ref().is_some_and(|(_, since)| now.duration_since(*since) >= MESSAGE_FOR) {
+            self.message = None;
+        }
+        self.move_globe(now);
+        let at = self.playing_location();
+        let mut commands: Vec<Command> = self.places.due(now, at).into_iter().map(Command::Run).collect();
+        if self.search.is_due(now) {
+            commands.extend(self.search());
+        }
+        commands
+    }
+
+    pub fn on_index_progress(&mut self, count: usize) {
+        if self.index.is_some() {
+            self.index_status = IndexStatus::Refreshing(count);
+        } else {
+            self.index_status = IndexStatus::Downloading(count);
+            self.refresh_where(|source| {
+                !matches!(source, Source::Section(Section::Top | Section::Favorites | Section::Recent))
+            });
+        }
+    }
+
+    /// The station list is ready (from disk or freshly downloaded).
+    pub fn on_index(&mut self, index: Index) -> Vec<Command> {
+        // Stations change their stream addresses: keep favorites up to date.
+        let changed = self.library.refresh_favorites(&index);
+        self.index = Some(index);
+        self.index_status = IndexStatus::Ready;
+        self.refresh();
+        if self.search.results.is_some() {
+            self.search.drop_request(); // the search on the station list replaces it
+            self.search.results = None;
+            self.search();
+        }
+        if changed { vec![Command::SaveFavorites] } else { Vec::new() }
+    }
+
+    pub fn on_index_failed(&mut self, error: &str) {
+        let error = friendly_error(error);
+        if self.index.is_some() {
+            self.index_status = IndexStatus::Ready;
+            self.say(format!("Couldn't update the station list: {error}"));
+        } else {
+            self.index_status = IndexStatus::Failed(error);
+            self.refresh();
+        }
+    }
+}
+
+impl State {
+    /// What a background job brought back. `App` carries out the commands that result.
+    pub fn on_done(&mut self, done: Done) -> Vec<Command> {
+        let now = Instant::now();
+        match done {
+            Done::Results(generation, result) => self.on_results(generation, result),
+            Done::Located(result) => {
+                if let Some(problem) = self.places.on_located(result, now) {
+                    self.say(problem);
+                }
+            }
+            Done::Weather(key, result) => self.places.on_weather(key, result, now),
+            Done::Town(key, result) => {
+                if self.places.on_town(key, result, now) {
+                    return vec![Command::SaveTowns];
+                }
+            }
+            Done::IndexProgress(count) => self.on_index_progress(count),
+            Done::Index(index) => return self.on_index(*index),
+            Done::IndexFailed(error) => self.on_index_failed(&error),
+            Done::FfmpegProgress(percent) => return self.on_ffmpeg(Ffmpeg::Downloading(percent)),
+            Done::Ffmpeg(Ok(path)) => {
+                let mut commands = vec![Command::SetFfmpeg(path)];
+                commands.extend(self.on_ffmpeg(Ffmpeg::Ready));
+                return commands;
+            }
+            Done::Ffmpeg(Err(error)) => return self.on_ffmpeg(Ffmpeg::Missing(error)),
+        }
+        Vec::new()
     }
 }
 

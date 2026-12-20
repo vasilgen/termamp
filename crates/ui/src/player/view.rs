@@ -12,6 +12,8 @@ use super::bigtext;
 use super::equalizer::{self, Meter};
 use super::state::{Ffmpeg, NowPlaying, Playback, Player};
 use crate::action::Action;
+use crate::globe::state::Spot;
+use crate::globe::view::{Caption, place_line};
 use crate::shared::{MARQUEE_GAP, Ui, marquee, panel_padding, truncate};
 use crate::theme::Theme;
 
@@ -124,6 +126,27 @@ pub fn big_letters(name: &str, width: u16, rows: usize) -> Option<Vec<String>> {
     bigtext::render(name, inner.saturating_sub(BIG_STAR_GAP + 1), rows / bigtext::LINE)
 }
 
+/// Before anything plays, on the name's row: `Good evening   pick a station to start`,
+/// by the `hour` where you are. With a `spot` (there's no globe), your city, its time
+/// and weather on the right.
+pub fn greeting(ui: &mut Ui, row: Rect, hour: i64, spot: Option<&Spot>) {
+    let t = ui.t;
+    let greeting = match hour {
+        5..=11 => "Good morning",
+        12..=17 => "Good afternoon",
+        18..=22 => "Good evening",
+        _ => "Late-night radio",
+    };
+    let left = Line::from(vec![greeting.fg(t.text).bold(), "   pick a station to start".fg(t.dim)]);
+    let room = usize::from(row.width).saturating_sub(left.width() + 4);
+    if let Some(place) = spot.and_then(|spot| place_line(spot, t, room, Caption::All)) {
+        let width = place.width() as u16;
+        ui.text(Rect { x: row.right() - width, width, ..row }, place);
+    }
+    let width = row.width.min(left.width() as u16);
+    ui.text(Rect { width, ..row }, truncate(left, usize::from(row.width)));
+}
+
 /// The station's name in plain letters, dim when it's stopped, and the ☆ after it.
 pub fn name(ui: &mut Ui, row: Rect, name: &str, stopped: bool, favorite: bool) {
     let t = ui.t;
@@ -156,20 +179,15 @@ pub fn star(ui: &mut Ui, at: Rect, favorite: bool) {
     ui.hits.buttons.push((at, Action::ToggleFavoritePlaying));
 }
 
-/// The room on the tags' row for where the station is: what the first tag leaves,
-/// half the row at least; with no tags, all of it.
-pub fn place_room(station: &Station, width: u16) -> usize {
-    let first = station.tag_list().next().map(|tag| tag.width() as u16);
-    usize::from(first.map_or(width, |first| width.saturating_sub(first + 3).max(width / 2)))
-}
-
 /// `its · tags` under the name, as many as fit, each a button that lists the stations
-/// with it. `place` (where the station is, its time and weather, when there's no globe)
-/// on the right.
-pub fn tags(ui: &mut Ui, row: Rect, station: &Station, place: Option<Line<'static>>) {
+/// with it. With a `spot` (when there's no globe), where the station is, its time and
+/// weather on the right: in what the first tag leaves, half the row at least.
+pub fn tags(ui: &mut Ui, row: Rect, station: &Station, spot: Option<&Spot>) {
     let t = ui.t;
     let mut row = row;
-    if let Some(place) = place {
+    let first = station.tag_list().next().map(|tag| tag.width() as u16);
+    let room = usize::from(first.map_or(row.width, |first| row.width.saturating_sub(first + 3).max(row.width / 2)));
+    if let Some(place) = spot.and_then(|spot| place_line(spot, t, room, Caption::All)) {
         let width = place.width() as u16;
         ui.text(Rect { x: row.right() - width, width, ..row }, place);
         row.width = row.width.saturating_sub(width + 3);

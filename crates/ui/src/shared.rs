@@ -1,13 +1,15 @@
-//! What drawing components share: the screen, the theme and clickable areas, and
-//! helpers for text that has to fit.
+//! What drawing components share: the screen, the theme and clickable areas; the
+//! boxes' frames; text that has to fit; key hints; and lists that scroll.
 
-use std::time::Duration;
+use std::ops::Range;
+use std::time::{Duration, Instant};
 
 use ratatui::Frame;
-use ratatui::layout::Rect;
-use ratatui::style::Stylize;
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::{Style, Stylize};
 use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Block, Padding, Paragraph, TableState};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::action::Action;
@@ -118,4 +120,185 @@ pub fn marquee(text: &str, width: usize, elapsed: Duration) -> (String, usize) {
         out.push(ch);
     }
     (out, start)
+}
+
+/// The spinner's frames, a frame each 80 ms.
+pub const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+/// Room inside the lists' borders on each side (the selection's accent bar takes the
+/// first column of it).
+pub const LIST_PADDING: u16 = 3;
+/// The key hints start where the lists' text does.
+pub const INDENT: &str = "   ";
+
+/// A box: the panel colour inside, on the page, in a thin rounded frame: faint around
+/// the boxes you're not in (see [`Palette::faded_border`]), in the focus colour around
+/// the one you're in. The two differ by 3:1 or more, so focus shows by brightness, not
+/// only by hue.
+///
+/// [`Palette::faded_border`]: crate::theme::Palette::faded_border
+pub fn framed(focused: bool, t: &Theme) -> Block<'static> {
+    let mut frame = Style::new().fg(if focused { t.border_focus } else { t.border_faint });
+    frame.bg = t.background;
+    let mut inside = Style::new();
+    inside.bg = t.panel;
+    Block::bordered().border_set(LEFT_ONLY).border_style(frame).style(inside)
+}
+
+/// A box's frame: only a line on its left, along what's in it; the rest left blank.
+pub const LEFT_ONLY: ratatui::symbols::border::Set = ratatui::symbols::border::Set {
+    top_left: " ",
+    top_right: " ",
+    bottom_left: " ",
+    bottom_right: " ",
+    vertical_left: "│",
+    vertical_right: " ",
+    horizontal_top: " ",
+    horizontal_bottom: " ",
+};
+
+/// The same for a box with a title: its top corner curves into the title.
+pub const LEFT_TITLED: ratatui::symbols::border::Set = ratatui::symbols::border::Set { top_left: "╭", ..LEFT_ONLY };
+
+/// Room inside a box, left and right: `side` columns on the right, one less on the
+/// left, after its line.
+pub fn sides(side: u16) -> Padding {
+    Padding::new(side - 1, side, 0, 0)
+}
+
+/// A spinner, turning with the `clock`: for what's under way.
+pub fn spinner(clock: Instant) -> &'static str {
+    SPINNER[(clock.elapsed().as_millis() / 80) as usize % SPINNER.len()]
+}
+
+/// One row with text on the left and on the right. The left side gives way (it's cut
+/// short with "…") so the right side always shows in full.
+pub fn split_row(frame: &mut Frame, area: Rect, left: Line<'static>, right: Line<'static>) {
+    let right_width = right.width() as u16 + 1;
+    let [left_area, right_area] =
+        Layout::horizontal([Constraint::Fill(1), Constraint::Length(right_width)]).areas(area);
+    let room = usize::from(left_area.width).saturating_sub(2);
+    frame.render_widget(Paragraph::new(truncate(left, room)), left_area);
+    frame.render_widget(Paragraph::new(right), right_area);
+}
+
+/// Records keys that can be clicked on `row`, from `key_hints` or `label_keys`.
+pub fn clickable(keys: &mut Vec<(Rect, KeyCode)>, row: Rect, spots: Vec<(u16, u16, KeyCode)>) {
+    for (x, width, code) in spots {
+        let area = Rect { x: row.x.saturating_add(x), width, height: 1, ..row }.intersection(row);
+        if !area.is_empty() {
+            keys.push((area, code));
+        }
+    }
+}
+
+/// `↑↓ move · ⏎ play · …` after `indent`, leaving out whole hints that don't fit in
+/// `width`; and where their keys are, from the line's start, so they can be clicked:
+/// each key in a hint (`J` and `K` in `J/K reorder`), then the whole hint, for its first.
+pub fn key_hints(
+    keys: &[(&str, &str)],
+    width: usize,
+    indent: &'static str,
+    t: &Theme,
+) -> (Line<'static>, Vec<(u16, u16, KeyCode)>) {
+    let mut spans = vec![Span::raw(indent)];
+    let mut used = indent.width();
+    let mut spots = Vec::new();
+    for (key, label) in keys {
+        // The hint, and the dot after it: the last one's hangs off the edge.
+        let hint_width = key.width() + label.width() + 4;
+        if used + hint_width > width.saturating_add(3) {
+            break;
+        }
+        let keys_here = label_keys(key);
+        spots.extend(keys_here.iter().map(|&(x, width, code)| (used as u16 + x, width, code)));
+        if let Some(&(_, _, code)) = keys_here.first() {
+            spots.push((used as u16, (key.width() + 1 + label.width()) as u16, code));
+        }
+        if used > indent.width() {
+            spans.push(" · ".fg(t.dim));
+        }
+        used += hint_width;
+        spans.push(key.to_string().fg(t.accent));
+        spans.push(format!(" {label}").fg(t.dim));
+    }
+    (Line::from(spans), spots)
+}
+
+/// The keys a key's label stands for, and where each is in it, in columns: `"J/K"` is J
+/// at 0 and K at 2, `"⏎"` Enter, `"space"` the space bar. Labels that aren't keys
+/// (`1–9`, `#tag`, `type`) give none.
+pub fn label_keys(label: &str) -> Vec<(u16, u16, KeyCode)> {
+    let mut keys = Vec::new();
+    let mut at = 0;
+    for piece in label.split(' ') {
+        let parts: Vec<&str> = if piece == "/" { vec![piece] } else { piece.split('/').collect() };
+        let mut x = at;
+        for part in parts {
+            let width = part.width() as u16;
+            match part {
+                "esc" => keys.push((x, width, KeyCode::Esc)),
+                "tab" => keys.push((x, width, KeyCode::Tab)),
+                "space" => keys.push((x, width, KeyCode::Char(' '))),
+                "PgUp" => keys.push((x, width, KeyCode::PageUp)),
+                "PgDn" => keys.push((x, width, KeyCode::PageDown)),
+                _ if part.chars().count() == 1 || part.chars().all(|ch| "←→↑↓".contains(ch)) => {
+                    for (i, ch) in part.chars().enumerate() {
+                        let code = match ch {
+                            '⏎' => KeyCode::Enter,
+                            '←' => KeyCode::Left,
+                            '→' => KeyCode::Right,
+                            '↑' => KeyCode::Up,
+                            '↓' => KeyCode::Down,
+                            '−' => KeyCode::Char('-'),
+                            ch if ch.is_ascii_alphabetic() || "/?+-".contains(ch) => KeyCode::Char(ch),
+                            _ => continue, // digits: 1–9 is a range, not a key
+                        };
+                        keys.push((x + i as u16, 1, code));
+                    }
+                }
+                _ => {}
+            }
+            x += width + 1; // and the "/" after it
+        }
+        at += piece.width() as u16 + 1;
+    }
+    keys
+}
+
+/// The rows that fit, scrolled so the selection is visible. Updates the offset.
+pub fn window(table: &mut TableState, len: usize, height: usize) -> Range<usize> {
+    let height = height.max(1);
+    let mut offset = table.offset().min(len.saturating_sub(height));
+    if let Some(selected) = table.selected() {
+        if selected < offset {
+            offset = selected;
+        } else if selected >= offset + height {
+            offset = selected + 1 - height;
+        }
+    }
+    *table.offset_mut() = offset;
+    offset..(offset + height).min(len)
+}
+
+/// A scroll thumb on the column's right border, beside the rows (`area`), for lists
+/// longer than the column.
+pub fn draw_scroll_thumb(frame: &mut Frame, area: Rect, offset: usize, len: usize, focused: bool, t: &Theme) {
+    let height = usize::from(area.height);
+    if len <= height || height == 0 {
+        return;
+    }
+    let thumb = (height * height / len).max(1);
+    let start = offset * (height - thumb) / (len - height);
+    let x = area.right() - 1;
+    // On the box's right edge, half a cell wide, from the frame's line inwards: the focus
+    // colour in the box you're in; in the others, a shade brighter than their faint frame,
+    // so it shows but stays quiet.
+    let (symbol, color) = ("▌", if focused { t.border_focus } else { t.scroll });
+    for y in start..start + thumb {
+        let position = (x, area.y + y as u16);
+        if let Some(cell) = frame.buffer_mut().cell_mut(position) {
+            cell.set_symbol(symbol).set_fg(color);
+        }
+    }
 }

@@ -19,7 +19,7 @@ use termamp_core::genres::Genres;
 use crate::settings::Settings;
 use crate::state::{Command, State};
 use crate::theme::{self, Depth};
-use crate::ui;
+use crate::view;
 
 /// Reads one of your lists. A damaged one is set aside, to be recovered by hand, and
 /// the app starts without it.
@@ -199,7 +199,7 @@ impl App {
     }
 
     pub fn draw(&mut self, frame: &mut Frame) {
-        ui::draw(frame, &mut self.state);
+        view::draw(frame, &mut self.state);
         self.dirty = false;
     }
 

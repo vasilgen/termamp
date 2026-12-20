@@ -3,9 +3,14 @@
 //! `player::view`) its part of the state. Before anything plays, a greeting.
 
 use super::*;
+
+use crate::globe::view::{MAP_ROWS_MIN, map_box};
+use crate::globe::weather::Showing;
+use crate::lists::view::draw_column;
 use crate::player::view::{
-    Part, big_letters, big_name, controls, equalizer, name, place_room, player_rows, song, tags, volume_bar,
+    Part, big_letters, big_name, controls, equalizer, greeting, name, player_rows, song, tags, volume_bar,
 };
+use crate::search::view::search_box;
 
 /// The top of the screen, under the header, planned from the window's size. A wide
 /// window has a main row of boxes: the player three sixths, the playlist two, the globe
@@ -55,7 +60,7 @@ impl Top {
             let player = sixths(3);
             // The globe's box at its smallest: its borders, the globe and the caption.
             let map_least = 2 + MAP_ROWS_MIN + 2;
-            let map = if lists && state.map_style != MapStyle::Off && height >= map_least { sixths(1) } else { 0 };
+            let map = if lists && state.look.map_style != MapStyle::Off && height >= map_least { sixths(1) } else { 0 };
             let rows = player_rows(&state.player, player < PLAYER_NARROW, height - 2);
             return Top { height, rows, widths: Some((player, map)), mine: 0, middle, lists };
         }
@@ -77,45 +82,42 @@ impl Top {
 
 /// The top of the screen: the player, the search over the playlist, and the globe in a
 /// row; or in a narrow window the player, with the search and the playlist in `below`.
-pub(super) fn draw_top(frame: &mut Frame, area: Rect, below: Rect, state: &mut State, t: &Theme, top: &Top) {
-    let search_rows = search_rows(frame.area().height);
+pub(super) fn draw_top(ui: &mut Ui, area: Rect, below: Rect, state: &State, top: &Top) {
+    let search_rows = search_rows(ui.frame.area().height);
     let Some((player, map)) = top.widths else {
-        state.hits.player = area;
-        draw_player(frame, area, state, t, &top.rows, true);
-        draw_search_and_mine(frame, below, state, t, search_rows);
+        ui.hits.player = area;
+        draw_player(ui, area, state, &top.rows, true);
+        draw_search_and_mine(ui, below, state, search_rows);
         return;
     };
     let [player_area, mine, map_area] =
         Layout::horizontal([Constraint::Length(player), Constraint::Fill(1), Constraint::Length(map)]).areas(area);
-    state.hits.player = player_area;
-    draw_player(frame, player_area, state, t, &top.rows, map == 0);
-    draw_search_and_mine(frame, mine, state, t, search_rows);
+    ui.hits.player = player_area;
+    draw_player(ui, player_area, state, &top.rows, map == 0);
+    draw_search_and_mine(ui, mine, state, search_rows);
     if map > 0 {
-        draw_map_box(frame, map_area, state, t);
+        let (spot, view) = (state.spot(), state.globe_view(Instant::now()));
+        let picture = state.globe.weather.as_ref().and_then(Showing::picture);
+        let (on, with_weather) = (state.look.map_style != MapStyle::Off, state.config.weather);
+        map_box(ui, map_area, &spot, view, picture, on, with_weather);
     }
 }
 
 /// The search, and under it the playlist's box, where its results show.
-fn draw_search_and_mine(frame: &mut Frame, area: Rect, state: &mut State, t: &Theme, search_rows: u16) {
+fn draw_search_and_mine(ui: &mut Ui, area: Rect, state: &State, search_rows: u16) {
     let [search, mine] = Layout::vertical([Constraint::Length(search_rows), Constraint::Fill(1)]).areas(area);
-    draw_search(frame, search, state, t);
-    draw_column(frame, mine, state, t, Pane::Box(MINE), None);
+    search_box(ui, search, &state.search, state.clock);
+    draw_column(ui, mine, state, Pane::Box(MINE), None);
 }
 
 /// The player: the station, how long it has played, the equalizer, the song and the
 /// controls, one under the other. `with_place`: there's no map, so where the station
 /// is goes on the right of the second row.
-pub(super) fn draw_player(
-    frame: &mut Frame,
-    area: Rect,
-    state: &mut State,
-    t: &Theme,
-    rows: &[Part],
-    with_place: bool,
-) {
+pub(super) fn draw_player(ui: &mut Ui, area: Rect, state: &State, rows: &[Part], with_place: bool) {
+    let t = ui.t;
     let block = framed(false, t).padding(sides(panel_padding(area.width)));
     let inner = block.inner(area);
-    frame.render_widget(block, area);
+    ui.frame.render_widget(block, area);
     if inner.height == 0 || inner.width == 0 {
         return;
     }
@@ -128,6 +130,9 @@ pub(super) fn draw_player(
     let title = state.player.now.as_ref().and_then(|now| now.title.as_deref());
     let liked = title.is_some_and(|title| state.is_liked(title));
     let last = state.library.recent.first().map(|station| station.display_name().to_string());
+    // Where it is, with the time and weather there, when there's no globe to show it.
+    let spot = with_place.then(|| state.spot());
+    let hour = (state.now_unix + i64::from(state.local_offset)).rem_euclid(86_400) / 3600;
 
     for (i, part) in rows.iter().enumerate() {
         let row = row_at(i);
@@ -135,19 +140,18 @@ pub(super) fn draw_player(
         match (part, now) {
             // Before anything plays, the same rows welcome you: a greeting, the keys, and
             // the station you played last.
-            (Part::Name, None) => draw_greeting(frame, row, state, t, with_place),
+            (Part::Name, None) => greeting(ui, row, hour, spot.as_ref()),
             (Part::Song, None) => {
                 let keys = [("↑↓ ←→", "browse"), ("⏎", "play"), ("n p", "station"), ("/", "search"), ("?", "keys")];
                 let (line, spots) = key_hints(&keys, usize::from(row.width), "", t);
-                frame.render_widget(Paragraph::new(line), row);
-                clickable(&mut state.hits.keys, row, spots);
+                ui.frame.render_widget(Paragraph::new(line), row);
+                clickable(&mut ui.hits.keys, row, spots);
             }
             (Part::Name, Some(now)) => {
                 let more = rows[i + 1..].iter().take_while(|part| **part == Part::NameMore).count();
                 // The name is right over the tags; a second line goes on top of it.
                 let last = row.y + more as u16;
                 let (station, stopped) = (now.station.display_name(), now.playback == Playback::Stopped);
-                let ui = &mut Ui::new(frame, &mut state.hits, t);
                 match big_letters(station, area.width, more + 1) {
                     Some(letters) => {
                         let height = letters.len() as u16;
@@ -158,19 +162,15 @@ pub(super) fn draw_player(
                 }
             }
             (Part::Tags, Some(now)) => {
-                let room = place_room(&now.station, row.width);
-                let place = with_place.then(|| place_line(state, t, room, Caption::All)).flatten();
-                tags(&mut Ui::new(frame, &mut state.hits, t), row, &now.station, place);
+                tags(ui, row, &now.station, spot.as_ref());
             }
-            (Part::Song, Some(now)) => {
-                song(&mut Ui::new(frame, &mut state.hits, t), row, now, &state.player.ffmpeg, liked)
-            }
+            (Part::Song, Some(now)) => song(ui, row, now, &state.player.ffmpeg, liked),
             (Part::Controls, _) => {
                 let playing = now.map(|now| now.playback.is_active());
                 let volume = (!rows.contains(&Part::Volume)).then_some(state.player.volume);
-                controls(&mut Ui::new(frame, &mut state.hits, t), row, playing, last.as_deref(), volume);
+                controls(ui, row, playing, last.as_deref(), volume);
             }
-            (Part::Volume, _) => volume_bar(&mut Ui::new(frame, &mut state.hits, t), row, state.player.volume),
+            (Part::Volume, _) => volume_bar(ui, row, state.player.volume),
             (Part::Tags | Part::NameMore | Part::Eq | Part::Gap | Part::Pad, _) => {}
         }
     }
@@ -182,35 +182,12 @@ pub(super) fn draw_player(
     let gaps = rows[station_end..].iter().take_while(|part| **part == Part::Gap).count();
     if gaps > 0 {
         let line = "─".repeat(usize::from(inner.width)).fg(t.border_faint);
-        frame.render_widget(Paragraph::new(line), row_at(station_end + gaps / 2));
+        ui.frame.render_widget(Paragraph::new(line), row_at(station_end + gaps / 2));
     }
 
     // The equalizer, across the whole width.
     let Some(eq_first) = rows.iter().position(|part| *part == Part::Eq) else { return };
     let eq_rows = rows.iter().filter(|part| **part == Part::Eq).count() as u16;
     let eq_area = Rect { y: inner.y + eq_first as u16, height: eq_rows, ..inner }.intersection(inner);
-    let ui = &mut Ui::new(frame, &mut state.hits, t);
-    if let Some(bars) = equalizer(ui, eq_area, state.player.eq_style, &state.player.meter) {
-        state.player.eq_bars = bars;
-    }
-}
-
-/// `Good evening   pick a station to start`. With `with_place` (there's no map), your
-/// city, its time and weather on the right.
-pub(super) fn draw_greeting(frame: &mut Frame, row: Rect, state: &State, t: &Theme, with_place: bool) {
-    let hour = (state.now_unix + i64::from(state.local_offset)).rem_euclid(86_400) / 3600;
-    let greeting = match hour {
-        5..=11 => "Good morning",
-        12..=17 => "Good afternoon",
-        18..=22 => "Good evening",
-        _ => "Late-night radio",
-    };
-    let left = Line::from(vec![greeting.fg(t.text).bold(), "   pick a station to start".fg(t.dim)]);
-    let room = usize::from(row.width).saturating_sub(left.width() + 4);
-    if let Some(place) = with_place.then(|| place_line(state, t, room, Caption::All)).flatten() {
-        let width = place.width() as u16;
-        frame.render_widget(Paragraph::new(place), Rect { x: row.right() - width, width, ..row });
-    }
-    let width = row.width.min(left.width() as u16);
-    frame.render_widget(Paragraph::new(truncate(left, usize::from(row.width))), Rect { width, ..row });
+    ui.hits.eq_bars = equalizer(ui, eq_area, state.player.eq_style, &state.player.meter);
 }

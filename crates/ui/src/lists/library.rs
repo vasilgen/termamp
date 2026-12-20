@@ -1,10 +1,15 @@
 //! Favorites and songs: adding, removing, undo and reordering; liking songs and
 //! looking them up.
 
-use super::*;
+use termamp_app::files::Song;
+use termamp_app::library::Undone;
+use termamp_core::index::{StationRef, Streams};
+
+use crate::lists::browse::{Column, Section, Sort, Source};
+use crate::state::{Command, MINE, Pane, State, thousands};
 
 impl State {
-    pub(super) fn toggle_favorite(&mut self, station: StationRef) -> Vec<Command> {
+    pub(crate) fn toggle_favorite(&mut self, station: StationRef) -> Vec<Command> {
         let name = station.display_name().to_string();
         if self.library.toggle_favorite(station) {
             let number = self.library.favorites.len();
@@ -20,7 +25,7 @@ impl State {
         vec![Command::SaveFavorites]
     }
 
-    pub(super) fn undo_remove(&mut self) -> Vec<Command> {
+    pub(crate) fn undo_remove(&mut self) -> Vec<Command> {
         match self.library.undo() {
             Undone::Nothing => self.say("Nothing to undo.".into()),
             Undone::AlreadyBack => {}
@@ -39,9 +44,9 @@ impl State {
     }
 
     /// Moves the selected favorite up or down the list.
-    pub(super) fn move_favorite(&mut self, by: isize) -> Vec<Command> {
+    pub(crate) fn move_favorite(&mut self, by: isize) -> Vec<Command> {
         let in_favorites = self.focused().is_some_and(|column| column.source.is_favorites());
-        if !in_favorites || self.sort != Sort::Natural {
+        if !in_favorites || self.lists.sort != Sort::Natural {
             self.say("Reorder in the playlist, sorted by your order (s).".into());
             return Vec::new();
         }
@@ -54,12 +59,12 @@ impl State {
     }
 
     /// Plays station `number` (from 0) of the playlist; its box's cursor follows.
-    pub(super) fn play_favorite(&mut self, number: usize) -> Vec<Command> {
+    pub(crate) fn play_favorite(&mut self, number: usize) -> Vec<Command> {
         let Some(station) = self.library.favorites.get(number).cloned() else {
             self.say(format!("There's no station {} in the playlist yet. Press f on a station to add it.", number + 1));
             return Vec::new();
         };
-        if let Some(column) = self.boxes.get(MINE)
+        if let Some(column) = self.lists.boxes.get(MINE)
             && let Some(row) = (0..column.len())
                 .find(|&row| column.station_at(row).is_some_and(|s| s.stationuuid == station.stationuuid))
         {
@@ -68,8 +73,8 @@ impl State {
         self.play(station)
     }
 
-    pub(super) fn cycle_sort(&mut self) {
-        self.sort = self.sort.next();
+    pub(crate) fn cycle_sort(&mut self) {
+        self.lists.sort = self.lists.sort.next();
         self.refresh_where(|source| {
             !matches!(
                 source,
@@ -79,22 +84,22 @@ impl State {
                     | Source::Genre(_)
             )
         });
-        let label = self.focused().map_or("", |column| self.sort.label(&column.source));
+        let label = self.focused().map_or("", |column| self.lists.sort.label(&column.source));
         self.say(format!("Sorted {label}."));
     }
 
     /// Every stream of each station, or only the best one.
-    pub(super) fn toggle_best_streams(&mut self) -> Vec<Command> {
-        self.best_streams = !self.best_streams;
+    pub(crate) fn toggle_best_streams(&mut self) -> Vec<Command> {
+        self.lists.best_streams = !self.lists.best_streams;
         self.refresh();
-        if let Some(results) = &mut self.results
+        if let Some(results) = &mut self.search.results
             && self.index.is_none()
         {
             // Online results (before the station list is ready) can't be grouped.
-            results.resort(&self.online_results, self.sort);
+            results.resort(&self.search.online, self.lists.sort);
         }
         let hidden = self.index.as_ref().map(|index| index.count(Streams::All) - index.count(self.streams()));
-        self.say(match (self.best_streams, hidden) {
+        self.say(match (self.lists.best_streams, hidden) {
             (true, Some(hidden)) => {
                 format!("Best stream of each station: {} extra streams hidden. b shows them all.", thousands(hidden))
             }
@@ -109,19 +114,19 @@ impl State {
     }
 
     /// The song under the cursor, in Liked songs or the songs played.
-    pub(super) fn selected_song(&self) -> Option<&Song> {
+    pub(crate) fn selected_song(&self) -> Option<&Song> {
         let column = self.focused()?;
         column.song_at(column.selected()?)
     }
 
     /// The song on air, with its station: what the heart beside it likes.
-    pub(super) fn song_on_air(&self) -> Option<Song> {
+    pub(crate) fn song_on_air(&self) -> Option<Song> {
         let station = self.player.station()?;
         self.player.song().map(|title| Song::on(station, title, self.now_unix))
     }
 
     /// Likes the song, or unlikes it if it's liked already.
-    pub(super) fn toggle_like(&mut self, song: Option<Song>) -> Vec<Command> {
+    pub(crate) fn toggle_like(&mut self, song: Option<Song>) -> Vec<Command> {
         let Some(song) = song else {
             self.say("No song to like: this station doesn't say what's playing.".into());
             return Vec::new();
@@ -138,95 +143,25 @@ impl State {
         vec![Command::SaveLiked]
     }
 
-    pub(super) fn unlike(&mut self, title: &str) -> Vec<Command> {
+    pub(crate) fn unlike(&mut self, title: &str) -> Vec<Command> {
         let Some(song) = self.library.unlike(title) else { return Vec::new() };
         self.say(format!("Unliked “{}”. Press u to undo.", song.title));
         self.refresh_liked();
         vec![Command::SaveLiked]
     }
 
-    pub(super) fn refresh_liked(&mut self) {
+    pub(crate) fn refresh_liked(&mut self) {
         // The songs played show which are liked, with a heart.
         self.refresh_where(|source| matches!(source, Source::Library | Source::Played) || source.is_liked());
     }
 
     /// A new song on the station playing: it goes at the top of the songs played.
-    pub(super) fn record_played(&mut self, title: &str) -> Vec<Command> {
+    pub(crate) fn record_played(&mut self, title: &str) -> Vec<Command> {
         let Some(now) = &self.player.now else { return Vec::new() };
         if !self.library.heard(&now.station, title, self.now_unix) {
             return Vec::new();
         }
         self.refresh_where(|source| *source == Source::Played);
         vec![Command::SavePlayed]
-    }
-
-    /// `c`: the QR picker, which takes stations from the playlist to your phone. The
-    /// first [`SHARE_MOST`] are ticked.
-    pub(super) fn share(&mut self) {
-        let count = self.library.favorites.len();
-        if count == 0 {
-            self.say("The playlist is empty. Press f on a station to add it, then c.".into());
-            return;
-        }
-        self.message = None; // the picker shows what's said while it's open
-        let ticked = (0..count).map(|row| row < SHARE_MOST).collect();
-        self.popup = Some(Popup::Qr(Picker { ticked, table: TableState::default().with_selected(Some(0)) }));
-    }
-
-    /// The stations ticked in the QR picker, in the playlist's order.
-    pub fn shared(&self) -> Vec<&StationRef> {
-        let Some(Popup::Qr(picker)) = &self.popup else { return Vec::new() };
-        self.library.favorites.iter().zip(&picker.ticked).filter(|&(_, &on)| on).map(|(station, _)| station).collect()
-    }
-
-    /// A key in the QR picker: ↑↓ move, space ticks and unticks; esc closes it. Other
-    /// keys do nothing while it's open.
-    pub(super) fn on_picker_key(&mut self, code: KeyCode) {
-        let Some(Popup::Qr(picker)) = &mut self.popup else { return };
-        let (row, last) = (picker.table.selected().unwrap_or(0), picker.ticked.len().saturating_sub(1));
-        let to = match code {
-            KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | 'c') => {
-                self.popup = None;
-                return;
-            }
-            KeyCode::Char(' ') => return self.tick(row),
-            KeyCode::Up | KeyCode::Char('k') => row.saturating_sub(1),
-            KeyCode::Down | KeyCode::Char('j') => row + 1,
-            KeyCode::PageUp => row.saturating_sub(PAGE),
-            KeyCode::PageDown => row + PAGE,
-            KeyCode::Home | KeyCode::Char('g') => 0,
-            KeyCode::End | KeyCode::Char('G') => last,
-            _ => return,
-        };
-        picker.table.select(Some(to.min(last)));
-    }
-
-    /// Ticks the station on `row` of the QR picker, or unticks it. One more than
-    /// [`SHARE_MOST`] is refused.
-    pub(super) fn tick(&mut self, row: usize) {
-        let Some(Popup::Qr(picker)) = &mut self.popup else { return };
-        let full = picker.ticked.iter().filter(|&&on| on).count() >= SHARE_MOST;
-        let Some(ticked) = picker.ticked.get_mut(row) else { return };
-        if !*ticked && full {
-            self.say(format!("{SHARE_MOST} at most: untick one first."));
-            return;
-        }
-        *ticked = !*ticked;
-        self.message = None;
-    }
-
-    /// `o`: asks where to look the song up (Spotify, YouTube and others): the liked song
-    /// under the cursor, or the one playing.
-    pub(super) fn open_song_menu(&mut self) -> Vec<Command> {
-        let title = match self.selected_song() {
-            Some(song) => Some(song.title.clone()),
-            None => self.player.song().map(str::to_string),
-        };
-        let Some(title) = title else {
-            self.say("No song to look up: pick a liked song, or play a station that says what's on.".into());
-            return Vec::new();
-        };
-        self.popup = Some(Popup::SongMenu(title));
-        Vec::new()
     }
 }

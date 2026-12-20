@@ -1,6 +1,17 @@
 //! The mouse: what lights up under the pointer, clicks, double-clicks and the wheel.
 
-use super::*;
+use std::time::{Duration, Instant};
+
+use ratatui::crossterm::event::{KeyCode, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::layout::{Position, Rect};
+
+use crate::action::Action;
+use crate::player::state::VOLUME_STEP;
+use crate::popups::Popup;
+use crate::state::{Command, Hover, State};
+
+/// Two clicks on the same row this close together are a double-click.
+const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
 impl State {
     /// The mouse pointer moved to `at`. True if what lights up under it changed, so the
@@ -51,37 +62,7 @@ impl State {
         let at = Position::new(mouse.column, mouse.row);
         self.pointer = Some(at);
         if self.modal() {
-            if matches!(self.popup, Some(Popup::Qr(_))) {
-                return self.on_picker_mouse(mouse.kind, at, now);
-            }
-            if !matches!(mouse.kind, MouseEventKind::Down(_)) {
-                return Vec::new();
-            }
-            let key = self.hits.overlay_keys.iter().find(|(area, _)| area.contains(at)).map(|&(_, code)| code);
-            return match &self.popup {
-                Some(Popup::Ffmpeg(_)) => key.map(|code| self.on_hint(code, now)).unwrap_or_default(),
-                Some(Popup::Intro) => {
-                    // A click anywhere closes it, as a key does; its `?` opens the help.
-                    self.on_hint(key.unwrap_or(KeyCode::Esc), now)
-                }
-                Some(Popup::SongMenu(_)) => match key {
-                    // A service does what it says; anywhere else closes the menu.
-                    Some(code) => self.on_hint(code, now),
-                    None => self.update(Action::ClosePopup),
-                },
-                Some(Popup::Help) => {
-                    // A key does what it says; anywhere else closes help. The ones whose
-                    // setting help shows keep it open, so you see it change.
-                    self.popup = None;
-                    let Some(code) = key else { return Vec::new() };
-                    let commands = self.on_hint(code, now);
-                    if matches!(code, KeyCode::Char('e' | 'm' | 'w' | 't' | 's' | 'b')) {
-                        self.popup = Some(Popup::Help);
-                    }
-                    commands
-                }
-                Some(Popup::Qr(_)) | None => Vec::new(),
-            };
+            return self.on_popup_mouse(mouse.kind, at, now);
         }
         match mouse.kind {
             MouseEventKind::ScrollDown | MouseEventKind::ScrollUp if self.hits.player.contains(at) => {
@@ -101,29 +82,9 @@ impl State {
         }
     }
 
-    /// The mouse in the QR picker: a click on a station ticks or unticks it, a key does
-    /// what it says, a click anywhere else closes the picker; the wheel moves the cursor.
-    fn on_picker_mouse(&mut self, kind: MouseEventKind, at: Position, now: Instant) -> Vec<Command> {
-        let key = self.hits.overlay_keys.iter().find(|(area, _)| area.contains(at)).map(|&(_, code)| code);
-        let row = self.hits.picks.iter().find(|(area, _)| area.contains(at)).map(|&(_, row)| row);
-        match (kind, row, key) {
-            (MouseEventKind::ScrollDown, ..) => self.update(Action::MovePicker(KeyCode::Down)),
-            (MouseEventKind::ScrollUp, ..) => self.update(Action::MovePicker(KeyCode::Up)),
-            (MouseEventKind::Down(_), Some(row), _) => {
-                if let Some(Popup::Qr(picker)) = &mut self.popup {
-                    picker.table.select(Some(row));
-                }
-                self.update(Action::TogglePick(row))
-            }
-            (MouseEventKind::Down(_), None, Some(code)) => self.on_hint(code, now),
-            (MouseEventKind::Down(_), None, None) => self.update(Action::ClosePopup),
-            _ => Vec::new(),
-        }
-    }
-
     /// Click selects; clicking the selected station (or double-clicking) plays it;
     /// clicking the star column adds it to the playlist or takes it out.
-    pub(super) fn on_click(&mut self, at: Position, now: Instant) -> Vec<Command> {
+    pub(crate) fn on_click(&mut self, at: Position, now: Instant) -> Vec<Command> {
         if let Some(&(_, code)) = self.hits.keys.iter().find(|(area, _)| area.contains(at)) {
             return self.on_hint(code, now);
         }
@@ -133,7 +94,7 @@ impl State {
         if self.hits.search.contains(at) {
             return self.update(Action::StartSearch);
         }
-        self.search_active = false;
+        self.search.active = false;
         if self.hits.volume.contains(at) {
             // The wedge has one step per cell: the cell clicked is the new top.
             let cells = f32::from(self.hits.volume.width.max(1));
@@ -168,9 +129,10 @@ impl State {
             return Vec::new();
         }
         let double = self
+            .lists
             .last_click
             .is_some_and(|(when, p, r)| p == pane && r == row && now.duration_since(when) <= DOUBLE_CLICK);
-        self.last_click = Some((now, pane, row));
+        self.lists.last_click = Some((now, pane, row));
         if !was_current {
             self.select_in(pane, row);
         }

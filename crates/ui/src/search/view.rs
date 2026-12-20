@@ -1,0 +1,45 @@
+//! The search box.
+
+use std::time::Instant;
+
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
+use ratatui::style::Stylize;
+use ratatui::text::Line;
+use unicode_width::UnicodeWidthStr;
+
+use super::state::Search;
+use crate::shared::{INDENT, LIST_PADDING, Ui, clickable, framed, sides, spinner, split_row};
+use crate::state::thousands;
+
+/// The search, in a box like the lists' (its line lights up while you type); in a short
+/// window, a line without one. On the right, how many it found, or a spinner while it
+/// searches online.
+pub fn search_box(ui: &mut Ui, area: Rect, search: &Search, clock: Instant) {
+    let t = ui.t;
+    ui.hits.search = area;
+    let area = if area.height >= 3 {
+        let block = framed(search.active, t).padding(sides(LIST_PADDING));
+        let inner = block.inner(area);
+        ui.frame.render_widget(block, area);
+        inner
+    } else {
+        let indent = (INDENT.len() as u16).min(area.width);
+        Rect { x: area.x + indent, width: area.width - indent, ..area }
+    };
+    let left = if search.active {
+        Line::from(vec!["/ ".fg(t.accent).bold(), search.text.clone().into(), "▏".fg(t.accent)])
+    } else if search.text.is_empty() {
+        Line::from(vec!["/".fg(t.accent), " search stations   ".fg(t.dim), "#tag".fg(t.accent), " for tags".fg(t.dim)])
+    } else {
+        let x = (2 + search.text.width() + 3) as u16;
+        clickable(&mut ui.hits.keys, area, vec![(x, 10, KeyCode::Esc)]);
+        Line::from(vec!["/ ".fg(t.dim), search.text.clone().into(), "   esc clears".fg(t.dim)])
+    };
+    let right = match &search.results {
+        Some(_) if search.loading => Line::from(vec![spinner(clock).fg(t.accent), " searching".fg(t.dim)]),
+        Some(results) => Line::from(format!("{} found", thousands(results.len())).fg(t.dim)),
+        None => Line::default(),
+    };
+    split_row(ui.frame, area, left, right);
+}

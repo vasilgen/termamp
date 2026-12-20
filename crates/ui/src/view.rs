@@ -1,6 +1,7 @@
-//! Drawing. Reads [`State`]; the only things it writes are scroll positions, the
-//! equalizer's bar count, and [`State::hits`], the clickable areas, which it records
-//! as it draws them.
+//! The screen: the layout (which box goes where), the header, the hints, and the light
+//! under the mouse pointer. Drawing only reads [`State`]: it returns what it noted
+//! ([`Hits`]: where things are to click, how far the lists scrolled, how many equalizer
+//! bars fit), and [`State::on_drawn`] keeps it.
 //!
 //! ```text
 //!  ◉ 12:08                                           termamp                                              14:32
@@ -39,61 +40,34 @@
 //! header and the hints on its top and bottom edges.
 
 use std::f32::consts::TAU;
-use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use ratatui::Frame;
-use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Style, Stylize};
-use ratatui::symbols::Marker;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::canvas::{Canvas, Circle, Line as CanvasLine, Points};
-use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph, Row, Table, TableState, Wrap};
+use ratatui::widgets::{Block, BorderType, Paragraph};
 use termamp_app::config::Clock;
-use termamp_app::files::Song;
-use termamp_app::jobs::Service;
-use termamp_core::index::{StationRef, Streams, match_positions};
-use termamp_core::station::Station;
 use termamp_core::weather::clock;
 use unicode_width::UnicodeWidthStr;
 
-use crate::browse::{Column, Entries, MenuItem, Section, Sort, Source};
-use crate::globe::{self, MapStyle, Turn, View};
+use crate::globe::MapStyle;
+use crate::lists::browse::{Column, Source};
+use crate::lists::view::{draw_lists, draw_middle};
 use crate::player::state::{Ffmpeg, Playback};
-use crate::shared::{Ui, panel_padding, truncate};
-use crate::state::{IndexStatus, MINE, PLAYED, Pane, Popup, RECENT, SHARE_MOST, SIMILAR, State, thousands};
+use crate::popups::popup;
+use crate::shared::{Ui, clickable, framed, key_hints, panel_padding, sides, spinner, truncate};
+use crate::state::{Hits, IndexStatus, MINE, PLAYED, Pane, RECENT, SIMILAR, State, thousands};
 use crate::theme::Theme;
-use crate::weather::Showing;
 
-mod hints;
-mod lists;
-mod map;
-mod popups;
 mod top;
 
-use hints::*;
-use lists::*;
-use map::*;
-use popups::*;
 use top::*;
 
-const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 /// The screen is six columns wide: at the top the player takes four and the map two;
 /// in the lists the Library takes two and the rest four (a list of genres or countries
 /// two, its stations the rest).
-const GRID: u16 = 6;
-/// The fewest columns each list gets, whatever its share.
-const LIBRARY_MIN: u16 = 22;
-const MENU_MIN: u16 = 24;
-const STATIONS_MIN: u16 = 40;
-/// Below this list width, station rows leave out the format.
-const FORMAT_FROM: u16 = 44;
-/// Room inside the lists' borders on each side (the selection's accent bar takes the
-/// first column of it).
-const LIST_PADDING: u16 = 3;
-/// The key hints start where the lists' text does.
-const INDENT: &str = "   ";
+pub(crate) const GRID: u16 = 6;
 /// The header and the hints start this far in, and end this far from the right: the app
 /// frame's corner and a stroke of its line.
 const EDGE: u16 = 2;
@@ -103,15 +77,11 @@ const SEARCH_BOX_FROM: u16 = 20;
 /// From this many rows the lists show; a shorter window has only the player and My
 /// stations, side by side or one over the other.
 const LISTS_FROM: u16 = 30;
-/// From this many rows the window is roomy: a blank row at the top of each list.
-const ROOMY_FROM: u16 = 32;
 /// From this many columns the top is one row of boxes: the player, the playlist and the
 /// globe. In a narrower window they stack (see [`Top`]).
 const TOP_ROW_FROM: u16 = 120;
 /// A player narrower than this puts the volume on a row of its own, under the buttons.
 const PLAYER_NARROW: u16 = 52;
-/// The globe's rows at the least: the blank row at the bottom of its box makes way first.
-const MAP_ROWS_MIN: u16 = 6;
 /// The lists keep at least this many rows (borders included).
 const LISTS_KEEP: u16 = 8;
 /// From this many rows a wide window has a middle row (Recent, Played, More like this),
@@ -123,10 +93,41 @@ const MIDDLE_FROM: u16 = 36;
 const PULSE: f32 = 2.0;
 const PULSE_DEPTH: f32 = 0.7;
 
+/// Draws the screen. First the state fits itself to the window (the keys stay off boxes
+/// that don't show in it); then drawing reads it, and notes where things are; the state
+/// keeps that; and last, what's under the mouse pointer lights up.
 pub fn draw(frame: &mut Frame, state: &mut State) {
-    state.hits = Default::default();
+    state.fit(frame.area());
+    let hits = screen(frame, state);
+    state.on_drawn(hits);
+    draw_hover(frame, state, &state.look.theme);
+}
+
+impl State {
+    /// Fits the state to a window of `area`: see [`State::keep_focus_on_screen`].
+    pub fn fit(&mut self, area: Rect) {
+        let top = Top::plan(self, inner(area, &self.look.theme));
+        let shown: &[usize] = if top.middle > 0 { &[MINE, RECENT, PLAYED, SIMILAR] } else { &[MINE] };
+        self.keep_focus_on_screen(shown, top.lists);
+    }
+}
+
+/// Boxes without frames of their own: the whole app gets one, with the header and the
+/// hints on its top and bottom edges.
+fn cased(t: &Theme) -> bool {
+    t.panel != t.background
+}
+
+/// Where the boxes go: inside the app's frame, a column of the page each side of them.
+fn inner(area: Rect, t: &Theme) -> Rect {
+    if cased(t) { Rect { x: area.x + EDGE, width: area.width.saturating_sub(2 * EDGE), ..area } } else { area }
+}
+
+/// The screen, from the state: it only reads it. Returns what it noted.
+fn screen(frame: &mut Frame, state: &State) -> Hits {
+    let mut hits = Hits::default();
     // Under a popup, the rest is faded.
-    let t = state.theme.clone();
+    let t = &state.look.theme;
     let under = if state.modal() { t.faded() } else { t.clone() };
     let area = frame.area();
     if under.background.is_some() || under.text != Color::Reset {
@@ -136,16 +137,11 @@ pub fn draw(frame: &mut Frame, state: &mut State) {
         }
         frame.render_widget(Block::new().style(style), area);
     }
-    // Boxes without frames of their own: the whole app gets one, with the header and the
-    // hints on its top and bottom edges.
-    let cased = under.panel != under.background;
-    if cased {
+    if cased(&under) {
         let edge = Style::new().fg(under.border);
         frame.render_widget(Block::bordered().border_type(BorderType::Rounded).border_style(edge), area);
     }
-    // Inside the app's frame, a column of the page each side of the boxes.
-    let inner =
-        if cased { Rect { x: area.x + EDGE, width: area.width.saturating_sub(2 * EDGE), ..area } } else { area };
+    let inner = inner(area, &under);
     let inside = |rect: Rect| Rect { x: inner.x, width: inner.width, ..rect };
     let top = Top::plan(state, inner);
     let [header, boxes, mine, middle, body, hints] = Layout::vertical([
@@ -157,25 +153,19 @@ pub fn draw(frame: &mut Frame, state: &mut State) {
         Constraint::Length(1),
     ])
     .areas(area);
-    let shown: &[usize] = if top.middle > 0 { &[MINE, RECENT, PLAYED, SIMILAR] } else { &[MINE] };
-    state.keep_focus_on_screen(shown, top.lists);
 
-    draw_header(frame, header, state, &under);
-    draw_top(frame, inside(boxes), inside(mine), state, &under, &top);
-    draw_middle(frame, inside(middle), state, &under);
+    let ui = &mut Ui::new(frame, &mut hits, &under);
+    draw_header(ui, header, state);
+    draw_top(ui, inside(boxes), inside(mine), state, &top);
+    draw_middle(ui, inside(middle), state);
     if top.lists {
-        draw_lists(frame, inside(body), state, &under);
+        draw_lists(ui, inside(body), state);
     }
-    draw_hints(frame, hints, state, &under);
-    match &state.popup {
-        Some(Popup::Ffmpeg(_)) => draw_ffmpeg_popup(frame, state, &t),
-        Some(Popup::Intro) => draw_intro(frame, state, &t),
-        Some(Popup::SongMenu(_)) => draw_song_menu(frame, state, &t),
-        Some(Popup::Qr(_)) => draw_qr(frame, state, &t),
-        Some(Popup::Help) => draw_help(frame, state, &t),
-        None => {}
-    }
-    draw_hover(frame, state, &t);
+    let (keys, help) = (hint_keys(state), !state.search.active);
+    let message = state.message.as_ref().map(|(text, _)| text.as_str());
+    self::hints(ui, hints, keys, help, message);
+    popup(&mut Ui::new(frame, &mut hits, t), state);
+    hits
 }
 
 /// Lights up what's under the mouse pointer, so it's plain what can be clicked: a key,
@@ -203,65 +193,16 @@ fn draw_hover(frame: &mut Frame, state: &State, t: &Theme) {
     }
 }
 
-/// A box: the panel colour inside, on the page, in a thin rounded frame: faint around
-/// the boxes you're not in (see [`Palette::faded_border`]), in the focus colour around
-/// the one you're in. The two differ by 3:1 or more, so focus shows by brightness, not
-/// only by hue.
-///
-/// [`Palette::faded_border`]: crate::theme::Palette::faded_border
-fn framed(focused: bool, t: &Theme) -> Block<'static> {
-    let mut frame = Style::new().fg(if focused { t.border_focus } else { t.border_faint });
-    frame.bg = t.background;
-    let mut inside = Style::new();
-    inside.bg = t.panel;
-    Block::bordered().border_set(LEFT_ONLY).border_style(frame).style(inside)
-}
-
-/// A box's frame: only a line on its left, along what's in it; the rest left blank.
-const LEFT_ONLY: ratatui::symbols::border::Set = ratatui::symbols::border::Set {
-    top_left: " ",
-    top_right: " ",
-    bottom_left: " ",
-    bottom_right: " ",
-    vertical_left: "│",
-    vertical_right: " ",
-    horizontal_top: " ",
-    horizontal_bottom: " ",
-};
-
-/// The same for a box with a title: its top corner curves into the title.
-const LEFT_TITLED: ratatui::symbols::border::Set = ratatui::symbols::border::Set { top_left: "╭", ..LEFT_ONLY };
-
-/// Room inside a box, left and right: `side` columns on the right, one less on the
-/// left, after its line.
-fn sides(side: u16) -> Padding {
-    Padding::new(side - 1, side, 0, 0)
-}
-
 fn search_rows(height: u16) -> u16 {
     if height >= SEARCH_BOX_FROM { 3 } else { 1 }
-}
-
-fn spinner(state: &State) -> &'static str {
-    SPINNER[(state.clock.elapsed().as_millis() / 80) as usize % SPINNER.len()]
-}
-
-/// One row with text on the left and on the right. The left side gives way (it's cut
-/// short with "…") so the right side always shows in full.
-fn split_row(frame: &mut Frame, area: Rect, left: Line<'static>, right: Line<'static>) {
-    let right_width = right.width() as u16 + 1;
-    let [left_area, right_area] =
-        Layout::horizontal([Constraint::Fill(1), Constraint::Length(right_width)]).areas(area);
-    let room = usize::from(left_area.width).saturating_sub(2);
-    frame.render_widget(Paragraph::new(truncate(left, room)), left_area);
-    frame.render_widget(Paragraph::new(right), right_area);
 }
 
 /// The app's name on the left; your clock on the right.
 /// termamp's name in the middle. On the left the dot, pulsing slowly while the radio
 /// plays like a light on air, and how long the station has played or what's happening;
 /// on the right the station count, ffmpeg and the clock.
-fn draw_header(frame: &mut Frame, area: Rect, state: &State, t: &Theme) {
+fn draw_header(ui: &mut Ui, area: Rect, state: &State) {
+    let (t, frame) = (ui.t, &mut *ui.frame);
     // Each part with a space either side, so the app's frame runs between them.
     let name = Line::from(vec![" ".into(), "term".fg(t.accent).bold(), "amp".fg(t.text).bold(), " ".into()]);
     let width = (name.width() as u16).min(area.width);
@@ -307,7 +248,7 @@ fn draw_header(frame: &mut Frame, area: Rect, state: &State, t: &Theme) {
 /// button says Play), or what's happening, like a classic player's display.
 fn status(state: &State, t: &Theme) -> Line<'static> {
     let Some(now) = &state.player.now else { return Line::default() };
-    let busy = |what: String| Line::from(vec![spinner(state).fg(t.accent), format!(" {what}").fg(t.dim)]);
+    let busy = |what: String| Line::from(vec![spinner(state.clock).fg(t.accent), format!(" {what}").fg(t.dim)]);
     match &now.playback {
         Playback::Connecting => busy("connecting".into()),
         Playback::Buffering => busy("buffering".into()),
@@ -335,11 +276,13 @@ fn status_line(state: &State, t: &Theme, room: usize) -> Line<'static> {
     // Each part with how much it matters.
     let mut parts: Vec<(u8, Vec<Span<'static>>)> = Vec::new();
     match &state.index_status {
-        IndexStatus::Loading => parts.push((3, vec![spinner(state).fg(t.accent), " loading stations".fg(t.dim)])),
-        IndexStatus::Downloading(n) => parts
-            .push((3, vec![spinner(state).fg(t.accent), format!(" downloading stations {}", thousands(*n)).fg(t.dim)])),
+        IndexStatus::Loading => parts.push((3, vec![spinner(state.clock).fg(t.accent), " loading stations".fg(t.dim)])),
+        IndexStatus::Downloading(n) => parts.push((
+            3,
+            vec![spinner(state.clock).fg(t.accent), format!(" downloading stations {}", thousands(*n)).fg(t.dim)],
+        )),
         IndexStatus::Refreshing(_) => {
-            parts.push((1, vec![spinner(state).fg(t.accent), " updating stations".fg(t.dim)]))
+            parts.push((1, vec![spinner(state.clock).fg(t.accent), " updating stations".fg(t.dim)]))
         }
         IndexStatus::Ready => {
             if let Some(index) = &state.index {
@@ -371,6 +314,67 @@ fn status_line(state: &State, t: &Theme, room: usize) -> Line<'static> {
         line.extend(spans);
     }
     Line::from(line)
+}
+
+/// The keys that work in the box you're in, for the hint line. The keys that work
+/// everywhere (space, /, q) aren't here: they're in the help, and space has its button.
+fn hint_keys(state: &State) -> &'static [(&'static str, &'static str)] {
+    let focused = state.focused();
+    if state.search.active {
+        &[("type", "search"), ("#tag", "tags"), ("⏎", "done"), ("esc", "close"), ("↑↓", "move")]
+    } else if state.search.results.is_some() && state.pane() == Pane::Box(MINE) {
+        &[("⏎", "play"), ("f", "add"), ("s", "sort"), ("esc", "clear")]
+    } else if focused.is_some_and(|column| column.source.is_favorites()) {
+        &[("⏎", "play"), ("←→", "station"), ("f", "remove"), ("c", "share"), ("J/K", "reorder"), ("u", "undo")]
+    } else if focused.is_some_and(|column| column.source == Source::Played) {
+        &[("⏎", "open the song"), ("L", "like"), ("v", "liked only"), ("tab", "next"), ("esc", "back")]
+    } else if state.pane() == Pane::Box(RECENT) {
+        &[("⏎", "play"), ("f", "add"), ("s", "sort"), ("tab", "next"), ("esc", "back")]
+    } else if focused.is_some_and(|column| column.source == Source::Similar) {
+        &[("⏎", "play"), ("f", "add"), ("r", "refresh"), ("tab", "next"), ("esc", "back")]
+    } else if focused.is_some_and(|column| column.source.is_liked()) {
+        &[("⏎", "open the song"), ("L", "unlike"), ("v", "all played"), ("u", "undo")]
+    } else if focused.is_some_and(Column::lists_stations) {
+        &[("⏎", "play"), ("f", "add"), ("←→", "columns"), ("s", "sort"), ("n/p", "station")]
+    } else {
+        &[("↑↓", "move"), ("→", "open"), ("n/p", "station")]
+    }
+}
+
+/// The hint line, on the app frame's bottom edge: the box's `keys`, then `? help` (with
+/// `help`), each one clickable; on the right what's been said (`message`), so the hints
+/// stay where they are. The box's last keys make way for the help and the message.
+fn hints(ui: &mut Ui, area: Rect, keys: &[(&str, &str)], help: bool, message: Option<&str>) {
+    let t = ui.t;
+    // Each part with a space either side.
+    let area = Rect { x: area.x + EDGE, width: area.width.saturating_sub(2 * EDGE), ..area };
+    let width = usize::from(area.width);
+    let message = message.map(|message| {
+        let mut line = truncate(Line::from(message.to_string().fg(t.accent)), width.saturating_sub(4));
+        line.spans.insert(0, " ".into());
+        line.push_span(" ");
+        line
+    });
+    let message_width = message.as_ref().map_or(0, |message| message.width() + 1);
+    let room = width.saturating_sub(message_width + 2);
+    let mut keys = keys.to_vec();
+    if help {
+        keys.push(("?", "help"));
+        let wide =
+            |keys: &[(&str, &str)]| 1 + keys.iter().map(|(key, label)| key.width() + label.width() + 4).sum::<usize>();
+        while keys.len() > 1 && wide(&keys) > room + 3 {
+            keys.remove(keys.len() - 2);
+        }
+    }
+    let (mut line, spots) = key_hints(&keys, room, " ", t);
+    line.push_span(" "); // before the frame's line goes on
+    ui.text(area, line);
+    clickable(&mut ui.hits.keys, area, spots);
+    if let Some(message) = message {
+        let width = message.width() as u16;
+        let message_area = Rect { x: area.right().saturating_sub(width), width, ..area };
+        ui.text(message_area.intersection(area), message);
+    }
 }
 
 #[cfg(test)]

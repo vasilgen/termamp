@@ -18,9 +18,8 @@
 use std::cmp::Reverse;
 
 use ratatui::widgets::TableState;
-use termamp_core::index::{GenreRef, Index, StationRef, Streams};
-
 use termamp_app::files::Song;
+use termamp_core::index::{GenreRef, Index, StationRef, Streams};
 
 /// How many stations "Top stations" lists.
 pub const TOP_COUNT: usize = 500;

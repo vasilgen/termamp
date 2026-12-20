@@ -1,5 +1,11 @@
-//! The globe in the Now playing panel, which turns to each new station. Pure geometry;
-//! drawing is in [`crate::ui`].
+//! The globe by the player, which turns to each new station. Here its geometry: where
+//! places are on it, turning, and where it's day or night. Its state (where it faces,
+//! and where the station is) is in [`state`], its box in [`view`], and the weather's
+//! pictures in [`weather`].
+
+pub(crate) mod state;
+pub(crate) mod view;
+pub(crate) mod weather;
 
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -86,7 +92,7 @@ impl Turn {
 /// from one coast to the next.
 pub fn coastline() -> &'static [(f64, f64)] {
     static POINTS: LazyLock<Vec<(f64, f64)>> = LazyLock::new(|| {
-        let text = include_str!("../assets/coastline.txt");
+        let text = include_str!("../../assets/coastline.txt");
         let point = |line: &str| {
             let (longitude, latitude) = line.split_once(' ')?;
             Some((longitude.parse().ok()?, latitude.parse().ok()?))
