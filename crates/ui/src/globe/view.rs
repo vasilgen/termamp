@@ -9,7 +9,7 @@ use ratatui::symbols::Marker;
 use ratatui::text::Line;
 use ratatui::widgets::canvas::{Canvas, Circle, Line as CanvasLine, Points};
 
-use super::state::Spot;
+use super::state::{Spot, Twinkle};
 use super::weather::Picture;
 use super::{View, coastline, is_day, project};
 use crate::shared::{Ui, framed, sides};
@@ -96,17 +96,18 @@ fn weather_lines(weather: &str, picture: Option<Picture>, t: &Theme, room: usize
     lines
 }
 
-/// The globe's box, when the globe is `on`: at the bottom, where the station is and the
-/// time there, and under a faint line the weather (`with_weather`) and its `picture`;
-/// the globe, facing `view`, in the middle of what's left. A click on the weather
-/// switches °C and °F.
+/// The globe's box: at the bottom, where the station is and the time there, and under a
+/// faint line the weather (`with_weather`) and its `picture`; the globe, facing `view`
+/// (None: the globe is off, the box empty), in the middle of what's left; at night
+/// there, stars around it, one of which may `twinkle`. A click on the weather switches
+/// °C and °F.
 pub fn map_box(
     ui: &mut Ui,
     area: Rect,
     spot: &Spot,
-    view: View,
+    view: Option<View>,
     picture: Option<Picture>,
-    on: bool,
+    twinkle: Option<Twinkle>,
     with_weather: bool,
 ) {
     let t = ui.t;
@@ -114,9 +115,7 @@ pub fn map_box(
     let inner = block.inner(area);
     ui.frame.render_widget(block, area);
     let aspect = GLOBE_ASPECT;
-    if !on || inner.height < 2 {
-        return;
-    }
+    let Some(view) = view.filter(|_| inner.height >= 2) else { return };
     // From the bottom up: a blank row when the globe has one to spare, the weather's two
     // rows, the line, the time, the place, and at least a blank row under the globe. The
     // rows are kept while the weather's on its way, so nothing moves.
@@ -139,6 +138,19 @@ pub fn map_box(
     };
     ui.hits.map = map;
     globe(ui, map, view, spot);
+    if spot.night {
+        // Over the globe, beside it and under it, a column in from the box's sides, and a
+        // row clear of the caption.
+        let top = area.y + 1;
+        let sky = Rect {
+            x: area.x + 2,
+            y: top,
+            width: area.width.saturating_sub(4),
+            height: place_at.saturating_sub(top + 1),
+        };
+        stars(ui, sky, twinkle);
+    }
+    ui.hits.twinkle = twinkle;
     // The words may go a column into the globe's padding. Each line is in the middle, the
     // weather's two as one.
     let words = Rect { x: area.x + 2, width: area.width.saturating_sub(4), ..inner };
@@ -164,6 +176,50 @@ pub fn map_box(
         ui.hits.weather = picture;
         ui.hits.keys.push((at, KeyCode::Char('w')));
     }
+}
+
+/// How many cells of the sky have a star: one in this many.
+const STAR_EVERY: u64 = 11;
+/// A star is one dot of a braille cell, any of the eight.
+pub const STAR_DOTS: [char; 8] = ['⠁', '⠂', '⠄', '⡀', '⠈', '⠐', '⠠', '⢀'];
+
+/// Stars in the `sky` around the globe: a dot here and there in the cells left empty,
+/// always the same ones, in the night coasts' colour. The one that's to `twinkle` is
+/// brighter for a moment.
+fn stars(ui: &mut Ui, sky: Rect, twinkle: Option<Twinkle>) {
+    let t = ui.t;
+    let buffer = ui.frame.buffer_mut();
+    let sky = sky.intersection(buffer.area);
+    let stars: Vec<_> = sky
+        .positions()
+        .filter_map(|at| {
+            let n = scatter(u64::from(at.x - sky.x) << 16 | u64::from(at.y - sky.y));
+            (n.is_multiple_of(STAR_EVERY) && buffer[at].symbol() == " ")
+                .then_some((at, STAR_DOTS[(n >> 8) as usize % 8]))
+        })
+        .collect();
+    let lit = twinkle.filter(|_| !stars.is_empty()).map(|twinkle| (twinkle.star % stars.len() as u64) as usize);
+    for (i, (at, dot)) in stars.into_iter().enumerate() {
+        let color = match twinkle {
+            Some(twinkle) if lit == Some(i) => {
+                if twinkle.level == 2 {
+                    t.text
+                } else {
+                    t.dim
+                }
+            }
+            _ => t.border,
+        };
+        buffer[at].set_char(dot).set_fg(color);
+    }
+}
+
+/// A number that looks random, from `n`, always the same one (splitmix64).
+fn scatter(n: u64) -> u64 {
+    let mut z = n.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
 }
 
 /// The globe, facing `view`: coastlines, bright where it's day and dim where it's night,

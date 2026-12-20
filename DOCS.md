@@ -104,8 +104,8 @@ This crate builds the `termamp` command. It follows the Elm architecture (see [T
 - `search/`: `Search` (`state.rs`): what's typed, when the search goes out, and the results; before the station list is there, it searches online. The search box is in `view.rs`.
 - `globe/`: the globe by the player.
   - `mod.rs`: projecting places onto it, turning it smoothly, and where it's day or night. The coastlines are a data file, `assets/coastline.txt`.
-  - `state.rs`: `Globe`: where it faces and the weather's picture, which the clock's tick moves (not drawing). `Spot`: where the station playing is, with the time and the weather there, which the globe's and the player's components get.
-  - `view.rs`: the globe's box: at the bottom, where the station is and the time there, and under a faint line the weather; the globe in the middle of what's left.
+  - `state.rs`: `Globe`: where it faces and the weather's picture, which the clock's tick moves (not drawing). `Spot`: where the station playing is, with the time and the weather there, and whether it's night, which the globe's and the player's components get. `twinkle`: which star twinkles now, from the clock: one every nine seconds, for a second and a half.
+  - `view.rs`: the globe's box: at the bottom, where the station is and the time there, and under a faint line the weather; the globe in the middle of what's left. At night there, stars around it: a braille dot in some of the empty cells, always the same ones (a number made from each cell's place picks them).
   - `weather.rs`: the weather's little pictures under the globe, in braille dots. A picture moves for a few seconds when a station starts or the weather changes, then rests; the screen is drawn again only when its next frame is due.
 - `popups/`: one popup at a time (`Popup`, in `mod.rs`); a new one replaces the old one. A file for each, with what opens it, its keys and what they do, and its drawing: `intro.rs`, `help.rs`, `song_menu.rs`, `qr.rs` (the QR picker for your phone) and `ffmpeg.rs`. Behind a popup the screen is drawn in faded colours (`Theme::faded`): a terminal can't make things see-through, so the colours go most of the way to the background's. The introduction opens once in each build: `app::build_stamp` names the build by when the program file was written, and the `intro` setting keeps the one whose introduction you closed.
 
@@ -171,7 +171,7 @@ This makes `State` easy to test: a test presses keys and checks the commands tha
 
 - `handle(event)`: a key, a click or a resize, passed to `State`.
 - `update()`: what the audio engine reported, what the background jobs brought back, `State`'s timers (`on_tick`: a search to start after you stop typing, weather to refresh, a message to clear), and the latest sound for the equalizer.
-- `needs_draw()`: true if anything changed, or something moves (the equalizer, the globe turning).
+- `needs_draw()`: true if anything changed, or something moves (the equalizer, the globe turning, a star twinkling).
 - `draw(frame)`: draws the screen.
 
 `App::run` is the terminal's loop. About 30 times a second, it waits up to 33 milliseconds for an event and calls `handle`, then `update`, then `draw` if `needs_draw`. `handle` and `update` return true when it's time to quit.

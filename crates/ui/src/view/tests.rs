@@ -950,6 +950,68 @@ fn the_globe_turns_to_the_station() {
 }
 
 #[test]
+fn stars_come_out_at_night_by_the_globe() {
+    use ratatui::layout::Position;
+    use termamp_core::weather::Place;
+
+    use crate::globe::view::STAR_DOTS;
+
+    // Before anything plays, the globe is on your city: Tokyo, at 21:00 there.
+    let mut state = framed_everywhere(browsing());
+    state.places.home = Some(Place {
+        name: "Tokyo".into(),
+        country: "Japan".into(),
+        country_code: "JP".into(),
+        latitude: 35.7,
+        longitude: 139.7,
+    });
+    state.now_unix = 1_764_849_600; // 12:00 UTC
+    let at = |millis| Instant::now().checked_sub(Duration::from_millis(millis)).unwrap();
+    state.clock = at(1000); // between twinkles
+    // The stars: one braille dot each, in the globe's box, around the globe.
+    let stars = |state: &mut State| -> Vec<(u16, u16, Color)> {
+        let buffer = render(state, 132, 44);
+        let (map, boxed) = (state.hits.map, 132 - (132 + 3) / 6);
+        let sky = (0..44).flat_map(|y| (boxed..132).map(move |x| (x, y)));
+        sky.filter(|&(x, y)| !map.contains(Position::new(x, y)))
+            .filter_map(|(x, y)| {
+                let cell = &buffer[(x, y)];
+                STAR_DOTS.contains(&cell.symbol().chars().next()?).then_some((x, y, cell.fg))
+            })
+            .collect()
+    };
+    let first = stars(&mut state);
+    let t = state.look.theme.clone();
+    assert!(first.len() >= 4, "{first:?}");
+    assert!(first.iter().all(|&(.., fg)| fg == t.border), "faint, as the night's coasts");
+    assert_eq!(stars(&mut state), first, "always the same ones");
+    assert_eq!(state.twinkle(), None);
+    assert!(!state.is_animating(), "nothing to draw meanwhile");
+
+    // Now and then one twinkles, slowly: brighter, brightest, brighter, then at rest.
+    // The screen is drawn again only when it changes.
+    let lit = |stars: &[(u16, u16, Color)], color| stars.iter().filter(|&&(.., fg)| fg == color).count();
+    state.clock = at(9000 - 1500 + 100);
+    assert!(state.is_animating(), "time to draw it");
+    assert_eq!(lit(&stars(&mut state), t.dim), 1);
+    assert!(!state.is_animating(), "drawn");
+    state.clock = at(9000 - 1500 + 700);
+    assert_eq!(lit(&stars(&mut state), t.text), 1);
+    state.clock = at(9000 + 100);
+    assert_eq!(stars(&mut state), first, "at rest again");
+
+    // With motion off, they keep still.
+    state.look.still = true;
+    state.clock = at(9000 - 1500 + 700);
+    assert_eq!((state.twinkle(), stars(&mut state)), (None, first.clone()));
+    state.look.still = false;
+
+    // By day there, none: at 03:00 UTC it's noon in Tokyo.
+    state.now_unix = 1_764_817_200;
+    assert!(stars(&mut state).is_empty());
+}
+
+#[test]
 fn shows_the_time_and_weather_here_and_there() {
     use termamp_core::weather::{Place, Weather};
 

@@ -1,6 +1,7 @@
 //! The globe's state: where it faces and where it's turning, and the weather's picture
 //! under it. And [`Spot`]: where the station playing is (or your city), with the time,
 //! the weather and the sun there, which the globe's components and the player's get.
+//! At night there, stars by the globe, and now and then one twinkles ([`Twinkle`]).
 
 use std::time::{Duration, Instant};
 
@@ -11,6 +12,20 @@ use termamp_core::weather::clock;
 use super::weather::Showing;
 use super::{Turn, View, is_day, subsolar};
 use crate::state::State;
+
+/// How often a star twinkles, and for how long, in milliseconds: brighter for a moment,
+/// brightest, then brighter again, at the end of each round.
+const TWINKLE_EVERY: u128 = 9000;
+const TWINKLE_FOR: u128 = 1500;
+const TWINKLE_RISE: u128 = 400;
+
+/// The star twinkling: `star`, a number the sky picks one of its stars by, and how
+/// bright it is, 1 or 2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Twinkle {
+    pub star: u64,
+    pub level: u8,
+}
 
 #[derive(Default)]
 pub struct Globe {
@@ -37,6 +52,8 @@ pub struct Spot {
     pub home: Option<(f64, f64)>,
     /// Where the sun is overhead: day and night.
     pub sun: (f64, f64),
+    /// Night there: stars by the globe.
+    pub night: bool,
 }
 
 impl State {
@@ -82,6 +99,7 @@ impl State {
             station: self.playing_location().map(|place| (place.longitude, place.latitude)),
             home: self.places.home.as_ref().map(|home| (home.longitude, home.latitude)),
             sun: subsolar(self.now_unix),
+            night: self.night(),
         };
         if self.config.weather
             && let Some((latitude, longitude)) = self.spot_location()
@@ -95,6 +113,24 @@ impl State {
             }
         }
         spot
+    }
+
+    /// Night where the station is (or your city, before anything plays), by where the sun
+    /// is now: the stars come out at sunset itself.
+    pub fn night(&self) -> bool {
+        self.spot_location().is_some_and(|(latitude, longitude)| !is_day(subsolar(self.now_unix), longitude, latitude))
+    }
+
+    /// The star twinkling now, if one is: one now and then, slowly. None by day, and
+    /// with motion off (the stars stay, still).
+    pub fn twinkle(&self) -> Option<Twinkle> {
+        if self.look.still || !self.night() {
+            return None;
+        }
+        let elapsed = self.clock.elapsed().as_millis();
+        let into = (elapsed % TWINKLE_EVERY).checked_sub(TWINKLE_EVERY - TWINKLE_FOR)?;
+        let level = if (TWINKLE_RISE..TWINKLE_FOR - TWINKLE_RISE).contains(&into) { 2 } else { 1 };
+        Some(Twinkle { star: (elapsed / TWINKLE_EVERY) as u64, level })
     }
 
     /// Where the globe turns to: the station playing, or you; not straight down at a pole.

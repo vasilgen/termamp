@@ -96,10 +96,10 @@ pub(super) fn draw_top(ui: &mut Ui, area: Rect, below: Rect, state: &State, top:
     draw_player(ui, player_area, state, &top.rows, map == 0);
     draw_search_and_mine(ui, mine, state, search_rows);
     if map > 0 {
-        let (spot, view) = (state.spot(), state.globe_view(Instant::now()));
+        let spot = state.spot();
+        let view = (state.look.map_style != MapStyle::Off).then(|| state.globe_view(Instant::now()));
         let picture = state.globe.weather.as_ref().and_then(Showing::picture);
-        let (on, with_weather) = (state.look.map_style != MapStyle::Off, state.config.weather);
-        map_box(ui, map_area, &spot, view, picture, on, with_weather);
+        map_box(ui, map_area, &spot, view, picture, state.twinkle(), state.config.weather);
     }
 }
 

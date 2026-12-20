@@ -16,7 +16,7 @@ use termamp_core::Station;
 use termamp_core::index::{Index, StationRef};
 
 use crate::action::Action;
-use crate::globe::state::Globe;
+use crate::globe::state::{Globe, Twinkle};
 use crate::globe::weather::Picture;
 use crate::lists::browse::{Section, Source};
 use crate::lists::state::Lists;
@@ -109,6 +109,8 @@ pub struct Hits {
     pub picker: Option<usize>,
     /// How many bars of the equalizer fit.
     pub eq_bars: Option<usize>,
+    /// The star by the globe that twinkled, if one did.
+    pub twinkle: Option<Twinkle>,
 }
 
 /// What lights up under the mouse pointer, so it's plain what can be clicked.
