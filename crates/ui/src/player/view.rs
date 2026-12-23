@@ -12,6 +12,7 @@ use super::bigtext;
 use super::equalizer::{self, Meter};
 use super::state::{Ffmpeg, NowPlaying, Playback, Player};
 use crate::action::Action;
+use crate::effects::static_on;
 use crate::globe::state::Spot;
 use crate::globe::view::{Caption, place_line};
 use crate::shared::{MARQUEE_GAP, Ui, marquee, panel_padding, truncate};
@@ -151,25 +152,33 @@ pub fn greeting(ui: &mut Ui, row: Rect, hour: i64, spot: Option<&Spot>) {
     ui.text(Rect { width, ..row }, truncate(left, usize::from(row.width)));
 }
 
-/// The station's name in plain letters, dim when it's stopped, and the ☆ after it.
-pub fn name(ui: &mut Ui, row: Rect, name: &str, stopped: bool, favorite: bool) {
+/// The station's name in plain letters, dim when it's stopped, and the ☆ after it. Another
+/// station's comes in through static, `step` steps into clearing.
+pub fn name(ui: &mut Ui, row: Rect, name: &str, stopped: bool, favorite: bool, step: Option<u8>) {
     let t = ui.t;
     let name = if stopped { name.to_string().fg(t.dim) } else { name.to_string().fg(t.text).bold() };
     let name = truncate(Line::from(name), usize::from(row.width.saturating_sub(2)));
     let width = name.width() as u16;
     ui.text(Rect { width, ..row }, name);
+    if let Some(step) = step {
+        static_on(ui.frame.buffer_mut(), Rect { width, ..row }, step, t);
+    }
     star(ui, Rect { x: row.x + width + 1, width: 1, ..row }.intersection(row), favorite);
 }
 
 /// The station's name in big letters (from [`big_letters`]), and a small star after its
 /// first line, at the top, in the letters' dots: in the star colour once the station is
-/// in the playlist, dim before. A button that adds it or takes it out.
-pub fn big_name(ui: &mut Ui, area: Rect, letters: Vec<String>, stopped: bool, favorite: bool) {
+/// in the playlist, dim before. A button that adds it or takes it out. The static as in
+/// [`name`].
+pub fn big_name(ui: &mut Ui, area: Rect, letters: Vec<String>, stopped: bool, favorite: bool, step: Option<u8>) {
     let t = ui.t;
     let color = if stopped { t.dim } else { t.text };
     let width = letters.first().map_or(0, |row| row.width() as u16).min(area.width);
     let lines: Vec<Line> = letters.into_iter().map(|row| Line::from(row.fg(color))).collect();
     ui.text(area, lines);
+    if let Some(step) = step {
+        static_on(ui.frame.buffer_mut(), area, step, t);
+    }
     let at = Rect { x: area.x + width + BIG_STAR_GAP, width: 5, height: 2, ..area }.intersection(area);
     if at.is_empty() {
         return;
@@ -223,8 +232,9 @@ pub fn tags(ui: &mut Ui, row: Rect, station: &Station, spot: Option<&Spot>) {
 
 /// `♪ Song title  ♡` on the left, scrolling when it's too long (cut with "…" instead
 /// when `still`, motion off): click the song to look it up (as `o`), the heart to like
-/// it (♥ once it's `liked`). The format on the right.
-pub fn song(ui: &mut Ui, row: Rect, now: &NowPlaying, ffmpeg: &Ffmpeg, liked: bool, still: bool) {
+/// it (♥ once it's `liked`). A new song's title types itself in, up to the part `typed`.
+/// The format on the right.
+pub fn song(ui: &mut Ui, row: Rect, now: &NowPlaying, ffmpeg: &Ffmpeg, liked: bool, still: bool, typed: Option<f32>) {
     let t = ui.t;
     let format = format_line(now, ffmpeg, t);
     let beside = usize::from(row.width).saturating_sub(format.width() + 4);
@@ -244,7 +254,13 @@ pub fn song(ui: &mut Ui, row: Rect, now: &NowPlaying, ffmpeg: &Ffmpeg, liked: bo
         let mut spans = vec!["♪ ".fg(t.accent)];
         spans.extend(song.spans);
         spans.extend(["  ".into(), mark]);
-        ui.text(Rect { width: room as u16, ..row }, Line::from(spans));
+        let line = Line::from(spans);
+        let shown = typed.map_or(room, |part| (line.width() as f32 * part) as usize).min(room) as u16;
+        ui.text(Rect { width: shown, ..row }, line);
+        if typed.is_some() {
+            let cursor = Rect { x: row.x + shown, width: 1, ..row }.intersection(row);
+            ui.text(cursor, "▌".fg(t.accent));
+        }
         let song_at = Rect { width: (2 + width).min(room as u16), ..row };
         ui.hits.buttons.push((song_at, Action::OpenPlayingSong));
         if heart_x < row.x + room as u16 {

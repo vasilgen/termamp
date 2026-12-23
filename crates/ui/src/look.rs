@@ -118,8 +118,8 @@ impl State {
     /// `x`: motion off, or back on. Off, nothing moves but the equalizer, which shows the
     /// sound (it has its own `e`): the globe jumps to a station instead of turning, the
     /// dot in the header stays lit, a long song title is cut with "…" instead of
-    /// scrolling, and the weather's pictures rest. The spinner stays: it says something
-    /// is happening.
+    /// scrolling, the weather's pictures rest, and there are no effects (see
+    /// [`crate::effects`]). The spinner stays: it says something is happening.
     pub(crate) fn toggle_motion(&mut self) -> Vec<Command> {
         self.look.still = !self.look.still;
         self.say(

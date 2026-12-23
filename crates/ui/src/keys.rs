@@ -12,7 +12,13 @@ use crate::state::{Command, MINE, Pane, State};
 
 impl State {
     pub fn on_key(&mut self, key: KeyEvent, now: Instant) -> Vec<Command> {
-        self.action_for(key, now).map(|action| self.update(action)).unwrap_or_default()
+        let action = self.action_for(key, now);
+        if !matches!(action, Some(Action::Quit))
+            && let Some(commands) = self.skip_effect()
+        {
+            return commands;
+        }
+        action.map(|action| self.update(action)).unwrap_or_default()
     }
 
     /// A clickable key hint sends the same action as the key it shows.

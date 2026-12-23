@@ -6,6 +6,7 @@ use ratatui_image::Image;
 
 use super::*;
 use crate::action::Action;
+use crate::effects::Effect;
 use crate::globe::view::{MAP_ROWS_MIN, map_box};
 use crate::globe::weather::Showing;
 use crate::lists::view::draw_column;
@@ -99,8 +100,7 @@ pub(super) fn draw_top(ui: &mut Ui, area: Rect, below: Rect, state: &State, top:
     draw_search_and_mine(ui, mine, state, search_rows);
     if map > 0 {
         let spot = state.spot();
-        // Under a popup, in dots: they fade with the rest.
-        let painted = state.globe.painted.as_ref().filter(|_| !state.modal());
+        let painted = state.globe.painted.as_ref().filter(|_| state.pictures());
         let view = (state.look.map_style != MapStyle::Off).then(|| (state.globe_view(Instant::now()), painted));
         let picture = state.globe.weather.as_ref().and_then(Showing::picture);
         map_box(ui, map_area, &spot, view, picture, state.twinkle(), state.config.weather);
@@ -156,15 +156,14 @@ pub(super) fn draw_player(ui: &mut Ui, area: Rect, state: &State, rows: &[Part],
                 // The name is right over the tags; a second line goes on top of it.
                 let last = row.y + more as u16;
                 let (station, stopped) = (now.station.display_name(), now.playback == Playback::Stopped);
-                // In pixels if it's painted for these rows (not under a popup: the letters
-                // fade with the rest), or else in big letters.
+                // In pixels if it's painted for these rows, or else in big letters.
                 let title = Rect { y: row.y, height: more as u16 + 1, ..row }.intersection(inner);
                 ui.hits.title = title;
                 let painted = state
                     .player
                     .title
                     .as_ref()
-                    .filter(|painted| !state.modal() && painted.shows.cells == (title.width, title.height));
+                    .filter(|painted| state.pictures() && painted.shows.cells == (title.width, title.height));
                 ui.hits.title_shown = painted.map(|painted| painted.shows.clone());
                 match (painted.and_then(|painted| painted.picture.as_ref()), big_letters(station, area.width, more + 1))
                 {
@@ -173,18 +172,24 @@ pub(super) fn draw_player(ui: &mut Ui, area: Rect, state: &State, rows: &[Part],
                         let star = Rect { x: title.x + star.x, y: title.y + star.y, ..*star }.intersection(title);
                         ui.hits.buttons.push((star, Action::ToggleFavoritePlaying));
                     }
-                    (None, Some(letters)) => {
-                        let height = letters.len() as u16;
-                        let at = Rect { y: last + 1 - height, height, ..row };
-                        big_name(ui, at.intersection(inner), letters, stopped, favorite);
+                    (None, letters) => {
+                        let height = letters.as_ref().map_or(1, Vec::len) as u16;
+                        let at = Rect { y: last + 1 - height, height, ..row }.intersection(inner);
+                        let step = state.effects.static_step();
+                        match letters {
+                            Some(letters) => big_name(ui, at, letters, stopped, favorite, step),
+                            None => name(ui, at, station, stopped, favorite, step),
+                        }
                     }
-                    (None, None) => name(ui, Rect { y: last, ..row }, station, stopped, favorite),
                 }
             }
             (Part::Tags, Some(now)) => {
                 tags(ui, row, &now.station, spot.as_ref());
             }
-            (Part::Song, Some(now)) => song(ui, row, now, &state.player.ffmpeg, liked, state.look.still),
+            (Part::Song, Some(now)) => {
+                let typed = state.effects.progress(Effect::Song);
+                song(ui, row, now, &state.player.ffmpeg, liked, state.look.still, typed);
+            }
             (Part::Controls, _) => {
                 let playing = now.map(|now| now.playback.is_active());
                 let volume = (!rows.contains(&Part::Volume)).then_some(state.player.volume);

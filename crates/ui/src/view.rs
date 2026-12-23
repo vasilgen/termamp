@@ -51,6 +51,7 @@ use termamp_app::config::Clock;
 use termamp_core::weather::clock;
 use unicode_width::UnicodeWidthStr;
 
+use crate::effects::whole_screen;
 use crate::globe::MapStyle;
 use crate::lists::browse::{Column, Source};
 use crate::lists::view::{draw_lists, draw_middle};
@@ -95,12 +96,14 @@ const PULSE_DEPTH: f32 = 0.7;
 
 /// Draws the screen. First the state fits itself to the window (the keys stay off boxes
 /// that don't show in it); then drawing reads it, and notes where things are; the state
-/// keeps that; and last, what's under the mouse pointer lights up.
+/// keeps that; what's under the mouse pointer lights up; and last, the whole screen
+/// opens or collapses, when the app does.
 pub fn draw(frame: &mut Frame, state: &mut State) {
     state.fit(frame.area());
     let hits = screen(frame, state);
     state.on_drawn(hits);
     draw_hover(frame, state, &state.look.theme);
+    whole_screen(frame.buffer_mut(), state);
 }
 
 impl State {
@@ -125,7 +128,7 @@ fn inner(area: Rect, t: &Theme) -> Rect {
 
 /// The screen, from the state: it only reads it. Returns what it noted.
 fn screen(frame: &mut Frame, state: &State) -> Hits {
-    let mut hits = Hits::default();
+    let mut hits = Hits { moving: state.effects.is_running(), ..Hits::default() };
     // Under a popup, the rest is faded.
     let t = &state.look.theme;
     let under = if state.modal() { t.faded() } else { t.clone() };
@@ -378,4 +381,4 @@ fn hints(ui: &mut Ui, area: Rect, keys: &[(&str, &str)], help: bool, message: Op
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

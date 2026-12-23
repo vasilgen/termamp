@@ -182,6 +182,14 @@ pub fn split_row(frame: &mut Frame, area: Rect, left: Line<'static>, right: Line
     frame.render_widget(Paragraph::new(right), right_area);
 }
 
+/// A number that looks random, from `n`, always the same one (splitmix64).
+pub fn scatter(n: u64) -> u64 {
+    let mut z = n.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
 /// Records keys that can be clicked on `row`, from `key_hints` or `label_keys`.
 pub fn clickable(keys: &mut Vec<(Rect, KeyCode)>, row: Rect, spots: Vec<(u16, u16, KeyCode)>) {
     for (x, width, code) in spots {

@@ -14,7 +14,7 @@ use ratatui_image::Image;
 use super::state::{Painted, Spot, Twinkle};
 use super::weather::Picture;
 use super::{View, coastline, is_day, project};
-use crate::shared::{Ui, framed, sides};
+use crate::shared::{Ui, framed, scatter, sides};
 use crate::theme::Theme;
 
 /// How many columns the globe takes per row: a cell is about twice as tall as it's
@@ -220,14 +220,6 @@ fn stars(ui: &mut Ui, sky: Rect, twinkle: Option<Twinkle>) {
         };
         buffer[at].set_char(dot).set_fg(color);
     }
-}
-
-/// A number that looks random, from `n`, always the same one (splitmix64).
-fn scatter(n: u64) -> u64 {
-    let mut z = n.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
 }
 
 /// The globe, facing `view`: coastlines, bright where it's day and dim where it's night,

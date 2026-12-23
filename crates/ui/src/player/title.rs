@@ -12,6 +12,7 @@ use ratatui::layout::Rect;
 use ratatui_image::protocol::Protocol;
 
 use super::bigtext::fit;
+use crate::effects::noise;
 use crate::pixels::{BLOCKS, picture};
 use crate::player::state::Playback;
 use crate::state::State;
@@ -71,6 +72,9 @@ pub struct Title {
     pub favorite: bool,
     /// The theme, by name.
     pub theme: String,
+    /// Another station: the static on it, by how far it has cleared (see
+    /// [`crate::effects`]).
+    pub static_step: Option<u8>,
 }
 
 /// The name in pixels: what it shows, and the picture with where its star is (in cells,
@@ -103,7 +107,13 @@ pub fn paint(shows: &Title, t: &Theme) -> Option<(RgbaImage, Rect)> {
         for glyph in line.chars().filter_map(|ch| GLYPHS.get(&ch)) {
             for (y, &(bits, count)) in glyph.rows.iter().enumerate() {
                 for x in (0..count).filter(|x| bits >> (count - 1 - x) & 1 == 1) {
-                    put(pen + glyph.left + x as i32, top + y as i32, ink);
+                    let (x, y) = (pen + glyph.left + x as i32, top + y as i32);
+                    // Through static, some of the letters' blocks are dim, some out.
+                    match shows.static_step.and_then(|step| noise(x as u32, y as u32, step)) {
+                        Some(n) if n % 2 == 0 => put(x, y, p.dim),
+                        Some(_) => {}
+                        None => put(x, y, ink),
+                    }
                 }
             }
             pen += glyph.advance;
@@ -126,7 +136,7 @@ pub fn paint(shows: &Title, t: &Theme) -> Option<(RgbaImage, Rect)> {
 impl State {
     /// Where the terminal shows images, the station's name in pixels, the size of the
     /// rows last kept for it, painted again only when what it shows changes (another
-    /// station, stopped or playing, the star, the theme, the window's size).
+    /// station, with its static, stopped or playing, the star, the theme, the window's size).
     pub(crate) fn paint_title(&mut self) {
         let area = self.hits.title;
         let (Some(picker), Some(now)) = (&self.pixels, &self.player.now) else { return };
@@ -139,6 +149,7 @@ impl State {
             stopped: now.playback == Playback::Stopped,
             favorite: self.is_favorite(&now.station.stationuuid),
             theme: self.look.theme.name.clone(),
+            static_step: self.effects.static_step(),
         };
         if self.player.title.as_ref().is_some_and(|painted| painted.shows == shows) {
             return;
@@ -154,7 +165,7 @@ mod tests {
     use super::*;
 
     fn title(name: &str, cells: (u16, u16)) -> Title {
-        Title { cells, name: name.into(), stopped: false, favorite: true, theme: "Classic".into() }
+        Title { cells, name: name.into(), stopped: false, favorite: true, theme: "Classic".into(), static_step: None }
     }
 
     #[test]
@@ -186,5 +197,18 @@ mod tests {
         let two = paint(&title("SomaFM Underground Eighties", (40, 6)), &t).unwrap().0;
         assert!((0..24).any(|y| (0..160).any(|x| two.get_pixel(x, y)[3] == 255)), "two lines");
         assert!(paint(&title("Радио", (60, 6)), &t).is_none(), "letters it hasn't: big letters");
+        // The static of another station is on the letters only: about half of their blocks
+        // are out, and the rest is as it was, the star too.
+        let (noisy, _) = paint(&Title { static_step: Some(0), ..title("Jazz FM", (60, 6)) }, &t).unwrap();
+        let (mut letters, mut out) = (0, 0);
+        for (x, y, block) in blocks.enumerate_pixels() {
+            let with = noisy.get_pixel(x, y);
+            if block[3] == 255 && x < u32::from(star.x) * 4 {
+                (letters, out) = (letters + 1, out + u32::from(with[3] == 0));
+            } else {
+                assert_eq!(with, block, "at {x}, {y}");
+            }
+        }
+        assert!((letters / 3..letters * 2 / 3).contains(&out), "{out} of {letters} out");
     }
 }

@@ -61,6 +61,11 @@ impl State {
     pub fn on_mouse(&mut self, mouse: MouseEvent, now: Instant) -> Vec<Command> {
         let at = Position::new(mouse.column, mouse.row);
         self.pointer = Some(at);
+        if matches!(mouse.kind, MouseEventKind::Down(_))
+            && let Some(commands) = self.skip_effect()
+        {
+            return commands;
+        }
         if self.modal() {
             return self.on_popup_mouse(mouse.kind, at, now);
         }

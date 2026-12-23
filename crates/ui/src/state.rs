@@ -18,6 +18,7 @@ use termamp_core::index::{Index, StationRef};
 use crate::action::Action;
 use ratatui_image::picker::Picker;
 
+use crate::effects::Effects;
 use crate::globe::sphere::Sphere;
 use crate::globe::state::{Globe, Twinkle};
 use crate::globe::weather::Picture;
@@ -88,6 +89,8 @@ pub struct Hits {
     /// The list area of each column on screen (the boxes under the lists too), and
     /// where it is.
     pub columns: Vec<(Rect, Pane)>,
+    /// The lists under the boxes, all their columns.
+    pub lists: Rect,
     pub search: Rect,
     pub player: Rect,
     /// The equalizer (click to change its style) and the volume wedge (click to set).
@@ -121,6 +124,8 @@ pub struct Hits {
     /// was drawn so.
     pub title: Rect,
     pub title_shown: Option<Title>,
+    /// An effect was on its way: once it's over, the screen is drawn again.
+    pub moving: bool,
 }
 
 /// What lights up under the mouse pointer, so it's plain what can be clicked.
@@ -184,6 +189,8 @@ pub struct State {
     pub places: Places,
     /// The last click on the equalizer: a double-click counts once.
     pub(crate) last_eq_click: Option<Instant>,
+    /// What moves for a moment: the columns sliding, a station coming in.
+    pub effects: Effects,
     /// Your offset from UTC in seconds, and the time (seconds since 1970), kept up to
     /// date by the app.
     pub local_offset: i32,
@@ -213,6 +220,7 @@ impl State {
             config: Config::default(),
             places: Places::new(&Config::default(), None),
             last_eq_click: None,
+            effects: Effects::default(),
             local_offset: 0,
             now_unix: 0,
             hits: Hits::default(),
@@ -363,7 +371,7 @@ impl State {
             Action::OpenHelp => self.open_help(),
             Action::ClosePopup => self.close_popup(),
             Action::RetryFfmpeg => self.player.get_ffmpeg(),
-            Action::Quit => vec![Command::Quit],
+            Action::Quit => self.quit(),
         }
     }
 
@@ -434,9 +442,12 @@ impl State {
 
 /// The station list as it loads, and the clock's tick.
 impl State {
-    /// The clock's tick: messages go after a while, the globe turns, and the weather
-    /// and the search go out when they're due.
+    /// The clock's tick: messages go after a while, effects start and end, the globe
+    /// turns, and the weather and the search go out when they're due.
     pub fn on_tick(&mut self, now: Instant) -> Vec<Command> {
+        if self.move_effects(now) {
+            return vec![Command::Quit]; // the screen has collapsed
+        }
         if self.message.as_ref().is_some_and(|(_, since)| now.duration_since(*since) >= MESSAGE_FOR) {
             self.message = None;
         }

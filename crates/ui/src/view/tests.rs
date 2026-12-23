@@ -27,7 +27,7 @@ use crate::theme::{Depth, Palette};
 const DOUBLE_CLICK_GAP: Duration = Duration::from_secs(1);
 
 /// The screen, as the app draws it: after a tick has moved the globe.
-fn render(state: &mut State, width: u16, height: u16) -> Buffer {
+pub fn render(state: &mut State, width: u16, height: u16) -> Buffer {
     // What the clock's tick does for the screen: the globe, the name in pixels.
     state.move_globe(Instant::now());
     state.paint_title();
@@ -36,7 +36,7 @@ fn render(state: &mut State, width: u16, height: u16) -> Buffer {
     terminal.backend().buffer().clone()
 }
 
-fn text_of(buffer: &Buffer) -> String {
+pub fn text_of(buffer: &Buffer) -> String {
     let area = buffer.area;
     (0..area.height)
         .map(|y| (0..area.width).map(|x| buffer[(x, y)].symbol()).collect::<String>().trim_end().to_string())
@@ -44,12 +44,12 @@ fn text_of(buffer: &Buffer) -> String {
         .join("\n")
 }
 
-fn screen(state: &mut State, width: u16, height: u16) -> String {
+pub fn screen(state: &mut State, width: u16, height: u16) -> String {
     text_of(&render(state, width, height))
 }
 
 /// Where `text` is on screen (column, row).
-fn find(text: &str, needle: &str) -> (u16, u16) {
+pub fn find(text: &str, needle: &str) -> (u16, u16) {
     for (y, line) in text.lines().enumerate() {
         if let Some(byte) = line.find(needle) {
             return (line[..byte].chars().count() as u16, y as u16);
@@ -58,13 +58,13 @@ fn find(text: &str, needle: &str) -> (u16, u16) {
     panic!("{needle:?} not on screen:\n{text}");
 }
 
-fn click(state: &mut State, (x, y): (u16, u16), now: Instant) -> Vec<Command> {
+pub fn click(state: &mut State, (x, y): (u16, u16), now: Instant) -> Vec<Command> {
     let event =
         MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE };
     state.on_mouse(event, now)
 }
 
-fn browsing() -> State {
+pub fn browsing() -> State {
     let mut state = loaded();
     state.player.ffmpeg = Ffmpeg::Missing("not installed".into());
     state.on_index(sample_index());
@@ -80,7 +80,7 @@ fn framed_everywhere(mut state: State) -> State {
     state
 }
 
-fn playing(state: &mut State) {
+pub fn playing(state: &mut State) {
     let now = Instant::now();
     state.on_key(key(KeyCode::Enter), now);
     state.on_engine(Event::Playing {

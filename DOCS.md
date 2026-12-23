@@ -90,7 +90,11 @@ This crate builds the `termamp` command. It follows the Elm architecture (see [T
 - `view.rs`: the screen. The layout (which box goes where), the header (a dot that pulses while the radio plays, how long the station has played or what's happening, and termamp's name in the middle), the keys at the bottom (the box you're in's, then `? help`, which always shows), and the light under the mouse pointer. `view/top.rs` lays out the top of the screen (the player, the search over the playlist, the globe) and draws the player's box: it reads what the player's components need from `State` and hands it to them, row by row.
 - `shared.rs`: what drawing components share. `Ui`: the screen, the theme and the list of what can be clicked; its `button` draws a button and notes its `Action`. The boxes' frames (`framed`, `sides`), the key hints (`key_hints`), lists that scroll (`window`, `draw_scroll_thumb`), and text that has to fit (`truncate` cuts it with "…", `marquee` scrolls a long song title).
 - `pixels.rs`: pictures in the terminal, where it shows them: the globe and the station's name are pixel art in blocks of 4 × 8 a cell, made the size of their cells and sent the terminal's way (`picture`). `State::pixels` is how, if the terminal shows images at all.
-- `look.rs`: `Look`: the theme, the globe on or off, °C or °F, and motion on or off. The keys that change the look (`t`, `e`, `m`, `w`, `x`), and the settings kept between runs (`settings.rs` is their file). With motion off (`Look::still`), nothing moves but the equalizer: the globe jumps instead of turning, the header's dot stays lit, a long song title is cut with "…", and the weather's pictures rest. What moves checks it.
+- `look.rs`: `Look`: the theme, the globe on or off, °C or °F, and motion on or off. The keys that change the look (`t`, `e`, `m`, `w`, `x`), and the settings kept between runs (`settings.rs` is their file). With motion off (`Look::still`), nothing moves but the equalizer: the globe jumps instead of turning, the header's dot stays lit, a long song title is cut with "…", the weather's pictures rest, and there are no effects. What moves checks it.
+- `effects.rs`: what moves for a moment, 150 to 400 ms, when something happens: the columns slide, a new song's title types itself in, and another station's name comes in through static, on its letters only (some of their dots dim, some out). Popups are just there. And the app opens and closes like an old television: a few lines about it, then the screen opens from a line in the middle (a second in all; any key skips it); on `q` the sound stops and the screen collapses, then `Command::Quit` goes out. How it works:
+  - The tick starts and ends them (`move_effects`): it compares what's on screen (the station, the song, the first column in view) with the tick before, so the code that plays a station doesn't know about effects. `Effects` keeps which effect began when; `progress` says how far one has come, from 0 to 1.
+  - Drawing draws the screen as it will be, then takes it back to where the effect is. The columns and the whole screen use one function, `redraw`: it draws an area again, each cell copied from another place (a row lower, a column to the right), or blank. What can be clicked is noted where it will end up.
+  - While the whole screen moves, the globe and the name are in dots and letters, not pictures (`State::pictures`): a picture can't be cut up cell by cell. The static on the name in pixels is painted in the picture.
 - `theme.rs`: colours and themes, and matching colours for terminals that only have 256. The built-in themes are TOML files in `crates/ui/assets/themes/`, read by the same code as your own: a theme's colours are laid over its base theme's, then checked.
 - `player/`: the player.
   - `state.rs`: `Player`, its part of the state: what's playing (`NowPlaying`, and how it's going, `Playback`), the volume, the equalizer's style and its moving bars, and whether ffmpeg is there. Its methods change only those.
@@ -174,8 +178,8 @@ This makes `State` easy to test: a test presses keys and checks the commands tha
 `App` in `crates/ui/src/app.rs` has four methods that do all the work:
 
 - `handle(event)`: a key, a click or a resize, passed to `State`.
-- `update()`: what the audio engine reported, what the background jobs brought back, `State`'s timers (`on_tick`: a search to start after you stop typing, weather to refresh, a message to clear), and the latest sound for the equalizer.
-- `needs_draw()`: true if anything changed, or something moves (the equalizer, the globe turning, a star twinkling).
+- `update()`: what the audio engine reported, what the background jobs brought back, `State`'s timers (`on_tick`: effects to start and end, a search to start after you stop typing, weather to refresh, a message to clear), and the latest sound for the equalizer.
+- `needs_draw()`: true if anything changed, or something moves (the equalizer, the globe turning, a star twinkling, an effect).
 - `draw(frame)`: draws the screen.
 
 `App::run` is the terminal's loop. About 30 times a second, it waits up to 33 milliseconds for an event and calls `handle`, then `update`, then `draw` if `needs_draw`. `handle` and `update` return true when it's time to quit.
@@ -238,7 +242,7 @@ scripts/loc.sh                       # lines of code in each crate, against its 
 
 On Linux, install the ALSA headers first (`sudo apt install libasound2-dev` on Debian and Ubuntu).
 
-Tests live at the bottom of the file they test, in a `#[cfg(test)] mod tests` block, or in a `tests.rs` file beside it when there are many (`state/tests.rs`, `view/tests.rs`). The screen tests draw into ratatui's `TestBackend`, a pretend terminal, and check the text that comes out.
+Tests live at the bottom of the file they test, in a `#[cfg(test)] mod tests` block, or in a `tests.rs` file beside it when there are many (`state/tests.rs`, `view/tests.rs`, `effects/tests.rs`). The screen tests draw into ratatui's `TestBackend`, a pretend terminal, and check the text that comes out.
 
 ## Where to start
 

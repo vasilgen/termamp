@@ -1,6 +1,8 @@
 //! The search line, the Finder columns and the boxes under them: rows of stations,
 //! menus and songs, with the letters that match the search lit up.
 
+use std::ops::RangeInclusive;
+
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -15,6 +17,7 @@ use termamp_core::station::Station;
 use termamp_core::weather::clock;
 use unicode_width::UnicodeWidthStr;
 
+use crate::effects::slide_columns;
 use crate::lists::browse::{Entries, MenuItem, Section, Sort, Source};
 use crate::player::state::Ffmpeg;
 use crate::shared::{LEFT_TITLED, LIST_PADDING, Ui, clickable, draw_scroll_thumb, framed, sides, truncate, window};
@@ -31,10 +34,11 @@ const FORMAT_FROM: u16 = 44;
 /// From this many rows the window is roomy: a blank row at the top of each list.
 const ROOMY_FROM: u16 = 32;
 
-pub(crate) fn draw_lists(ui: &mut Ui, lists: Rect, state: &State) {
+/// How wide each of the lists is in `width` columns, and which of them show.
+pub(crate) fn columns_shown(state: &State, width: u16) -> (Vec<u16>, RangeInclusive<usize>) {
     // On the six-column grid: the Library two, a list of genres or countries two, a
     // list of stations three. The last one shown takes what's left.
-    let share = |columns: u16, least: u16| ((lists.width * columns + GRID / 2) / GRID).max(least);
+    let share = |columns: u16, least: u16| ((width * columns + GRID / 2) / GRID).max(least);
     let widths: Vec<u16> = state
         .view()
         .iter()
@@ -51,8 +55,8 @@ pub(crate) fn draw_lists(ui: &mut Ui, lists: Rect, state: &State) {
     // the last one shown takes what's left.
     let count = widths.len();
     let focus = state.focus().min(count - 1);
-    let fits = |range: std::ops::RangeInclusive<usize>| widths[range].iter().sum::<u16>() <= lists.width;
-    let opens = focus + 1 < count && widths[focus] + MENU_MIN <= lists.width;
+    let fits = |range: RangeInclusive<usize>| widths[range].iter().sum::<u16>() <= width;
+    let opens = focus + 1 < count && widths[focus] + MENU_MIN <= width;
     let mut last = if opens { focus + 1 } else { focus };
     let mut first = focus;
     while first > 0 && fits(first - 1..=last) {
@@ -61,6 +65,12 @@ pub(crate) fn draw_lists(ui: &mut Ui, lists: Rect, state: &State) {
     while last + 1 < count && fits(first..=last + 1) {
         last += 1;
     }
+    (widths, first..=last)
+}
+
+pub(crate) fn draw_lists(ui: &mut Ui, lists: Rect, state: &State) {
+    let (widths, shown) = columns_shown(state, lists.width);
+    let (first, last) = shown.into_inner();
     let constraints =
         (first..=last).map(|i| if i == last { Constraint::Fill(1) } else { Constraint::Length(widths[i]) });
     let areas = Layout::horizontal(constraints).split(lists);
@@ -69,6 +79,8 @@ pub(crate) fn draw_lists(ui: &mut Ui, lists: Rect, state: &State) {
     for (col, &column_area) in (first..=last).zip(areas.iter()) {
         draw_column(ui, column_area, state, Pane::List(col), if col == first { path.clone() } else { None });
     }
+    ui.hits.lists = lists;
+    slide_columns(ui.frame.buffer_mut(), lists, &state.effects, ui.t);
 }
 
 /// The middle row, under the main one and over the lists: the stations played lately,
