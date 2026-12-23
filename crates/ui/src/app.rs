@@ -88,7 +88,7 @@ impl App {
         state.apply_settings(&settings, themes, depth);
         state.apply_config(config, timezone_city);
         state.places.towns = files::load_towns(&paths.towns);
-        state.globe.picker = pixels;
+        state.pixels = pixels;
         engine.set_volume(state.player.volume);
         if let Some(problem) = problems.pop() {
             state.say(problem);

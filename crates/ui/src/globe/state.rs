@@ -10,14 +10,12 @@ use termamp_app::config::Clock;
 use termamp_core::index::Location;
 use termamp_core::weather::clock;
 
-use ratatui::layout::Size;
-use ratatui_image::Resize;
-use ratatui_image::picker::Picker;
 use ratatui_image::protocol::Protocol;
 
 use super::sphere::{Sphere, paint};
 use super::weather::Showing;
 use super::{Turn, View, is_day, subsolar};
+use crate::pixels::picture;
 use crate::state::State;
 
 /// How often a star twinkles, and for how long, in milliseconds: brighter for a moment,
@@ -40,10 +38,7 @@ pub struct Globe {
     pub turn: Option<Turn>,
     /// The weather's picture under it.
     pub weather: Option<Showing>,
-    /// The terminal shows images, and how to send them: the globe is drawn in pixels.
-    /// None: in braille dots.
-    pub picker: Option<Picker>,
-    /// The globe in pixels, as last painted.
+    /// The globe in pixels, as last painted (where the terminal shows images).
     pub painted: Option<Painted>,
 }
 
@@ -169,7 +164,7 @@ impl State {
     /// minute, the station, your city or the theme change, or the window's size). A
     /// terminal that can't take it after all gets the globe in dots.
     fn paint_globe(&mut self, now: Instant) {
-        let Some(picker) = &self.globe.picker else { return };
+        let Some(picker) = &self.pixels else { return };
         let map = self.hits.map;
         let shows = Sphere {
             cells: (map.width, map.height),
@@ -182,12 +177,9 @@ impl State {
         if self.globe.painted.as_ref().is_some_and(|painted| painted.shows == shows) {
             return;
         }
-        let font = picker.font_size();
-        let (width, height) = (u32::from(map.width * font.width), u32::from(map.height * font.height));
-        let pixels = paint(width, height, &shows, &self.look.theme);
-        match picker.new_protocol(pixels.into(), Size::new(map.width, map.height), Resize::Fit(None)) {
-            Ok(picture) => self.globe.painted = Some(Painted { shows, picture }),
-            Err(_) => (self.globe.picker, self.globe.painted) = (None, None),
+        match picture(picker, &paint(&shows, &self.look.theme), shows.cells, &self.look.theme) {
+            Some(picture) => self.globe.painted = Some(Painted { shows, picture }),
+            None => (self.pixels, self.globe.painted) = (None, None),
         }
     }
 

@@ -7,6 +7,7 @@ mod keys;
 mod lists;
 mod look;
 mod mouse;
+mod pixels;
 mod player;
 mod popups;
 mod search;

@@ -12,7 +12,7 @@ Free and open source, under the MIT licence.
 - **Browse by genre and country** in Finder-style columns, in either order, with complete lists and counts.
 - **Instant search** by name, typos forgiven, or `#jazz` for a tag. The results show in the playlist's box until you clear the search.
 - **One entry per station,** with its best stream.
-- **Now playing, Winamp-style:** the name in big letters, the artist and song, a live equalizer (thin bars or LED), how long it has played, and a globe with the station's town, local time and weather. The globe is in pixels where the terminal shows images (kitty, Ghostty, WezTerm, iTerm2, Windows Terminal), and in braille dots elsewhere.
+- **Now playing, Winamp-style:** the name in big letters, the artist and song, a live equalizer (thin bars or LED), how long it has played, and a globe with the station's town, local time and weather. Where the terminal shows images (kitty, Ghostty, WezTerm, iTerm2, Windows Terminal), the globe and the name are pixel art; elsewhere, braille dots and block letters.
 - **Recent stations, played songs, more like this,** side by side under the player.
 - **Played songs:** every song you've heard, newest first, or tick "liked only". Like one with ♡, and look it up on Spotify, Apple Music, YouTube, YouTube Music, Bandcamp or SoundCloud.
 - **Take it with you:** press `c` for a QR code of your playlist's first five stations, and tick the ones you want instead. Scan it with your phone's camera and they play on your phone, at [termamp.com](https://termamp.com), in your theme's colours.
@@ -141,6 +141,7 @@ Weather: [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 Towns: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), through Nominatim.
 Coastlines: copied from [ratatui](https://ratatui.rs)'s world map (MIT), which takes them from [gnuplotting.org](http://www.gnuplotting.org/plotting-the-world-revisited).
 Land, for the globe in pixels: made with [Natural Earth](https://www.naturalearthdata.com) (public domain).
+The station's name in pixels: [Jersey 15](https://github.com/scfried/soft-type-jersey) by Sarah Cadigan-Fried, under the [SIL Open Font License](crates/ui/assets/title-font-OFL.txt).
 
 ## Licence
 

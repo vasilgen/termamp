@@ -2,6 +2,7 @@
 //! needs other parts too (the playlist for Next, Recent for Play) is in `State`, which
 //! calls these.
 
+use super::title::PaintedTitle;
 use std::time::{Duration, Instant};
 
 use termamp_app::jobs::Job;
@@ -79,6 +80,8 @@ pub struct Player {
     pub meter: Meter,
     /// How many bars the equalizer has room for, as last drawn.
     pub eq_bars: usize,
+    /// The station's name in pixels, as last painted (where the terminal shows images).
+    pub title: Option<PaintedTitle>,
 }
 
 impl Player {
@@ -90,6 +93,7 @@ impl Player {
             eq_style: equalizer::Style::default(),
             meter: Meter::default(),
             eq_bars: 20,
+            title: None,
         }
     }
 

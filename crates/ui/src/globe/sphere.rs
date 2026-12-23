@@ -6,6 +6,7 @@
 use image::{Rgba, RgbaImage};
 
 use super::{View, project, subsolar};
+use crate::pixels::BLOCKS;
 use crate::theme::{Rgb, Theme};
 
 /// Land and sea, 1024 × 512 places, one bit each (1 is land): longitude -180° to 180°
@@ -61,24 +62,18 @@ fn mix(a: Colour, b: Colour, t: f32) -> Colour {
     [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 }
 
-/// The globe's blocks to a cell, across and down: twice braille's dots each way, so the
-/// coasts are fine, and still a grid of pixels like the text around it.
-const BLOCKS: (u32, u32) = (4, 8);
-
 /// The order the blocks turn from night to day where the sun sets (a 4 × 4 Bayer
 /// matrix): the two are dithered over a few degrees, as old pixel art shades.
 const DITHER: [[u8; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
-/// The globe as `width` × `height` pixels, in blocks (see [`BLOCKS`]) of flat colours
-/// from the theme: the sea in the selection's colour and the land in the equalizer's
-/// (as the coasts are in dots), the night side most of the way to the box's colour, an
-/// outline in the border's. The station is a round dot in the match colour, about a
-/// cell wide, your city a smaller one in the text's. Around it, the box's colour (or nothing, where the box is the
-/// terminal's own).
-pub fn paint(width: u32, height: u32, shows: &Sphere, t: &Theme) -> RgbaImage {
+/// The globe in blocks (see [`BLOCKS`]) of flat colours from the theme: the sea in the
+/// selection's colour and the land in the equalizer's (as the coasts are in dots), the
+/// night side most of the way to the box's colour, an outline in the border's. The
+/// station is a round dot in the match colour, about a cell wide, your city a smaller
+/// one in the text's. Around it, nothing.
+pub fn paint(shows: &Sphere, t: &Theme) -> RgbaImage {
     let p = t.palette();
-    let page = p.panel.or(p.background);
-    let back = colour(page.unwrap_or(Rgb(0, 0, 0)));
+    let back = colour(p.panel.or(p.background).unwrap_or(Rgb(0, 0, 0)));
     let (sea, ground) = (colour(p.selection), colour(t.equalizer_rgb(0.4)));
     let (night_sea, night_ground) = (mix(back, sea, 0.35), mix(back, ground, 0.35));
     let (rim, station, home) = (colour(p.border), colour(p.matched), colour(p.text.unwrap_or(Rgb(230, 230, 230))));
@@ -86,20 +81,20 @@ pub fn paint(width: u32, height: u32, shows: &Sphere, t: &Theme) -> RgbaImage {
     let (sun_sin, sun_cos) = sun_latitude.to_radians().sin_cos();
     let (view_sin, view_cos) = shows.view.latitude.to_radians().sin_cos();
 
-    let (columns, rows) = (u32::from(shows.cells.0) * BLOCKS.0, u32::from(shows.cells.1) * BLOCKS.1);
-    let (block_width, block_height) = (f64::from(width) / f64::from(columns), f64::from(height) / f64::from(rows));
-    let radius = f64::from(width.min(height)) / 2.0;
-    let (middle_x, middle_y) = (f64::from(width) / 2.0, f64::from(height) / 2.0);
+    // Blocks are square, near enough: a cell is about twice as tall as it's wide.
+    let (columns, rows) = (u32::from(shows.cells.0 * BLOCKS.0), u32::from(shows.cells.1 * BLOCKS.1));
+    let radius = f64::from(columns.min(rows)) / 2.0;
+    let (middle_x, middle_y) = (f64::from(columns) / 2.0, f64::from(rows) / 2.0);
     let block_at = |place: Option<(f64, f64)>| {
         let (x, y) = place.and_then(|(longitude, latitude)| project(shows.view, longitude, latitude))?;
-        Some((((middle_x + x * radius) / block_width) as i64, ((middle_y - y * radius) / block_height) as i64))
+        Some(((middle_x + x * radius) as i64, (middle_y - y * radius) as i64))
     };
     let (station_at, home_at) = (block_at(shows.station), block_at(shows.home));
 
-    let blocks = RgbaImage::from_fn(columns, rows, |column, row| {
+    RgbaImage::from_fn(columns, rows, |column, row| {
         // Where on the globe, with its radius 1: x east, y north, z toward you.
-        let x = ((f64::from(column) + 0.5) * block_width - middle_x) / radius;
-        let y = (middle_y - (f64::from(row) + 0.5) * block_height) / radius;
+        let x = (f64::from(column) + 0.5 - middle_x) / radius;
+        let y = (middle_y - f64::from(row) - 0.5) / radius;
         let out = (x * x + y * y).sqrt();
         // How far from the station and your city, in blocks; each dot has a ring in the
         // box's colour, so it shows on land too.
@@ -112,7 +107,7 @@ pub fn paint(width: u32, height: u32, shows: &Sphere, t: &Theme) -> RgbaImage {
             (_, home_away) if home_away <= 1.0 => home,
             (_, home_away) if home_away <= 2.0 => back,
             _ if out > 1.0 => return Rgba([0, 0, 0, 0]),
-            _ if out > 1.0 - block_width.max(block_height) / radius => rim,
+            _ if out > 1.0 - 1.0 / radius => rim,
             _ => {
                 let z = (1.0 - out * out).sqrt();
                 let latitude = (y * view_cos + z * view_sin).asin();
@@ -131,24 +126,16 @@ pub fn paint(width: u32, height: u32, shows: &Sphere, t: &Theme) -> RgbaImage {
             }
         };
         Rgba([here[0] as u8, here[1] as u8, here[2] as u8, 255])
-    });
-    // Around the globe, the box's colour, or nothing where the box is the terminal's.
-    let mut picture = image::imageops::resize(&blocks, width, height, image::imageops::FilterType::Nearest);
-    if page.is_some() {
-        for pixel in picture.pixels_mut().filter(|pixel| pixel[3] == 0) {
-            *pixel = Rgba([back[0] as u8, back[1] as u8, back[2] as u8, 255]);
-        }
-    }
-    picture
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use ratatui::buffer::Buffer;
-    use ratatui::layout::{Rect, Size};
+    use ratatui::layout::Rect;
     use ratatui::widgets::Widget;
+    use ratatui_image::Image;
     use ratatui_image::picker::{Picker, ProtocolType};
-    use ratatui_image::{Image, Resize};
 
     use super::*;
 
@@ -166,23 +153,23 @@ mod tests {
             home: None,
             theme: t.name.clone(),
         };
-        let picture = paint(200, 200, &shows, &t);
+        let picture = paint(&shows, &t); // 80 × 80 blocks
         let at = |longitude, latitude| {
             let (x, y) = project(shows.view, longitude, latitude).unwrap();
-            let pixel = picture.get_pixel((100.0 + x * 99.0) as u32, (100.0 - y * 99.0) as u32);
+            let pixel = picture.get_pixel((40.0 + x * 39.0) as u32, (40.0 - y * 39.0) as u32);
             [f32::from(pixel[0]), f32::from(pixel[1]), f32::from(pixel[2])]
         };
         let near = |a: Colour, b: Colour| a.iter().zip(b).map(|(a, b)| (a - b).abs()).sum::<f32>();
         let (sea, land) = (colour(p.selection), colour(t.equalizer_rgb(0.4)));
-        assert_eq!(*picture.get_pixel(0, 0), Rgba([14, 14, 22, 255]), "around it, the box's colour");
+        assert_eq!(picture.get_pixel(0, 0)[3], 0, "around it, nothing");
         assert!(near(at(-20.0, -10.0), sea) < near(at(-20.0, -10.0), land), "the Atlantic");
         assert!(near(at(25.0, -20.0), land) < near(at(25.0, -20.0), sea), "Africa");
         assert!(near(at(19.0, 15.0), colour(p.matched)) < 1.0, "the station");
         // Facing away from the sun, it's dark: most of the way to the box's colour.
         let back = colour(p.panel.unwrap());
-        let night = paint(200, 200, &Sphere { view: View { longitude: 180.0, latitude: 0.0 }, ..shows.clone() }, &t);
+        let night = paint(&Sphere { view: View { longitude: 180.0, latitude: 0.0 }, ..shows.clone() }, &t);
         let middle = |picture: &RgbaImage| {
-            let pixel = picture.get_pixel(100, 100);
+            let pixel = picture.get_pixel(40, 40);
             near([f32::from(pixel[0]), f32::from(pixel[1]), f32::from(pixel[2])], back)
         };
         assert!(middle(&night) * 2.0 < middle(&picture));
@@ -202,8 +189,7 @@ mod tests {
         for kind in [ProtocolType::Kitty, ProtocolType::Iterm2, ProtocolType::Sixel] {
             let mut picker = Picker::halfblocks(); // a 10 × 20 font
             picker.set_protocol_type(kind);
-            let pixels = paint(200, 200, &shows, &t).into();
-            let picture = picker.new_protocol(pixels, Size::new(20, 10), Resize::Fit(None)).unwrap();
+            let picture = crate::pixels::picture(&picker, &paint(&shows, &t), (20, 10), &t).unwrap();
             let mut buffer = Buffer::empty(Rect::new(0, 0, 30, 12));
             Image::new(&picture).render(Rect::new(0, 0, 20, 10), &mut buffer);
             // The picture goes out with the first cell.

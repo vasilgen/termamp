@@ -16,6 +16,8 @@ use termamp_core::Station;
 use termamp_core::index::{Index, StationRef};
 
 use crate::action::Action;
+use ratatui_image::picker::Picker;
+
 use crate::globe::sphere::Sphere;
 use crate::globe::state::{Globe, Twinkle};
 use crate::globe::weather::Picture;
@@ -23,6 +25,7 @@ use crate::lists::browse::{Section, Source};
 use crate::lists::state::Lists;
 use crate::look::Look;
 use crate::player::state::{Ffmpeg, Player};
+use crate::player::title::Title;
 use crate::popups::Popup;
 use crate::search::state::Search;
 
@@ -114,6 +117,10 @@ pub struct Hits {
     pub twinkle: Option<Twinkle>,
     /// The globe in pixels, if it was drawn so: what it showed.
     pub sphere: Option<Sphere>,
+    /// The rows kept for the station's name, and what the name in pixels showed, if it
+    /// was drawn so.
+    pub title: Rect,
+    pub title_shown: Option<Title>,
 }
 
 /// What lights up under the mouse pointer, so it's plain what can be clicked.
@@ -168,6 +175,9 @@ pub struct State {
     pub look: Look,
     /// Where the globe faces, and the weather's picture under it.
     pub globe: Globe,
+    /// The terminal shows images, and how to send them: the globe and the station's name
+    /// are drawn in pixels ([`crate::pixels`]). None: in braille dots and block letters.
+    pub pixels: Option<Picker>,
 
     pub config: Config,
     /// Your city, the weather there and where the station playing is, and its town.
@@ -199,6 +209,7 @@ impl State {
             clock: Instant::now(),
             look: Look::default(),
             globe: Globe::default(),
+            pixels: None,
             config: Config::default(),
             places: Places::new(&Config::default(), None),
             last_eq_click: None,
@@ -430,6 +441,7 @@ impl State {
             self.message = None;
         }
         self.move_globe(now);
+        self.paint_title();
         let at = self.playing_location();
         let mut commands: Vec<Command> = self.places.due(now, at).into_iter().map(Command::Run).collect();
         if self.search.is_due(now) {

@@ -130,6 +130,10 @@ impl State {
                     || self.hits.twinkle != self.twinkle()
                     || (!self.modal()
                         && self.hits.sphere.as_ref() != self.globe.painted.as_ref().map(|painted| &painted.shows))))
+            // The station's name in pixels was painted again.
+            || (!self.hits.title.is_empty()
+                && !self.modal()
+                && self.hits.title_shown.as_ref() != self.player.title.as_ref().map(|painted| &painted.shows))
     }
 
     /// Why columns that need the station list are empty.

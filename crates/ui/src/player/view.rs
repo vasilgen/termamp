@@ -22,8 +22,12 @@ pub const EQ_ROWS: u16 = 4;
 const EQ_MAX_BARS: usize = 128;
 /// Eighths of a cell, empty to full: the equalizer's bars.
 const BLOCKS: [&str; 9] = [" ", "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"];
-/// The columns between big letters and the ☆ after them.
+/// The columns between big letters and the star after them.
 const BIG_STAR_GAP: u16 = 2;
+/// The star after big letters, in their dots, so its top is theirs (a ★ sits lower in its
+/// cell than the letters do): five dots wide and four tall, on two rows. (Three by
+/// three read as an A.)
+pub const BIG_STAR: [&str; 2] = ["▄▄█▄▄", " █▀█ "];
 /// `▐ ❚❚ Pause ▌`, a column, ` ‹‹ ` and ` ›› `.
 const BUTTONS_WIDTH: u16 = 12 + 1 + 4 + 4;
 /// The columns kept after the buttons for the station Play plays.
@@ -123,7 +127,7 @@ pub fn player_rows(player: &Player, narrow: bool, budget: u16) -> Vec<Part> {
 /// there's no room, or the font hasn't its letters.
 pub fn big_letters(name: &str, width: u16, rows: usize) -> Option<Vec<String>> {
     let inner = width.saturating_sub(1 + 2 * panel_padding(width));
-    bigtext::render(name, inner.saturating_sub(BIG_STAR_GAP + 1), rows / bigtext::LINE)
+    bigtext::render(name, inner.saturating_sub(BIG_STAR_GAP + 5), rows / bigtext::LINE)
 }
 
 /// Before anything plays, on the name's row: `Good evening   pick a station to start`,
@@ -157,15 +161,22 @@ pub fn name(ui: &mut Ui, row: Rect, name: &str, stopped: bool, favorite: bool) {
     star(ui, Rect { x: row.x + width + 1, width: 1, ..row }.intersection(row), favorite);
 }
 
-/// The station's name in big letters (from [`big_letters`]), and a small ☆ after its
-/// first line, at the top.
+/// The station's name in big letters (from [`big_letters`]), and a small star after its
+/// first line, at the top, in the letters' dots: in the star colour once the station is
+/// in the playlist, dim before. A button that adds it or takes it out.
 pub fn big_name(ui: &mut Ui, area: Rect, letters: Vec<String>, stopped: bool, favorite: bool) {
-    let color = if stopped { ui.t.dim } else { ui.t.text };
+    let t = ui.t;
+    let color = if stopped { t.dim } else { t.text };
     let width = letters.first().map_or(0, |row| row.width() as u16).min(area.width);
     let lines: Vec<Line> = letters.into_iter().map(|row| Line::from(row.fg(color))).collect();
     ui.text(area, lines);
-    let at = Rect { x: area.x + width + BIG_STAR_GAP, width: 1, height: 1, ..area }.intersection(area);
-    star(ui, at, favorite);
+    let at = Rect { x: area.x + width + BIG_STAR_GAP, width: 5, height: 2, ..area }.intersection(area);
+    if at.is_empty() {
+        return;
+    }
+    let star = if favorite { t.star } else { t.dim };
+    ui.text(at, BIG_STAR.map(|row| Line::from(row.fg(star))).to_vec());
+    ui.hits.buttons.push((at, Action::ToggleFavoritePlaying));
 }
 
 /// The ☆ after the station's name, ★ once it's in the playlist: a button that adds it to

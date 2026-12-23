@@ -2,8 +2,10 @@
 //! beside it. And the player's box, which hands each of its components (see
 //! `player::view`) its part of the state. Before anything plays, a greeting.
 
-use super::*;
+use ratatui_image::Image;
 
+use super::*;
+use crate::action::Action;
 use crate::globe::view::{MAP_ROWS_MIN, map_box};
 use crate::globe::weather::Showing;
 use crate::lists::view::draw_column;
@@ -154,13 +156,29 @@ pub(super) fn draw_player(ui: &mut Ui, area: Rect, state: &State, rows: &[Part],
                 // The name is right over the tags; a second line goes on top of it.
                 let last = row.y + more as u16;
                 let (station, stopped) = (now.station.display_name(), now.playback == Playback::Stopped);
-                match big_letters(station, area.width, more + 1) {
-                    Some(letters) => {
+                // In pixels if it's painted for these rows (not under a popup: the letters
+                // fade with the rest), or else in big letters.
+                let title = Rect { y: row.y, height: more as u16 + 1, ..row }.intersection(inner);
+                ui.hits.title = title;
+                let painted = state
+                    .player
+                    .title
+                    .as_ref()
+                    .filter(|painted| !state.modal() && painted.shows.cells == (title.width, title.height));
+                ui.hits.title_shown = painted.map(|painted| painted.shows.clone());
+                match (painted.and_then(|painted| painted.picture.as_ref()), big_letters(station, area.width, more + 1))
+                {
+                    (Some((picture, star)), _) => {
+                        ui.frame.render_widget(Image::new(picture), title);
+                        let star = Rect { x: title.x + star.x, y: title.y + star.y, ..*star }.intersection(title);
+                        ui.hits.buttons.push((star, Action::ToggleFavoritePlaying));
+                    }
+                    (None, Some(letters)) => {
                         let height = letters.len() as u16;
                         let at = Rect { y: last + 1 - height, height, ..row };
                         big_name(ui, at.intersection(inner), letters, stopped, favorite);
                     }
-                    None => name(ui, Rect { y: last, ..row }, station, stopped, favorite),
+                    (None, None) => name(ui, Rect { y: last, ..row }, station, stopped, favorite),
                 }
             }
             (Part::Tags, Some(now)) => {

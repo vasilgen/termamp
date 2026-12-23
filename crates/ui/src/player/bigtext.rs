@@ -46,39 +46,55 @@ fn width(letters: &[Glyph]) -> usize {
 /// line if it fits; or else on two, as even as they go. Cut short with "…" when it still
 /// doesn't fit. None if it has a letter the font hasn't, or if there's no room.
 pub fn render(text: &str, room: u16, lines: usize) -> Option<Vec<String>> {
-    let room = usize::from(room);
+    let size = |text: &str| letters(text).map(|letters| width(&letters));
+    let lines = fit(text, usize::from(room), lines, size)?;
+    Some(
+        lines
+            .iter()
+            .map(|line| letters(line).map(|letters| half_blocks(&letters)))
+            .collect::<Option<Vec<_>>>()?
+            .concat(),
+    )
+}
+
+/// `text` in lines at most `room` wide, as `width` measures them (None: a letter it can't
+/// draw), and at most `lines` of them: on one if it fits; or else on two, broken between
+/// words, as even as they go. Cut short with "…" when it still doesn't fit. None if a
+/// letter can't be drawn, or there's no room. The big letters use it, and the name in
+/// pixels.
+pub fn fit(text: &str, room: usize, lines: usize, width: impl Fn(&str) -> Option<usize>) -> Option<Vec<String>> {
     let words: Vec<&str> = text.split_whitespace().collect();
-    let whole = letters(&words.join(" "))?;
+    let whole = words.join(" ");
+    let whole_width = width(&whole)?;
     if lines == 0 || whole.is_empty() {
         return None;
     }
-    if lines > 1 && width(&whole) > room {
+    if lines > 1 && whole_width > room {
         let halves = (1..words.len())
-            .filter_map(|at| Some((letters(&words[..at].join(" "))?, letters(&words[at..].join(" "))?)))
-            .filter(|(first, _)| width(first) <= room)
-            .min_by_key(|(first, rest)| width(first).max(width(rest)));
-        if let Some((first, rest)) = halves {
-            return Some([half_blocks(&first), half_blocks(&cut(rest, room)?)].concat());
+            .filter_map(|at| {
+                let (first, rest) = (words[..at].join(" "), words[at..].join(" "));
+                Some((width(&first)?, width(&rest)?, first, rest))
+            })
+            .filter(|(first, ..)| *first <= room)
+            .min_by_key(|(first, rest, ..)| *first.max(rest));
+        if let Some((_, _, first, rest)) = halves {
+            return Some(vec![first, cut(&rest, room, &width)?]);
         }
     }
-    Some(half_blocks(&cut(whole, room)?))
+    Some(vec![cut(&whole, room, &width)?])
 }
 
-/// The letters, if they fit in `room` columns; or else as many as fit with "…" after
-/// them, and no space before it. None if there's no room for one.
-fn cut(mut letters: Vec<Glyph>, room: usize) -> Option<Vec<Glyph>> {
-    if width(&letters) <= room {
-        return Some(letters);
+/// `text`, if it fits in `room`; or else as much of it as fits with "…" after it, and no
+/// space before it. None if there's no room for a letter.
+fn cut(text: &str, room: usize, width: &impl Fn(&str) -> Option<usize>) -> Option<String> {
+    if width(text)? <= room {
+        return Some(text.to_string());
     }
-    let ellipsis = glyph('…')?;
-    while width(&letters) + 1 + ellipsis[0].len() > room || letters.last() == Some(&SPACE) {
-        letters.pop()?;
+    let mut text = text.to_string();
+    while width(&format!("{text}…"))? > room || text.ends_with(' ') {
+        text.pop()?;
     }
-    if letters.is_empty() {
-        return None;
-    }
-    letters.push(ellipsis);
-    Some(letters)
+    (!text.is_empty()).then(|| text + "…")
 }
 
 /// The letters side by side, a column apart, in half blocks: each character shows the

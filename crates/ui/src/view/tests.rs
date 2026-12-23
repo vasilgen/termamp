@@ -28,7 +28,9 @@ const DOUBLE_CLICK_GAP: Duration = Duration::from_secs(1);
 
 /// The screen, as the app draws it: after a tick has moved the globe.
 fn render(state: &mut State, width: u16, height: u16) -> Buffer {
+    // What the clock's tick does for the screen: the globe, the name in pixels.
     state.move_globe(Instant::now());
+    state.paint_title();
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal.draw(|frame| draw(frame, state)).unwrap();
     terminal.backend().buffer().clone()
@@ -113,7 +115,8 @@ fn draws_the_main_screen() {
     let before: String = text.lines().nth(usize::from(y)).unwrap().chars().take(usize::from(x)).collect();
     assert_eq!(before.trim_matches(['│', '┃', ' ']), "", "nothing before the big letters: {before}");
     let tags = text.lines().nth(usize::from(y) + 2).unwrap().split("││").next().unwrap().trim_matches(['│', '┃', ' ']);
-    assert!(text.contains(&format!("{}  ☆", letters[0])), "a small star after the name, at the top: {text}");
+    let star = crate::player::view::BIG_STAR;
+    assert!(text.contains(&format!("{}  {}", letters[0], star[0])), "a small star after the name, at the top: {text}");
     assert!(tags.starts_with("ambient") && !tags.contains('☆'), "the name in big letters, its tags under it: {tags}");
     assert!(
         text.lines().any(|line| line.contains("♪ Clinic - Energies  ♡") && line.trim_end().ends_with("MP3 · 70 kbps")),
@@ -458,7 +461,8 @@ fn the_panel_buttons_act_on_the_station_playing() {
     assert!(state.is_favorite("Berlin Jazz") && !state.is_favorite("Kamakura Wave"));
     let buffer = render(&mut state, 130, 30);
     let at = star(&state);
-    assert_eq!(buffer[(at.x, at.y)].symbol(), "★");
+    assert_eq!(buffer[(at.x + 2, at.y)].symbol(), "█", "the star, in the letters' dots");
+    assert_eq!(buffer[(at.x + 2, at.y)].fg, state.look.theme.star, "in the star colour");
     assert_eq!(click(&mut state, find(&text, "❚❚ Pause"), now), vec![Command::Stop]);
     let text = screen(&mut state, 130, 30);
     assert!(text.contains("▶ Play"));
@@ -622,7 +626,7 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     assert!(row(&wide, 16).contains("╭ Played songs · 1") && row(&wide, 16).contains("╭ More like Berlin Jazz"));
     assert!(row(&wide, 31).starts_with("╭ Library") && unlined(&wide, 38), "then 8");
     assert!(
-        row(&wide, 5).starts_with("│  █▀▄ █▀▀ █▀▄") && row(&wide, 5).contains("☆"),
+        row(&wide, 5).starts_with("│  █▀▄ █▀▀ █▀▄") && row(&wide, 5).contains("▄▄█▄▄"),
         "the name, with room for another line of it on top, and the star after it"
     );
     assert!(row(&wide, 8).starts_with("│  jazz  ") && row(&wide, 8).contains("DE    │"), "the tags under the name");
@@ -692,7 +696,8 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     );
     assert!(row(&narrow, 27).contains("Playlist") && narrow.contains("Press f on a station"), "{narrow}");
     assert!(unlined(&narrow, 46) && row(&narrow, 47).contains("Top stations"), "{narrow}");
-    for needle in ["☆ ", "00:00", "DE", "♪ Clinic - Energies", "MP3 · 90 kbps", "❚❚ Pause", "vol ━"] {
+    for needle in ["▄▄█▄▄", "00:00", "DE", "♪ Clinic - Energies", "MP3 · 90 kbps", "❚❚ Pause", "vol ━"]
+    {
         assert!(narrow.contains(needle), "{needle}");
     }
 
@@ -956,7 +961,7 @@ fn the_globe_in_pixels_where_images_show() {
     // Half blocks stand in for the terminal's images: the same way through, but in
     // cells a test can read.
     let mut state = browsing();
-    state.globe.picker = Some(Picker::halfblocks());
+    state.pixels = Some(Picker::halfblocks());
     // Pixels where there are no dots: braille's 256 letters.
     let dots = |buffer: &Buffer, map: Rect| {
         map.positions().filter(|&at| buffer[at].symbol().chars().all(|c| ('⠀'..='⣿').contains(&c))).count()
@@ -987,6 +992,52 @@ fn the_globe_in_pixels_where_images_show() {
     assert!(dots(&buffer, state.hits.map) > 0 && state.is_animating());
     let buffer = render(&mut state, 150, 50);
     assert!(dots(&buffer, state.hits.map) == 0 && !state.is_animating());
+}
+
+#[test]
+fn the_name_in_pixels_where_images_show() {
+    use ratatui_image::picker::Picker;
+
+    let mut state = browsing();
+    state.pixels = Some(Picker::halfblocks());
+    playing(&mut state);
+    state.message = None;
+    render(&mut state, 132, 44); // the name's rows are noted, the name in big letters
+    let buffer = render(&mut state, 132, 44); // painted in the tick, placed by drawing
+    let title = state.hits.title;
+    assert_eq!(title.height, 6, "the rows kept for the name");
+    assert_eq!(state.hits.title_shown.as_ref().map(|shows| shows.name.as_str()), Some("Berlin Jazz"));
+    assert!(!text_of(&buffer).contains(crate::player::view::BIG_STAR[0]), "not in big letters");
+    // What was drawn is what was painted: nothing more to draw for it (the equalizer
+    // moves meanwhile, so the screen is drawn anyway).
+    let shown =
+        |state: &State| state.hits.title_shown.as_ref() == state.player.title.as_ref().map(|painted| &painted.shows);
+    assert!(shown(&state));
+
+    // The star is a button, where it's painted: it adds the station to the playlist, and
+    // the name is painted again with the star lit.
+    let star = state.hits.buttons.iter().find(|(_, action)| matches!(action, Action::ToggleFavoritePlaying)).unwrap().0;
+    assert!(title.contains(star.as_position()));
+    click(&mut state, (star.x, star.y), Instant::now());
+    assert!(state.is_favorite("Berlin Jazz"));
+    state.message = None;
+    render(&mut state, 132, 44);
+    assert!(state.hits.title_shown.as_ref().unwrap().favorite);
+
+    // Under a popup, in big letters: they fade with the rest.
+    state.popup = Some(Popup::Help);
+    render(&mut state, 132, 44);
+    assert!(state.hits.title_shown.is_none());
+    state.popup = None;
+
+    // A name the font hasn't the letters of: in big letters, as before, or plain ones.
+    let now = state.player.now.as_mut().unwrap();
+    let mut station = (*now.station).clone();
+    station.name = "Радио Рекорд".into();
+    now.station = std::sync::Arc::new(station);
+    render(&mut state, 132, 44);
+    let text = screen(&mut state, 132, 44);
+    assert!(text.contains("Радио Рекорд") && shown(&state), "{text}");
 }
 
 #[test]
