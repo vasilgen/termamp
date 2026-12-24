@@ -6,8 +6,10 @@ result ("The Elm architecture").
 
 ## How we work
 
-- **The owner commits.** Never commit, stage, push or open pull requests. Leave every
-  change uncommitted; the owner reviews it, gives feedback and commits.
+- **Ask before each commit.** Leave a finished change uncommitted, report it and offer a
+  commit message. Commit only after the owner's yes, which covers that change and no
+  other. In this project this replaces the "never commit" rule in the owner's general
+  notes. Never push or open pull requests.
 - **The owner tests each change** before the next one starts. Claude runs the checks
   (fmt, clippy, tests, release build) and reports the results; the owner tries the app.
   End each piece of work with what to try in it (which keys, what should happen).
