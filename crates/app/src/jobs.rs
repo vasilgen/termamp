@@ -62,7 +62,8 @@ pub enum Done {
     Located(Result<Option<Place>, String>),
     Weather(WeatherKey, Result<Weather, String>),
     Town(TownKey, Result<Option<String>, String>),
-    /// The station list: stations downloaded so far, the list, or why it failed.
+    /// The station list: stations downloaded so far (none: the download starts), the
+    /// list, or why it failed.
     IndexProgress(usize),
     Index(Box<Index>),
     IndexFailed(String),
@@ -142,8 +143,9 @@ impl Jobs {
                     return;
                 }
             }
-            let progress = sender.clone();
-            match api::download_all(|count| _ = progress.send(Done::IndexProgress(count))) {
+            let progress = |count| _ = sender.send(Done::IndexProgress(count));
+            progress(0);
+            match api::download_all(progress) {
                 Ok(stations) => {
                     let index = Index::build(stations, genres, now);
                     let saved = index.save(&path);

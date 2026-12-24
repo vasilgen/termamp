@@ -136,7 +136,7 @@ impl App {
         }
     }
 
-    /// The app opens. The first commands: the top list, your city, ffmpeg.
+    /// The app opens. The first commands: your city, ffmpeg.
     pub fn start(&mut self) {
         self.state.boot();
         let first = self.state.start();

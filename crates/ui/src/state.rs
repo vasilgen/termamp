@@ -431,9 +431,6 @@ impl State {
         {
             commands.extend(self.play(last));
         }
-        if self.index.is_none() {
-            commands.push(self.search.ask_online(String::new())); // the Top stations
-        }
         commands.extend(self.places.locate().map(Command::Run));
         commands.extend(self.player.get_ffmpeg());
         commands
@@ -461,15 +458,20 @@ impl State {
         commands
     }
 
-    pub fn on_index_progress(&mut self, count: usize) {
+    /// The station list is downloading. When there's no saved one (the first start), the
+    /// Top stations come from online meanwhile, so there's something to play.
+    pub fn on_index_progress(&mut self, count: usize) -> Vec<Command> {
         if self.index.is_some() {
             self.index_status = IndexStatus::Refreshing(count);
-        } else {
-            self.index_status = IndexStatus::Downloading(count);
-            self.refresh_where(|source| {
-                !matches!(source, Source::Section(Section::Top | Section::Favorites | Section::Recent))
-            });
+            return Vec::new();
         }
+        let started = self.index_status == IndexStatus::Loading;
+        self.index_status = IndexStatus::Downloading(count);
+        self.refresh_where(|source| {
+            !matches!(source, Source::Section(Section::Top | Section::Favorites | Section::Recent))
+        });
+        // Not over a search on its way: one request at a time.
+        if started && !self.search.loading { vec![self.search.ask_online(String::new())] } else { Vec::new() }
     }
 
     /// The station list is ready (from disk or freshly downloaded).
@@ -516,7 +518,7 @@ impl State {
                     return vec![Command::SaveTowns];
                 }
             }
-            Done::IndexProgress(count) => self.on_index_progress(count),
+            Done::IndexProgress(count) => return self.on_index_progress(count),
             Done::Index(index) => return self.on_index(*index),
             Done::IndexFailed(error) => self.on_index_failed(&error),
             Done::FfmpegProgress(percent) => return self.on_ffmpeg(Ffmpeg::Downloading(percent)),

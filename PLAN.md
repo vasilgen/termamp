@@ -77,7 +77,7 @@ The rules: 150 to 400 ms (the boot sequence a second); nothing loops except what
 
 After the polish, before the installs: the whole code read again, to make it better and shorter. One change at a time, each tried in the app.
 
-- [ ] **Better:** bugs, unclear code, needless work (the CPU and memory while playing, at the start, while the station list loads). Found so far: every start asks radio-browser for Top stations, though the saved list has them; and after the start, → in the Library's genres does nothing until the cursor moves (the first genre looks selected but isn't opened).
+- [ ] **Better:** bugs, unclear code, needless work (the CPU and memory while playing, at the start, while the station list loads). Fixed so far: every start asked radio-browser for Top stations, though the saved list has them (now only when there's no saved list); and after the start, → on the first genre did nothing until the cursor moved.
 - [ ] **Less code of our own:** ready crates where they replace code we wrote, and ratatui's own widgets where they'd do. To check, for example: the base64 in `share.rs` (`base64`), the wrapping in the popups (`textwrap`), the scroll bars (ratatui's `Scrollbar`), the search line (`tui-input`). A crate earns its place when it removes clearly more than it adds, keeps the program under 15 MB, and has a licence that fits MIT. **Done:** the copying from term.fm is gone; the letters and the short country names are data files; `icy.rs` is half as long. **Left out:** the `icy-metadata` crate (it loses accented titles from older stations, and holds the sound back on slow streams). **Kept:** searching online until the first download is done, as it's all a new user has to play.
 - [ ] **The budgets:** the line counts nearer their budgets: `ui` 6,041 of 2,500 (the effects are 288 of them); `core` and `audio` a little over, or the budgets set to what's right.
 - [ ] **Tools:** `cargo machete` (crates we don't use), `cargo bloat` (what makes the program big), `cargo deny` (licences and security advisories; it helps with the licence notices too), clippy's stricter lints.
@@ -139,7 +139,6 @@ Nothing paid: no Apple Developer Program, no bought Windows certificate.
 - Free signing for Windows: the SignPath Foundation signs open-source projects at no cost, which would take away SmartScreen's warning. To ask. Apple has no free way to notarize.
 - To check: whether winget and a Homebrew cask from our own tap open the apps without the warnings.
 
-- Which of the polish comes before the launch.
 - The Homebrew tap: `vasilgen/homebrew-tap` or a `termamp` organization.
 - The newsletter service.
 - The site counter, chosen at the launch: GoatCounter (open source) or Cloudflare Web Analytics.

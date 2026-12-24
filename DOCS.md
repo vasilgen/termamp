@@ -13,7 +13,7 @@ termamp is an internet radio player that runs in a terminal. Everything happens 
 - **[Open-Meteo](https://open-meteo.com):** the weather where you are and where the station is.
 - **[Nominatim](https://nominatim.org)** (OpenStreetMap): the name of the town at a station's coordinates.
 
-When it starts, termamp loads a copy of the whole station list that it saved before (or downloads one, about 38 MB, in the background). Browsing and searching then use that copy, which is why every list is complete and search is instant.
+When it starts, termamp loads a copy of the whole station list that it saved before (or downloads one, about 38 MB, in the background). Browsing and searching then use that copy, which is why every list is complete and search is instant. Only while the first download runs do Top stations and searches come from radio-browser directly, so there's something to play.
 
 ## The stack
 

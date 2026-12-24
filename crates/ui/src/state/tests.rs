@@ -49,10 +49,11 @@ pub fn sample_index() -> Index {
     )
 }
 
-/// Started with no favorites; the online top list has arrived.
+/// Started with no favorites and no saved station list; the online top list has arrived.
 pub fn loaded() -> State {
     let mut state = State::new(0.6, true, Vec::new(), Vec::new());
-    let Command::Run(Job::Search { generation, .. }) = state.start().remove(0) else { panic!() };
+    state.start();
+    let Command::Run(Job::Search { generation, .. }) = state.on_index_progress(0).remove(0) else { panic!() };
     on_top_stations(&mut state);
     state.on_results(generation, Ok(vec![station("a"), station("b"), station("c")]));
     state
@@ -202,6 +203,37 @@ fn starts_on_my_stations_when_there_are_some() {
     state.start();
     assert_eq!(state.lists.columns[1].source, Source::Section(Section::Genres), "Recent has a box of its own");
     assert_eq!(state.lists.boxes[RECENT].len(), 1);
+}
+
+#[test]
+fn right_goes_into_the_first_genre_after_the_start() {
+    // With the keys on Genres (no stations of your own), and coming from the Library.
+    for keys in [&[][..], &[KeyCode::Char('a'), KeyCode::Right]] {
+        let mut state = State::new(0.6, true, Vec::new(), Vec::new());
+        state.start();
+        state.on_index(sample_index());
+        let now = Instant::now();
+        assert_eq!(state.view().len(), 2, "the Library and Genres, side by side");
+        keys.iter().for_each(|&code| _ = state.on_key(key(code), now));
+        assert_eq!(state.focused().unwrap().source, Source::Section(Section::Genres));
+        let first = state.focused().unwrap().selected_item().unwrap().opens.clone();
+        state.on_key(key(KeyCode::Right), now);
+        assert_eq!(state.focused().unwrap().source, first, "→ goes into the first genre");
+    }
+}
+
+#[test]
+fn asks_for_top_stations_only_without_a_saved_list() {
+    let asks = |commands: Vec<Command>| commands.iter().any(|c| matches!(c, Command::Run(Job::Search { .. })));
+    let mut state = State::new(0.6, true, Vec::new(), Vec::new());
+    assert!(!asks(state.start()), "the saved list is still to load");
+    assert!(!asks(state.on_done(Done::Index(Box::new(sample_index())))), "it has them");
+    assert!(!asks(state.on_done(Done::IndexProgress(0))), "nor while a week-old one is renewed");
+
+    let mut state = State::new(0.6, true, Vec::new(), Vec::new());
+    state.start();
+    assert!(asks(state.on_done(Done::IndexProgress(0))), "no saved list: something to play meanwhile");
+    assert!(!asks(state.on_done(Done::IndexProgress(20_000))), "once");
 }
 
 #[test]

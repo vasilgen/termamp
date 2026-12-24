@@ -367,8 +367,11 @@ impl State {
             self.next_in_row(i, 1);
             return;
         }
-        if self.lists.columns[self.lists.focus].selected().is_none() {
-            self.select(self.lists.focus, 0);
+        // In the last column the selected entry may not be open yet: the first genre isn't
+        // after the start, so the Library stays in sight.
+        if self.lists.focus + 1 == self.lists.columns.len() {
+            let row = self.lists.columns[self.lists.focus].selected().unwrap_or(0);
+            self.select(self.lists.focus, row);
         }
         if self.lists.focus + 1 < self.lists.columns.len() {
             self.lists.focus += 1;
