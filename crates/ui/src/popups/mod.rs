@@ -45,11 +45,11 @@ impl Popup {
     /// nothing while it's open.
     pub fn action_for(&self, code: KeyCode) -> Option<Action> {
         match self {
-            Popup::Intro => Some(intro::action_for(code)),
-            Popup::Help => help::action_for(code),
-            Popup::SongMenu(_) => song_menu::action_for(code),
-            Popup::Qr(_) => Some(qr::action_for(code)),
-            Popup::Ffmpeg(_) => ffmpeg::action_for(code),
+            Self::Intro => Some(intro::action_for(code)),
+            Self::Help => help::action_for(code),
+            Self::SongMenu(_) => song_menu::action_for(code),
+            Self::Qr(_) => Some(qr::action_for(code)),
+            Self::Ffmpeg(_) => ffmpeg::action_for(code),
         }
     }
 }

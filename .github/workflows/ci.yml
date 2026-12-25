@@ -1,4 +1,5 @@
-# Builds and tests termamp on macOS, Linux and Windows, and counts its lines of code.
+# Builds and tests termamp on macOS, Linux and Windows, checks the crates it uses, and
+# counts its lines of code.
 name: CI
 
 on:
@@ -30,6 +31,15 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo test --workspace --locked
+
+  crates:
+    name: Crates (licences and security)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # What it checks is in deny.toml. A new security notice fails this without any
+      # change of ours: update the crate it names.
+      - uses: EmbarkStudios/cargo-deny-action@v2
 
   size:
     name: Lines of code

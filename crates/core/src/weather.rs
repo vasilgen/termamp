@@ -28,15 +28,15 @@ pub enum Units {
 impl Units {
     pub fn label(self) -> &'static str {
         match self {
-            Units::Celsius => "°C",
-            Units::Fahrenheit => "°F",
+            Self::Celsius => "°C",
+            Self::Fahrenheit => "°F",
         }
     }
 
     pub fn next(self) -> Self {
         match self {
-            Units::Celsius => Units::Fahrenheit,
-            Units::Fahrenheit => Units::Celsius,
+            Self::Celsius => Self::Fahrenheit,
+            Self::Fahrenheit => Self::Celsius,
         }
     }
 }
@@ -213,7 +213,7 @@ mod tests {
         assert_eq!(weather.utc_offset, 3600);
         assert_eq!(weather.short(Units::Celsius), "0° drizzle", "no minus zero");
         assert_eq!(weather.short(Units::Fahrenheit), "31° drizzle");
-        assert_eq!(Weather { temperature: -2.6, ..weather.clone() }.short(Units::Celsius), "−3° drizzle");
+        assert_eq!(Weather { temperature: -2.6, ..weather }.short(Units::Celsius), "−3° drizzle");
         assert!(parse_forecast("{}").is_err());
     }
 

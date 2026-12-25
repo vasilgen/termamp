@@ -40,7 +40,7 @@ pub(super) struct Top {
 }
 
 impl Top {
-    pub(super) fn plan(state: &State, area: Rect) -> Top {
+    pub(super) fn plan(state: &State, area: Rect) -> Self {
         let search = search_rows(area.height);
         let lists = area.height >= LISTS_FROM;
         if area.width >= TOP_ROW_FROM {
@@ -65,7 +65,7 @@ impl Top {
             let map_least = 2 + MAP_ROWS_MIN + 2;
             let map = if lists && state.look.map_style != MapStyle::Off && height >= map_least { sixths(1) } else { 0 };
             let rows = player_rows(&state.player, player < PLAYER_NARROW, height - 2);
-            return Top { height, rows, widths: Some((player, map)), mine: 0, middle, lists };
+            return Self { height, rows, widths: Some((player, map)), mine: 0, middle, lists };
         }
         // Stacked, 2/2/1 as in a wide window: two fifths for the player, two for the
         // search and the playlist, one for the lists, which keep LISTS_KEEP rows when
@@ -79,7 +79,7 @@ impl Top {
             room.saturating_sub(height) // the rest, with no lists under it
         };
         let rows = player_rows(&state.player, area.width < PLAYER_NARROW, height - 2);
-        Top { height, rows, widths: None, mine, middle: 0, lists }
+        Self { height, rows, widths: None, mine, middle: 0, lists }
     }
 }
 

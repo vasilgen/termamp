@@ -237,8 +237,14 @@ cargo radio                          # build and run it (an alias for cargo run 
 cargo test --workspace               # run every test
 cargo clippy --workspace --all-targets
 cargo fmt                            # format the code
+cargo deny check                     # the crates we use: security notices and licences
+cargo machete                        # crates we list but don't use
 scripts/loc.sh                       # lines of code in each crate, against its budget
 ```
+
+`cargo deny` and `cargo machete` are extra tools: `cargo install cargo-deny cargo-machete`. What `cargo deny` allows is in `deny.toml`. The rules clippy checks on top of its usual ones are in the main `Cargo.toml`, under `[workspace.lints]`; `unsafe` code is forbidden there. On every push, GitHub runs all of this but `cargo machete` (`.github/workflows/ci.yml`).
+
+There are two builds for real use. `cargo radio` makes the release build, which is quick to rebuild. `scripts/package.sh` makes the one people download (`--profile dist`): 7 MB instead of 10, but slower to build.
 
 On Linux, install the ALSA headers first (`sudo apt install libasound2-dev` on Debian and Ubuntu).
 

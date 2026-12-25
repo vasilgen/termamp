@@ -263,7 +263,7 @@ impl State {
         }
         if lists != self.lists.on_screen {
             self.lists.on_screen = lists;
-            self.refresh_where(|source| source.is_favorites());
+            self.refresh_where(Source::is_favorites);
         }
         if !lists && self.lists.box_focus.is_none() {
             self.focus_pane(Pane::Box(MINE));

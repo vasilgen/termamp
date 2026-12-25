@@ -11,7 +11,9 @@ termamp-core.workspace = true
 anyhow.workspace = true
 symphonia.workspace = true
 rodio.workspace = true
-ureq.workspace = true
 rustfft.workspace = true
 sha2.workspace = true
 zip.workspace = true
+
+[lints]
+workspace = true

@@ -87,7 +87,7 @@ pub fn load_list<T: DeserializeOwned>(path: &Path) -> Result<Vec<T>> {
 
 /// Saves a station list as indented JSON, safely (see [`write_atomically`]).
 pub fn save_stations(path: &Path, stations: &[StationRef]) -> Result<()> {
-    let list: Vec<&Station> = stations.iter().map(|station| station.as_ref()).collect();
+    let list: Vec<&Station> = stations.iter().map(AsRef::as_ref).collect();
     save_json(path, &list)
 }
 

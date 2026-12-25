@@ -317,7 +317,7 @@ impl Index {
             Some(code) => {
                 let members = self.by_country.get(code).map_or(&[][..], Vec::as_slice);
                 for &position in members.iter().filter(|&&p| self.shows(p, streams)) {
-                    for &id in self.station_genres[position as usize].iter() {
+                    for &id in &self.station_genres[position as usize] {
                         counts[usize::from(id)] += 1;
                     }
                 }
@@ -414,7 +414,7 @@ impl Index {
         let saved = SavedRef {
             version: SAVED_VERSION,
             fetched_at: self.fetched_at,
-            stations: self.stations.iter().map(|s| s.as_ref()).collect(),
+            stations: self.stations.iter().map(AsRef::as_ref).collect(),
         };
         write_atomically(path, &serde_json::to_vec(&saved)?)
     }

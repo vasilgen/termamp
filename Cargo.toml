@@ -41,3 +41,24 @@ symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "a
 # Downloading ffmpeg for people who don't have it: check the file, then unzip it.
 sha2 = "0.10.9"
 zip = { version = "9.7.3", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+# On top of what Rust and clippy check anyway. Each crate takes them with
+# `[lints] workspace = true`.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+explicit_iter_loop = "warn"
+redundant_clone = "warn"
+redundant_closure_for_method_calls = "warn"
+semicolon_if_nothing_returned = "warn"
+use_self = "warn"
+
+# The build people download: a third smaller, but four times as long to rebuild, so
+# `cargo radio` keeps the release build. `cargo build --profile dist` makes it.
+[profile.dist]
+inherits = "release"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

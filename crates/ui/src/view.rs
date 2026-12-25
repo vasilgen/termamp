@@ -285,7 +285,7 @@ fn status_line(state: &State, t: &Theme, room: usize) -> Line<'static> {
             vec![spinner(state.clock).fg(t.accent), format!(" downloading stations {}", thousands(*n)).fg(t.dim)],
         )),
         IndexStatus::Refreshing(_) => {
-            parts.push((1, vec![spinner(state.clock).fg(t.accent), " updating stations".fg(t.dim)]))
+            parts.push((1, vec![spinner(state.clock).fg(t.accent), " updating stations".fg(t.dim)]));
         }
         IndexStatus::Ready => {
             if let Some(index) = &state.index {

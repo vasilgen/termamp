@@ -161,7 +161,7 @@ fn a_station_starting_moves_nothing_under_the_name() {
     assert!(big);
     assert_eq!(before, after);
     let now = state.player.now.as_mut().unwrap();
-    let renamed = termamp_core::Station { name: "Радио Тангра".into(), ..(*now.station).clone() };
+    let renamed = Station { name: "Радио Тангра".into(), ..(*now.station).clone() };
     now.station = renamed.into(); // a name the font hasn't: plain letters
     assert!(big_letters(&name(&state), 66, 3).is_none());
     assert_eq!(before, (3..=30).map(|budget| below(&state, budget)).collect::<Vec<_>>());
@@ -400,7 +400,7 @@ fn clicks_select_play_and_star() {
     let tokyo = find(&text, "Tokyo Jazz");
     assert!(play_command(&click(&mut state, tokyo, now)).is_none(), "first click selects");
     assert_eq!(state.selected_station().unwrap().name, "Tokyo Jazz");
-    let later = now + std::time::Duration::from_secs(2);
+    let later = now + Duration::from_secs(2);
     assert_eq!(play_command(&click(&mut state, tokyo, later)), Some("Tokyo Jazz"), "clicking it again plays");
 
     let star = (tokyo.0 - 2, tokyo.1);
@@ -805,7 +805,7 @@ fn the_globe_turns_to_the_station() {
     use termamp_core::weather::{Place, Weather};
 
     use termamp_app::places::weather_key;
-    let at = |name: &str, lat: f64, lon: f64, code: &str, country: &str| termamp_core::Station {
+    let at = |name: &str, lat: f64, lon: f64, code: &str, country: &str| Station {
         stationuuid: name.into(),
         name: name.into(),
         countrycode: code.into(),
@@ -895,7 +895,7 @@ fn the_globe_turns_to_the_station() {
     assert_eq!(state.globe.weather.as_ref().unwrap().since, long_ago, "the same station: it rests");
     assert!(!due(&mut state, 61_000));
     let tokyo_fm = state.player.now.as_ref().unwrap().station.clone();
-    let other = termamp_core::Station { stationuuid: "another".into(), ..(*tokyo_fm).clone() };
+    let other = Station { stationuuid: "another".into(), ..(*tokyo_fm).clone() };
     state.player.now.as_mut().unwrap().station = other.into();
     screen(&mut state, 132, 44);
     assert!(state.globe.weather.as_ref().unwrap().since > long_ago, "another, there too: it moves again");
@@ -1094,7 +1094,7 @@ fn stars_come_out_at_night_by_the_globe() {
     // With motion off, they keep still.
     state.look.still = true;
     state.clock = at(9000 - 1500 + 700);
-    assert_eq!((state.twinkle(), stars(&mut state)), (None, first.clone()));
+    assert_eq!((state.twinkle(), stars(&mut state)), (None, first));
     state.look.still = false;
 
     // By day there, none: at 03:00 UTC it's noon in Tokyo.
@@ -1109,7 +1109,7 @@ fn shows_the_time_and_weather_here_and_there() {
     use termamp_app::places::weather_key;
     let mut state = loaded();
     state.look.map_style = MapStyle::Off; // where the station is goes on the right of the live row
-    let at = |name: &str, state_name: &str, coordinates: Option<(f64, f64)>, clicks| termamp_core::Station {
+    let at = |name: &str, state_name: &str, coordinates: Option<(f64, f64)>, clicks| Station {
         stationuuid: name.into(),
         name: name.into(),
         countrycode: "JP".into(),
@@ -1449,7 +1449,7 @@ fn the_tags_stay_where_they_are_whatever_the_name() {
     let station = state.player.now.as_ref().unwrap().station.clone();
     // The row its tags are on, and the one its name ends on, right over them.
     let mut rows = |name: &str, height: u16| {
-        let renamed = termamp_core::Station { name: name.into(), tags: "bebop".into(), ..(*station).clone() };
+        let renamed = Station { name: name.into(), tags: "bebop".into(), ..(*station).clone() };
         state.player.now.as_mut().unwrap().station = renamed.into();
         let text = screen(&mut state, 130, height);
         let left = |y: u16| text.lines().nth(usize::from(y)).unwrap().chars().skip(1).take(60).collect::<String>();
@@ -1708,7 +1708,7 @@ fn picks_stations_from_the_playlist_for_a_qr_code() {
     assert!(state.message.as_ref().is_some_and(|(message, _)| message.contains("playlist is empty")));
 
     // The playlist: the first five ticked, the code says them, in your order.
-    let favorites = (1..=12).map(|n| termamp_core::Station {
+    let favorites = (1..=12).map(|n| Station {
         stationuuid: id(n),
         url_resolved: if n == 3 { "http://plain.example/live".into() } else { "https://safe.example/live".into() },
         ..station(&format!("Favorite {n}"))

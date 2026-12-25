@@ -49,14 +49,14 @@ pub enum Query {
 impl Query {
     /// Parses the search box: `#jazz` searches tags, anything else searches names,
     /// and an empty box means the top list.
-    pub fn parse(input: &str) -> Query {
+    pub fn parse(input: &str) -> Self {
         let input = input.trim();
         if let Some(tag) = input.strip_prefix('#') {
-            Query::Tag(tag.trim().to_lowercase())
+            Self::Tag(tag.trim().to_lowercase())
         } else if input.is_empty() {
-            Query::Top
+            Self::Top
         } else {
-            Query::Name(input.to_string())
+            Self::Name(input.to_string())
         }
     }
 
@@ -69,9 +69,9 @@ impl Query {
             ("limit", limit.to_string()),
         ];
         match self {
-            Query::Top => {}
-            Query::Name(name) => params.push(("name", name.clone())),
-            Query::Tag(tag) => params.push(("tag", tag.clone())),
+            Self::Top => {}
+            Self::Name(name) => params.push(("name", name.clone())),
+            Self::Tag(tag) => params.push(("tag", tag.clone())),
         }
         params
     }

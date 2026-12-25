@@ -265,7 +265,7 @@ impl From<CsvStation> for Station {
         fn number<T: std::str::FromStr + Default>(text: &str) -> T {
             text.trim().parse().unwrap_or_default()
         }
-        Station {
+        Self {
             stationuuid: row.stationuuid,
             name: row.name,
             url: row.url,

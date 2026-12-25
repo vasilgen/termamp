@@ -13,13 +13,13 @@ if [ "$(uname -s)" != Darwin ]; then
 fi
 name="termamp-macos-$(uname -m)"
 
-cargo build --release --locked -p termamp
+cargo build --profile dist --locked -p termamp
 
 # Put the files together in a scratch folder, then pack that.
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/termamp"
-cp target/release/termamp "$stage/termamp/"
+cp target/dist/termamp "$stage/termamp/"
 if [ -f LICENSE ]; then
     cp LICENSE "$stage/termamp/"
 fi
@@ -29,5 +29,5 @@ mkdir -p dist
 tar --no-xattrs --no-mac-metadata -czf "dist/$name.tar.gz" -C "$stage" termamp
 (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
 
-echo "$(target/release/termamp --version): dist/$name.tar.gz"
+echo "$(target/dist/termamp --version): dist/$name.tar.gz"
 cat "dist/$name.tar.gz.sha256"

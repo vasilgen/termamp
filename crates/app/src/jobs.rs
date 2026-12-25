@@ -97,7 +97,7 @@ impl Jobs {
             Job::Search { query, generation } => {
                 _ = thread::spawn(move || {
                     send(Done::Results(generation, error_text(api::search(&Query::parse(&query), LIST_LIMIT))));
-                })
+                });
             }
             Job::Locate(city) => {
                 let path = self.home.clone();
@@ -177,7 +177,7 @@ pub enum Service {
 
 impl Service {
     /// In the order the menu shows them.
-    pub const ALL: [Service; 6] =
+    pub const ALL: [Self; 6] =
         [Self::Spotify, Self::AppleMusic, Self::YouTube, Self::YouTubeMusic, Self::Bandcamp, Self::SoundCloud];
 
     pub fn name(self) -> &'static str {

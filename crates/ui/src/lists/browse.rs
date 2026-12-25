@@ -43,7 +43,7 @@ impl Section {
     /// In the Library's order: yours first, then the ways to browse.
     /// The Library's sections. The playlist, Recent and Liked songs aren't: they have
     /// boxes of their own (Liked songs is the Played box, ticked "liked only").
-    pub const ALL: [Section; 4] = [Self::Genres, Self::Countries, Self::Top, Self::Tags];
+    pub const ALL: [Self; 4] = [Self::Genres, Self::Countries, Self::Top, Self::Tags];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -104,11 +104,11 @@ impl Source {
     }
 
     pub fn is_favorites(&self) -> bool {
-        *self == Source::Section(Section::Favorites)
+        *self == Self::Section(Section::Favorites)
     }
 
     pub fn is_liked(&self) -> bool {
-        *self == Source::Section(Section::Liked)
+        *self == Self::Section(Section::Liked)
     }
 }
 

@@ -1,0 +1,20 @@
+# What `cargo deny check` looks for in the crates termamp uses: known security problems,
+# licences that don't fit MIT, and crates from anywhere but crates.io.
+
+[advisories]
+# A version its authors withdrew, or a crate nobody looks after any more.
+yanked = "deny"
+unmaintained = "workspace"
+
+[licenses]
+# MPL-2.0 (symphonia, nucleo-matcher) fits: it asks only that changes to those crates
+# themselves are shared.
+allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CDLA-Permissive-2.0", "ISC", "MPL-2.0", "Unicode-3.0", "Zlib"]
+
+[bans]
+# Two versions of a crate: other crates ask for them, so there's nothing to do here.
+multiple-versions = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
