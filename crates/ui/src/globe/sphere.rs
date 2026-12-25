@@ -21,6 +21,8 @@ const LAND_HEIGHT: usize = 512;
 pub struct Sphere {
     /// Its size, in cells.
     pub cells: (u16, u16),
+    /// How many times as tall as it's wide a cell is.
+    pub aspect: f64,
     /// Where it faces.
     pub view: View,
     /// Where the sun is, to the minute (the minutes since 1970).
@@ -81,8 +83,10 @@ pub fn paint(shows: &Sphere, t: &Theme) -> RgbaImage {
     let (sun_sin, sun_cos) = sun_latitude.to_radians().sin_cos();
     let (view_sin, view_cos) = shows.view.latitude.to_radians().sin_cos();
 
-    // Blocks are square, near enough: a cell is about twice as tall as it's wide.
-    let (columns, rows) = (u32::from(shows.cells.0 * BLOCKS.0), u32::from(shows.cells.1 * BLOCKS.1));
+    // Blocks are square, so the globe is round: as many down a cell as its shape asks for,
+    // and an even number in all, as across, so its top and bottom are like its sides.
+    let columns = u32::from(shows.cells.0 * BLOCKS.0);
+    let rows = (f64::from(shows.cells.1 * BLOCKS.0) * shows.aspect / 2.0).round() as u32 * 2;
     let radius = f64::from(columns.min(rows)) / 2.0;
     let (middle_x, middle_y) = (f64::from(columns) / 2.0, f64::from(rows) / 2.0);
     let block_at = |place: Option<(f64, f64)>| {
@@ -147,6 +151,7 @@ mod tests {
         // the globe faces; the station is in Chad.
         let shows = Sphere {
             cells: (20, 10),
+            aspect: 2.0,
             view: View { longitude: 0.0, latitude: 0.0 },
             minute: 1_742_472_000 / 60,
             station: Some((19.0, 15.0)),
@@ -176,10 +181,35 @@ mod tests {
     }
 
     #[test]
+    fn is_round_whatever_the_font() {
+        let t = Theme::default();
+        for (cells, font) in [((28, 15), (16.0, 30.0)), ((20, 10), (10.0, 20.0)), ((24, 11), (9.0, 20.0))] {
+            let shows = Sphere {
+                cells,
+                aspect: font.1 / font.0,
+                view: View { longitude: 0.0, latitude: 0.0 },
+                minute: 0,
+                station: None,
+                home: None,
+                theme: t.name.clone(),
+            };
+            let blocks = paint(&shows, &t);
+            let globe = || blocks.enumerate_pixels().filter(|(_, _, pixel)| pixel[3] > 0);
+            let across = globe().map(|(x, ..)| x).max().unwrap() - globe().map(|(x, ..)| x).min().unwrap() + 1;
+            let down = globe().map(|(_, y, _)| y).max().unwrap() - globe().map(|(_, y, _)| y).min().unwrap() + 1;
+            // The blocks are made the size of the cells: how big is the globe then?
+            let width = f64::from(across) * f64::from(cells.0) * font.0 / f64::from(blocks.width());
+            let height = f64::from(down) * f64::from(cells.1) * font.1 / f64::from(blocks.height());
+            assert!((width / height - 1.0).abs() < 0.01, "{width} × {height} pixels in cells of {font:?}");
+        }
+    }
+
+    #[test]
     fn kitty_iterm2_and_sixel_take_it() {
         let t = Theme::default();
         let shows = Sphere {
             cells: (20, 10),
+            aspect: 2.0,
             view: View { longitude: 0.0, latitude: 0.0 },
             minute: 0,
             station: None,

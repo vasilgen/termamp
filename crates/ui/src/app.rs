@@ -18,6 +18,7 @@ use termamp_audio::{Analyzer, Engine, download};
 use termamp_core::Station;
 use termamp_core::genres::Genres;
 
+use crate::pixels::cell_aspect;
 use crate::settings::Settings;
 use crate::state::{Command, State};
 use crate::theme::{self, Depth};
@@ -88,6 +89,7 @@ impl App {
         state.apply_settings(&settings, themes, depth);
         state.apply_config(config, timezone_city);
         state.places.towns = files::load_towns(&paths.towns);
+        state.cell_aspect = cell_aspect(pixels.as_ref());
         state.pixels = pixels;
         engine.set_volume(state.player.volume);
         if let Some(problem) = problems.pop() {
@@ -157,7 +159,10 @@ impl App {
             TermEvent::Mouse(mouse) if !matches!(mouse.kind, MouseEventKind::Drag(_)) => {
                 self.state.on_mouse(mouse, Instant::now())
             }
-            TermEvent::Resize(..) => Vec::new(),
+            TermEvent::Resize(..) => {
+                self.state.cell_aspect = cell_aspect(self.state.pixels.as_ref()); // the font may have changed
+                Vec::new()
+            }
             _ => return false,
         };
         self.dirty = true;

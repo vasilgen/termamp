@@ -17,9 +17,6 @@ use super::{View, coastline, is_day, project};
 use crate::shared::{Ui, framed, scatter, sides};
 use crate::theme::Theme;
 
-/// How many columns the globe takes per row: a cell is about twice as tall as it's
-/// wide, so at 2 it's round.
-const GLOBE_ASPECT: u16 = 2;
 /// The globe's rows at the least: the blank row at the bottom of its box makes way first.
 pub const MAP_ROWS_MIN: u16 = 6;
 
@@ -100,14 +97,15 @@ fn weather_lines(weather: &str, picture: Option<Picture>, t: &Theme, room: usize
 
 /// The globe's box: at the bottom, where the station is and the time there, and under a
 /// faint line the weather (`with_weather`) and its `picture`; the globe, facing `view`,
-/// in the middle of what's left, in pixels if it's `painted` the size it fits (None:
-/// the globe is off, the box empty); at night there, stars around it, one of which may
-/// `twinkle`. A click on the weather switches °C and °F.
+/// in the middle of what's left, round in cells `aspect` times as tall as they're wide,
+/// in pixels if it's `painted` the size it fits (None: the globe is off, the box empty);
+/// at night there, stars around it, one of which may `twinkle`. A click on the weather
+/// switches °C and °F.
 pub fn map_box(
     ui: &mut Ui,
     area: Rect,
     spot: &Spot,
-    globe_view: Option<(View, Option<&Painted>)>,
+    globe_view: Option<(View, f64, Option<&Painted>)>,
     picture: Option<Picture>,
     twinkle: Option<Twinkle>,
     with_weather: bool,
@@ -116,12 +114,11 @@ pub fn map_box(
     let block = framed(false, t).padding(sides(3));
     let inner = block.inner(area);
     ui.frame.render_widget(block, area);
-    let aspect = GLOBE_ASPECT;
-    let Some((view, painted)) = globe_view.filter(|_| inner.height >= 2) else { return };
+    let Some((view, aspect, painted)) = globe_view.filter(|_| inner.height >= 2) else { return };
     // From the bottom up: a blank row when the globe has one to spare, the weather's two
     // rows, the line, the time, the place, and at least a blank row under the globe. The
     // rows are kept while the weather's on its way, so nothing moves.
-    let widest = inner.width / aspect;
+    let widest = (f64::from(inner.width) / aspect - 0.5).ceil() as u16; // the nearest, a half down
     let (text, line) = if with_weather { (4, 1) } else { (1, 0) };
     let room = inner.height.saturating_sub(text + line + 1);
     let pad = u16::from(room > MAP_ROWS_MIN.min(widest));
@@ -131,7 +128,7 @@ pub fn map_box(
     }
     let bottom = inner.bottom() - pad;
     let place_at = bottom - text - line;
-    let width = rows * aspect;
+    let width = ((f64::from(rows) * aspect).round() as u16).min(inner.width);
     let map = Rect {
         x: inner.x + (inner.width - width) / 2,
         y: inner.y + (place_at - inner.y - rows) / 2,
@@ -144,7 +141,7 @@ pub fn map_box(
             ui.frame.render_widget(Image::new(&painted.picture), map);
             ui.hits.sphere = Some(painted.shows.clone());
         }
-        None => globe(ui, map, view, spot),
+        None => globe(ui, map, view, aspect, spot),
     }
     if spot.night {
         // Over the globe, beside it and under it, a column in from the box's sides, and a
@@ -224,7 +221,7 @@ fn stars(ui: &mut Ui, sky: Rect, twinkle: Option<Twinkle>) {
 
 /// The globe, facing `view`: coastlines, bright where it's day and dim where it's night,
 /// over a faint grid every 30°. The station is an amber dot, your city a small white one.
-pub fn globe(ui: &mut Ui, area: Rect, view: View, spot: &Spot) {
+pub fn globe(ui: &mut Ui, area: Rect, view: View, aspect: f64, spot: &Spot) {
     let t = ui.t;
     let place = |lon: f64, lat: f64| project(view, lon, lat);
 
@@ -257,9 +254,12 @@ pub fn globe(ui: &mut Ui, area: Rect, view: View, spot: &Spot) {
         }
     }
 
+    // Round: the longer side shows more than the globe.
+    let (width, height) = (f64::from(area.width), f64::from(area.height) * aspect);
+    let (x, y) = (1.04 * (width / height).max(1.0), 1.04 * (height / width).max(1.0));
     let canvas = Canvas::default()
-        .x_bounds([-1.04, 1.04])
-        .y_bounds([-1.04, 1.04])
+        .x_bounds([-x, x])
+        .y_bounds([-y, y])
         .marker(Marker::Braille)
         .background_color(t.panel.unwrap_or(Color::Reset))
         .paint(|ctx| {

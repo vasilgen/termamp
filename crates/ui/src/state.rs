@@ -183,6 +183,8 @@ pub struct State {
     /// The terminal shows images, and how to send them: the globe and the station's name
     /// are drawn in pixels ([`crate::pixels`]). None: in braille dots and block letters.
     pub pixels: Option<Picker>,
+    /// How many times as tall as it's wide a cell is ([`crate::pixels::cell_aspect`]).
+    pub cell_aspect: f64,
 
     pub config: Config,
     /// Your city, the weather there and where the station playing is, and its town.
@@ -217,6 +219,7 @@ impl State {
             look: Look::default(),
             globe: Globe::default(),
             pixels: None,
+            cell_aspect: 2.0,
             config: Config::default(),
             places: Places::new(&Config::default(), None),
             last_eq_click: None,

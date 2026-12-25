@@ -168,6 +168,7 @@ impl State {
         let map = self.hits.map;
         let shows = Sphere {
             cells: (map.width, map.height),
+            aspect: self.cell_aspect,
             view: self.globe_view(now),
             minute: self.now_unix.div_euclid(60),
             station: self.playing_location().map(|place| (place.longitude, place.latitude)),

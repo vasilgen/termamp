@@ -6,6 +6,7 @@
 
 use image::imageops::{FilterType, resize};
 use image::{Rgba, RgbaImage};
+use ratatui::crossterm::terminal::window_size;
 use ratatui::layout::Size;
 use ratatui_image::Resize;
 use ratatui_image::picker::Picker;
@@ -16,6 +17,18 @@ use crate::theme::{Rgb, Theme};
 /// Blocks to a cell, across and down: twice braille's dots each way, so there's detail,
 /// and still a grid of pixels like the text around it.
 pub const BLOCKS: (u16, u16) = (4, 8);
+
+/// How many times as tall as it's wide a cell of the terminal's font is, so the globe is
+/// round: from the window's size in pixels, or the answer at start (`picker`). If the
+/// terminal says neither, 2, near enough for most fonts.
+pub fn cell_aspect(picker: Option<&Picker>) -> f64 {
+    let window = window_size().ok().map(|window| {
+        let (width, height) = (f64::from(window.width), f64::from(window.height));
+        height * f64::from(window.columns) / (width * f64::from(window.rows))
+    });
+    let font = picker.map(Picker::font_size).map(|font| f64::from(font.height) / f64::from(font.width));
+    window.into_iter().chain(font).find(|aspect| (1.5..=3.0).contains(aspect)).unwrap_or(2.0)
+}
 
 /// A picture of `blocks`, for `cells` columns and rows: each block made the size it
 /// takes in the terminal's font, and where nothing is drawn the box's colour (or

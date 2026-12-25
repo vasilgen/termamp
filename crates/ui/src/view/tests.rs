@@ -937,6 +937,14 @@ fn the_globe_turns_to_the_station() {
         globe.width == 2 * globe.height && globe.height >= MAP_ROWS_MIN,
         "round, as big as its box allows: {globe:?}"
     );
+    // In a font with shorter cells it's round too, with fewer columns or more rows.
+    state.cell_aspect = 1.6;
+    for (width, height) in [(160, 44), (132, 60)] {
+        render(&mut state, width, height);
+        let map = state.hits.map;
+        assert!((f64::from(map.height) * 1.6 - f64::from(map.width)).abs() <= 1.0, "{map:?}");
+    }
+    state.cell_aspect = 2.0;
     render(&mut state, 132, 30);
     assert!(state.hits.map.height >= MAP_ROWS_MIN, "a short window: {:?}", state.hits.map);
     state.on_key(key(KeyCode::Char('m')), now);
