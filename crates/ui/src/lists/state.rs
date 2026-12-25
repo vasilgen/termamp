@@ -19,7 +19,7 @@ pub struct Lists {
     pub columns: Vec<Column>,
     /// The column in focus, if the keys aren't in a box.
     pub focus: usize,
-    /// The boxes beside and under the lists: the playlist ([`MINE`]), Recent
+    /// The boxes over the lists: the playlist ([`MINE`]), Recent
     /// ([`RECENT`]), the songs played ([`PLAYED`]), and stations like the one playing
     /// ([`SIMILAR`]).
     pub boxes: Vec<Column>,
@@ -59,7 +59,7 @@ impl State {
         self.lists.focus
     }
 
-    /// Where keys act: a list column, or a box under the lists.
+    /// Where keys act: a list column, or a box.
     pub fn pane(&self) -> Pane {
         match self.lists.box_focus {
             Some(i) => Pane::Box(i),
@@ -145,7 +145,7 @@ impl State {
             IndexStatus::Downloading(count) => {
                 format!("Downloading the station list (first run only)… {} stations so far.", thousands(*count))
             }
-            IndexStatus::Failed(error) => format!("Couldn't download the station list: {error}. Restart to try again."),
+            IndexStatus::Failed(error) => format!("Couldn't download the station list. {error} Restart to try again."),
             IndexStatus::Ready | IndexStatus::Refreshing(_) => String::new(),
         }
     }
@@ -275,8 +275,8 @@ impl State {
         }
     }
 
-    /// The letter in a box's title (`a` Library, `y` Playlist, `i` Recent, `d`
-    /// Played, `r` More like this): gives that box the keys. `r` in More like this brings stations like
+    /// The letter in a box's title (`a` Library, `y` Playlist, `i` Recent, `d` Played, `r`
+    /// More like this): gives that box the keys. `r` in More like this brings stations like
     /// the one playing.
     pub(crate) fn jump(&mut self, source: Source) {
         if !self.lists.on_screen && source != Source::Section(Section::Favorites) {

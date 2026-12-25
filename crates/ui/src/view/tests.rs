@@ -1797,3 +1797,17 @@ fn picks_stations_from_the_playlist_for_a_qr_code() {
     assert_ne!(theme, "phosphor");
     assert!(text.contains(&format!("https://termamp.com/session#{theme}.")), "{text}");
 }
+
+#[test]
+fn popups_fit_the_smallest_windows() {
+    for code in ['c', '?', 'o'] {
+        let mut state = loaded();
+        state.toggle_favorite(std::sync::Arc::new(station("a")));
+        playing(&mut state);
+        state.on_key(key(KeyCode::Char(code)), Instant::now());
+        assert!(state.modal(), "{code}");
+        for (width, height) in (1..12).flat_map(|width| [1, 5, 34].map(|height| (width, height))) {
+            render(&mut state, width, height); // it doesn't crash
+        }
+    }
+}

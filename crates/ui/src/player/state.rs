@@ -191,9 +191,10 @@ impl Player {
     }
 
     /// True while something in it moves: a station plays or connects, or the bars are
-    /// still falling.
+    /// still falling (off, they stay where they were, out of sight).
     pub fn is_moving(&self) -> bool {
-        self.now.as_ref().is_some_and(|now| now.playback.is_active()) || !self.meter.is_still()
+        let falling = self.eq_style != equalizer::Style::Off && !self.meter.is_still();
+        self.now.as_ref().is_some_and(|now| now.playback.is_active()) || falling
     }
 
     /// True when the equalizer needs fresh levels: it's on, and music plays or the

@@ -101,7 +101,7 @@ impl State {
         }
         self.search.active = false;
         if self.hits.volume.contains(at) {
-            // The wedge has one step per cell: the cell clicked is the new top.
+            // Up to the cell clicked.
             let cells = f32::from(self.hits.volume.width.max(1));
             return self.player.set_volume(f32::from(at.x - self.hits.volume.x + 1) / cells);
         }
@@ -112,9 +112,7 @@ impl State {
                 return Vec::new();
             }
             self.last_eq_click = Some(now);
-            self.player.eq_style = self.player.eq_style.next();
-            self.say(format!("Equalizer: {}. Click it or press e to change.", self.player.eq_style.label()));
-            return vec![Command::SaveSettings];
+            return self.update(Action::CycleEqualizer);
         }
         if let Some(action) = self.hits.button_at(at) {
             return self.update(action);

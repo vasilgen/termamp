@@ -30,8 +30,8 @@ use crate::player::title::Title;
 use crate::popups::Popup;
 use crate::search::state::Search;
 
-/// The boxes, by their place in [`State::boxes`]: under the lists the songs played and
-/// stations like the one playing; at the top, beside or under the player, the playlist.
+/// The boxes, by their place in [`Lists::boxes`]: the songs played, stations like the one
+/// playing, the playlist (beside the player, or under it), and the stations played lately.
 pub const PLAYED: usize = 0;
 pub const SIMILAR: usize = 1;
 pub const MINE: usize = 2;
@@ -93,7 +93,7 @@ pub struct Hits {
     pub lists: Rect,
     pub search: Rect,
     pub player: Rect,
-    /// The equalizer (click to change its style) and the volume wedge (click to set).
+    /// The equalizer (click to change its style) and the volume's line (click to set).
     pub equalizer: Rect,
     pub volume: Rect,
     /// The globe.
@@ -483,11 +483,11 @@ impl State {
         let changed = self.library.refresh_favorites(&index);
         self.index = Some(index);
         self.index_status = IndexStatus::Ready;
-        self.refresh();
-        if self.search.results.is_some() {
-            self.search.drop_request(); // the search on the station list replaces it
-            self.search.results = None;
-            self.search();
+        self.refresh(); // the search too: it's done on the station list now
+        self.search.drop_request();
+        self.search.failed = false;
+        if let Some(results) = self.search.results.as_mut().filter(|results| results.selected().is_none()) {
+            results.table.select((!results.is_empty()).then_some(0));
         }
         if changed { vec![Command::SaveFavorites] } else { Vec::new() }
     }
@@ -496,7 +496,7 @@ impl State {
         let error = friendly_error(error);
         if self.index.is_some() {
             self.index_status = IndexStatus::Ready;
-            self.say(format!("Couldn't update the station list: {error}"));
+            self.say(format!("Couldn't update the station list. {error}"));
         } else {
             self.index_status = IndexStatus::Failed(error);
             self.refresh();
@@ -549,26 +549,27 @@ pub fn thousands(number: usize) -> String {
     out
 }
 
-/// Turns error chains into something short for the status line.
+/// Turns error chains into a short sentence, about a station or the station list.
 pub fn friendly_error(error: &str) -> String {
     let lower = error.to_ascii_lowercase();
     if let Some(status) = lower.split("http status: ").nth(1) {
         let code: String = status.chars().take_while(char::is_ascii_digit).collect();
-        return format!("Station unavailable (HTTP {code})");
+        return format!("Unavailable (HTTP {code}).");
     }
     if lower.contains("lookup address") || lower.contains("dns") {
         return "Can't reach the internet. Are you online?".into();
     }
     if lower.contains("timed out") || lower.contains("timeout") {
-        return "The station isn't responding.".into();
+        return "No answer.".into();
     }
     if lower.contains("certificate") {
-        return "The station's security certificate isn't valid.".into();
+        return "The security certificate isn't valid.".into();
     }
     if lower.contains("connection refused") {
-        return "The station refused the connection.".into();
+        return "The connection was refused.".into();
     }
-    error.lines().next().unwrap_or(error).to_string()
+    let first = error.lines().next().unwrap_or(error);
+    if first.ends_with(['.', '!', '?']) { first.to_string() } else { format!("{first}.") }
 }
 
 #[cfg(test)]

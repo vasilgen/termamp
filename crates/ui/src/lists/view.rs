@@ -112,7 +112,7 @@ pub(crate) fn path_to(state: &State, first: usize) -> Vec<(String, usize)> {
     path
 }
 
-/// A list column, or a box under the lists. `path`: columns before this one are
+/// A list column, or a box. `path`: columns before this one are
 /// scrolled out of view (← brings them back); their titles, to show before this one's.
 /// `‹` and each title are back buttons: a click goes to that column.
 pub(crate) fn draw_column(ui: &mut Ui, area: Rect, state: &State, pane: Pane, path: Option<Vec<(String, usize)>>) {

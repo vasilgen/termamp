@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
 use termamp_app::places::{WEATHER_FOR, WEATHER_RETRY};
 use termamp_audio::Event;
@@ -522,8 +524,12 @@ fn the_equalizer_runs_only_while_needed() {
     assert!(!state.is_animating(), "nothing moves: no redrawing");
     state.on_key(key(KeyCode::Enter), now);
     state.on_key(key(KeyCode::Char('e')), now); // led
+    state.player.meter.feed(Some(&[0.8, 0.4]), 0.03);
     state.on_key(key(KeyCode::Char('e')), now); // off
     assert!(!state.player.wants_spectrum());
+    state.on_key(key(KeyCode::Char(' ')), now);
+    state.message = None;
+    assert!(!state.is_animating(), "nor with its bars left up");
 }
 
 #[test]
@@ -594,11 +600,12 @@ fn volume_moves_in_steps_and_stays_in_range() {
 
 #[test]
 fn makes_errors_and_numbers_readable() {
-    assert_eq!(friendly_error("could not connect to http://x: http status: 503"), "Station unavailable (HTTP 503)");
+    assert_eq!(friendly_error("could not connect to http://x: http status: 503"), "Unavailable (HTTP 503).");
     assert_eq!(
         friendly_error("could not reach radio-browser.info: io: failed to lookup address information"),
         "Can't reach the internet. Are you online?"
     );
+    assert_eq!(friendly_error("no audio in the stream\nmore"), "no audio in the stream.", "one sentence");
     assert_eq!(thousands(66956), "66,956");
     assert_eq!(thousands(999), "999");
     assert_eq!(thousands(1_000_000), "1,000,000");
@@ -692,4 +699,67 @@ fn opens_on_the_station_played_last() {
     let mut state = State::new(0.6, true, playlist, vec![station("c")]);
     state.config.autoplay = true;
     assert_eq!(play_command(&state.start()), Some("c"));
+}
+
+#[test]
+fn a_number_leaves_the_search_results_alone() {
+    let mut state = loaded();
+    state.on_index(sample_index());
+    for name in ["x", "y", "z"] {
+        state.toggle_favorite(Arc::new(station(name)));
+    }
+    state.search_tag("jazz");
+    let commands = state.on_key(key(KeyCode::Char('2')), Instant::now());
+    assert_eq!(play_command(&commands), Some("y"));
+    assert_eq!(state.lists.boxes[MINE].selected(), Some(1), "the playlist's cursor follows");
+    assert_eq!(state.focused().unwrap().selected(), Some(0), "the results' stays");
+}
+
+#[test]
+fn a_search_online_shows_only_its_own_results() {
+    let mut state = loaded();
+    let search = |state: &mut State, text: &str| {
+        state.search.text = text.into();
+        let Command::Run(Job::Search { generation, .. }) = state.search().remove(0) else { panic!() };
+        generation
+    };
+    let jazz = search(&mut state, "jazz");
+    state.on_results(jazz, Ok(vec![station("Jazz FM")]));
+    let rock = search(&mut state, "rock");
+    state.on_index_progress(500); // the lists are built again
+    assert!(state.focused().unwrap().is_empty(), "not the last search's");
+    state.on_results(rock, Err("io: timed out".into()));
+    assert_eq!(state.focused().unwrap().empty, "Couldn't load stations. No answer.", "no longer Searching…");
+    assert!(!state.search().is_empty(), "the same search asks again");
+}
+
+#[test]
+fn a_fresh_station_list_leaves_the_cursor_where_it_is() {
+    let mut state = loaded();
+    state.on_index(sample_index());
+    state.search_tag("jazz");
+    state.on_key(key(KeyCode::Down), Instant::now());
+    state.focus_pane(Pane::List(0));
+    state.on_index(sample_index()); // the weekly one
+    assert_eq!(state.search.results.as_ref().unwrap().selected(), Some(1));
+    assert_eq!(state.pane(), Pane::List(0), "the keys stay too");
+
+    let mut state = loaded();
+    state.search.text = "jazz".into();
+    state.search(); // online, on its way
+    state.on_index(sample_index());
+    assert_eq!(state.selected_station().unwrap().name, "Berlin Jazz", "the list answers instead");
+    assert!(!state.search.loading);
+}
+
+#[test]
+fn ctrl_and_a_letter_isnt_the_letter() {
+    let mut state = loaded();
+    let now = Instant::now();
+    state.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::CONTROL), now);
+    assert!(!state.search.active);
+    state.on_key(key(KeyCode::Char('/')), now);
+    let alt_gr = KeyModifiers::CONTROL | KeyModifiers::ALT; // as Windows says it
+    state.on_key(KeyEvent::new(KeyCode::Char('#'), alt_gr), now);
+    assert_eq!(state.search.text, "#", "typed with AltGr");
 }

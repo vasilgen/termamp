@@ -6,7 +6,7 @@ use termamp_app::library::Undone;
 use termamp_core::index::{StationRef, Streams};
 
 use crate::lists::browse::{Column, Section, Sort, Source};
-use crate::state::{Command, MINE, Pane, State, thousands};
+use crate::state::{Command, MINE, State, thousands};
 
 impl State {
     pub(crate) fn toggle_favorite(&mut self, station: StationRef) -> Vec<Command> {
@@ -64,11 +64,12 @@ impl State {
             self.say(format!("There's no station {} in the playlist yet. Press f on a station to add it.", number + 1));
             return Vec::new();
         };
-        if let Some(column) = self.lists.boxes.get(MINE)
+        // Its own cursor, not the search results' that show in its place.
+        if let Some(column) = self.lists.boxes.get_mut(MINE)
             && let Some(row) = (0..column.len())
                 .find(|&row| column.station_at(row).is_some_and(|s| s.stationuuid == station.stationuuid))
         {
-            self.select_in(Pane::Box(MINE), row);
+            column.table.select(Some(row));
         }
         self.play(station)
     }
@@ -92,12 +93,6 @@ impl State {
     pub(crate) fn toggle_best_streams(&mut self) -> Vec<Command> {
         self.lists.best_streams = !self.lists.best_streams;
         self.refresh();
-        if let Some(results) = &mut self.search.results
-            && self.index.is_none()
-        {
-            // Online results (before the station list is ready) can't be grouped.
-            results.resort(&self.search.online, self.lists.sort);
-        }
         let hidden = self.index.as_ref().map(|index| index.count(Streams::All) - index.count(self.streams()));
         self.say(match (self.lists.best_streams, hidden) {
             (true, Some(hidden)) => {

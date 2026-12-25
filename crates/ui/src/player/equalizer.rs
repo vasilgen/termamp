@@ -14,7 +14,7 @@ const PEAK_FALL: f32 = 0.5;
 /// bit over a third of it is left, and it's gone in about half a second.
 const GLOW_FADE: f32 = 0.15;
 
-/// Where the equalizer shows. `e` cycles through them.
+/// How the equalizer looks. `e` goes through them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Style {

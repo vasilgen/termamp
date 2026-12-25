@@ -40,8 +40,7 @@ pub enum Section {
 }
 
 impl Section {
-    /// In the Library's order: yours first, then the ways to browse.
-    /// The Library's sections. The playlist, Recent and Liked songs aren't: they have
+    /// The Library's sections, in its order. The playlist, Recent and Liked songs aren't: they have
     /// boxes of their own (Liked songs is the Played box, ticked "liked only").
     pub const ALL: [Self; 4] = [Self::Genres, Self::Countries, Self::Top, Self::Tags];
 
@@ -84,9 +83,9 @@ pub enum Source {
         genre: Option<GenreRef>,
     },
     Search(String),
-    /// The songs you've heard, newest first: the box under the lists, on the left.
+    /// The songs you've heard, newest first: a box over the lists.
     Played,
-    /// Stations like the one playing: the box under the lists, on the right.
+    /// Stations like the one playing: a box over the lists.
     Similar,
 }
 
@@ -138,7 +137,8 @@ impl Sort {
             (Self::Name, _) => "by name",
             (Self::Quality, _) => "by quality",
             (Self::Natural, Source::Section(Section::Favorites)) => "your order",
-            (Self::Natural, Source::Section(Section::Recent | Section::Liked)) => "latest first",
+            (Self::Natural, Source::Section(Section::Recent | Section::Liked) | Source::Played) => "latest first",
+            (Self::Natural, Source::Similar) => "most alike",
             (Self::Natural, Source::Search(_)) => "best match",
             (Self::Natural, _) => "most played",
         }

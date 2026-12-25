@@ -166,22 +166,19 @@ pub(super) fn draw_player(ui: &mut Ui, area: Rect, state: &State, rows: &[Part],
                     .as_ref()
                     .filter(|painted| state.pictures() && painted.shows.cells == (title.width, title.height));
                 ui.hits.title_shown = painted.map(|painted| painted.shows.clone());
-                match (painted.and_then(|painted| painted.picture.as_ref()), big_letters(station, area.width, more + 1))
-                {
-                    (Some((picture, star)), _) => {
-                        ui.frame.render_widget(Image::new(picture), title);
-                        let star = Rect { x: title.x + star.x, y: title.y + star.y, ..*star }.intersection(title);
-                        ui.hits.buttons.push((star, Action::ToggleFavoritePlaying));
-                    }
-                    (None, letters) => {
-                        let height = letters.as_ref().map_or(1, Vec::len) as u16;
-                        let at = Rect { y: last + 1 - height, height, ..row }.intersection(inner);
-                        let step = state.effects.static_step();
-                        match letters {
-                            Some(letters) => big_name(ui, at, letters, stopped, favorite, step),
-                            None => name(ui, at, station, stopped, favorite, step),
-                        }
-                    }
+                if let Some((picture, star)) = painted.and_then(|painted| painted.picture.as_ref()) {
+                    ui.frame.render_widget(Image::new(picture), title);
+                    let star = Rect { x: title.x + star.x, y: title.y + star.y, ..*star }.intersection(title);
+                    ui.hits.buttons.push((star, Action::ToggleFavoritePlaying));
+                    continue;
+                }
+                let letters = big_letters(station, area.width, more + 1);
+                let height = letters.as_ref().map_or(1, Vec::len) as u16;
+                let at = Rect { y: last + 1 - height, height, ..row }.intersection(inner);
+                let step = state.effects.static_step();
+                match letters {
+                    Some(letters) => big_name(ui, at, letters, stopped, favorite, step),
+                    None => name(ui, at, station, stopped, favorite, step),
                 }
             }
             (Part::Tags, Some(now)) => {

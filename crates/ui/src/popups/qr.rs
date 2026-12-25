@@ -190,7 +190,7 @@ pub fn view(ui: &mut Ui, picker: &Picker, playlist: &[StationRef], message: Opti
         format!(" · {} ticked", ids.len()).fg(t.dim),
     ]);
     ui.text(heading, heading_line);
-    let range = if rows.height == 0 { 0..0 } else { window(&mut table, playlist.len(), usize::from(rows.height)) };
+    let range = if rows.is_empty() { 0..0 } else { window(&mut table, playlist.len(), usize::from(rows.height)) };
     for row in range.clone() {
         let station = &playlist[row];
         let on = ticked.get(row).copied().unwrap_or(false);

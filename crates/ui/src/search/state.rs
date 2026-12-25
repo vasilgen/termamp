@@ -32,8 +32,8 @@ pub struct Search {
     pub pending: String,
     /// A request online is on its way.
     pub loading: bool,
-    /// Why the last request online failed.
-    pub error: Option<String>,
+    /// The last request online failed: the same search asks again.
+    pub failed: bool,
     /// The results, shown in the playlist's box while there's a search.
     pub results: Option<Column>,
     /// Online results in their natural order, for re-sorting.
@@ -48,7 +48,7 @@ impl Search {
         if text.is_empty() {
             self.due = None;
             self.results = None;
-            self.error = None;
+            self.failed = false;
             self.drop_request();
             return;
         }
@@ -104,11 +104,12 @@ impl State {
     pub(crate) fn search(&mut self) -> Vec<Command> {
         let query = self.search.text.trim().to_string();
         let showing = self.search.results.as_ref().map(|results| &results.source);
-        if showing == Some(&Source::Search(query.clone())) && self.search.error.is_none() && !self.search.loading {
+        if showing == Some(&Source::Search(query.clone())) && !self.search.failed && !self.search.loading {
             return Vec::new();
         }
         let mut results = self.new_column(Source::Search(query.clone()));
-        self.search.error = None;
+        self.search.failed = false;
+        self.search.online.clear();
         // The results show in the playlist's box, and it has the keys.
         self.lists.box_focus = Some(MINE);
         if self.index.is_some() {
@@ -144,11 +145,13 @@ impl State {
                 }
             }
             Err(error) => {
-                let error = friendly_error(&error);
-                for column in self.view_mut().iter_mut().filter(|column| column.is_empty()) {
-                    column.empty = format!("Couldn't load stations: {error}");
+                let error = format!("Couldn't load stations. {}", friendly_error(&error));
+                for column in self.lists.columns.iter_mut().chain(&mut self.search.results) {
+                    if matches!(column.source, Source::Section(Section::Top) | Source::Search(_)) {
+                        column.empty.clone_from(&error);
+                    }
                 }
-                self.search.error = Some(error);
+                self.search.failed = true;
             }
         }
     }

@@ -1,6 +1,6 @@
 //! The player's components. Each draws one thing from only what it needs, and notes
 //! what can be clicked. Which rows the player has is planned here too
-//! ([`player_rows`]); `ui::top` hands each component its part of the state.
+//! ([`player_rows`]); `view::top` hands each component its part of the state.
 
 use ratatui::layout::Rect;
 use ratatui::style::{Style, Stylize};

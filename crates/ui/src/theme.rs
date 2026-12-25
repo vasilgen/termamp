@@ -131,7 +131,7 @@ impl Palette {
         mix(self.border, self.background.unwrap_or(Rgb(0, 0, 0)), toward_page)
     }
 
-    /// The built-in themes, Phosphor first.
+    /// The built-in themes, in the order of [`BUILT_IN`].
     pub fn builtin() -> Vec<Self> {
         static THEMES: LazyLock<Vec<Palette>> = LazyLock::new(|| {
             BUILT_IN.iter().map(|(_, text)| Palette::from_toml(text).expect("a built-in theme")).collect()

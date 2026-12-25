@@ -39,7 +39,7 @@ impl State {
         Vec::new()
     }
 
-    /// The song playing, double-clicked: where to look it up.
+    /// The song playing, clicked: where to look it up.
     pub(crate) fn open_playing_song(&mut self) -> Vec<Command> {
         self.popup = self.player.song().map(|title| Popup::SongMenu(title.to_string()));
         Vec::new()

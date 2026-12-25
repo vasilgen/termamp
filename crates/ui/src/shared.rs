@@ -60,7 +60,7 @@ impl<'a, 'f> Ui<'a, 'f> {
     }
 }
 
-/// Room inside the player's box on its right (see `ui::sides`): more in a wider box.
+/// Room inside the player's box on its right (see [`sides`]): more in a wider box.
 pub fn panel_padding(width: u16) -> u16 {
     match width {
         100.. => 5,

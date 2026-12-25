@@ -27,7 +27,8 @@ impl State {
     }
 
     fn action_for(&self, key: KeyEvent, now: Instant) -> Option<Action> {
-        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        // Windows says Ctrl and Alt for AltGr, which types a `#` on some keyboards.
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL) && !key.modifiers.contains(KeyModifiers::ALT);
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         if ctrl && key.code == KeyCode::Char('c') {
             return Some(Action::Quit);
@@ -44,6 +45,9 @@ impl State {
                 KeyCode::Char(ch) if !ctrl => Action::TypeSearch { ch, at: now },
                 code => Action::MoveCursor(code),
             });
+        }
+        if ctrl && matches!(key.code, KeyCode::Char(_)) {
+            return None; // Ctrl+U isn't u
         }
         Some(match key.code {
             KeyCode::Char('q') => Action::Quit,

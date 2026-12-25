@@ -31,9 +31,10 @@
 //!    ⏎ play   ←→ station   f remove   c share   …                                                   ♥ Liked “Song Title”…
 //! ```
 //!
-//! A six-column grid: the top two fifths of the window, the lists three. At the top
-//! (see [`Top`]) the player takes four columns and the map two; a narrow or short window
-//! has no map. Below, the Library takes two columns and the lists four.
+//! A six-column grid. At the top (see [`Top`]) the player takes three columns, the playlist
+//! two and the globe one; under them Recent, Played and More like this take two each; and
+//! the Library takes two, the lists beside it four. The rows of boxes take two fifths of
+//! the height, two and one. A narrow or short window has fewer boxes.
 //!
 //! The boxes are a darker colour than the page, in faint frames; the box you're in has
 //! one in the focus colour (see [`framed`]). The whole app has a frame too, with the
@@ -65,9 +66,8 @@ mod top;
 
 use top::*;
 
-/// The screen is six columns wide: at the top the player takes four and the map two;
-/// in the lists the Library takes two and the rest four (a list of genres or countries
-/// two, its stations the rest).
+/// The screen is six columns wide. In the lists the Library takes two and the rest four (a
+/// list of genres or countries two, its stations the rest).
 pub(crate) const GRID: u16 = 6;
 /// The header and the hints start this far in, and end this far from the right: the app
 /// frame's corner and a stroke of its line.
@@ -75,8 +75,8 @@ const EDGE: u16 = 2;
 /// From this many rows the search is a box like the lists (its borders and a line);
 /// in a shorter window, a line, to leave the player room for its buttons.
 const SEARCH_BOX_FROM: u16 = 20;
-/// From this many rows the lists show; a shorter window has only the player and My
-/// stations, side by side or one over the other.
+/// From this many rows the lists show; a shorter window has only the player and the
+/// playlist, side by side or one over the other.
 const LISTS_FROM: u16 = 30;
 /// From this many columns the top is one row of boxes: the player, the playlist and the
 /// globe. In a narrower window they stack (see [`Top`]).
@@ -200,7 +200,6 @@ fn search_rows(height: u16) -> u16 {
     if height >= SEARCH_BOX_FROM { 3 } else { 1 }
 }
 
-/// The app's name on the left; your clock on the right.
 /// termamp's name in the middle. On the left the dot, pulsing slowly while the radio
 /// plays like a light on air, and how long the station has played or what's happening;
 /// on the right the station count, ffmpeg and the clock.
