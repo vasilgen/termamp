@@ -25,7 +25,7 @@ impl State {
     /// What's under the mouse pointer and can be clicked, from where things were on the
     /// last screen drawn: the smallest key, button or back arrow there (a key inside a
     /// hint wins over the whole hint), or else a row of a list. While a popup is open,
-    /// only its keys, and the QR picker's rows.
+    /// only its keys, and the rows to tick.
     pub fn hover(&self) -> Option<Hover> {
         let at = self.pointer?;
         let smallest =
@@ -34,6 +34,7 @@ impl State {
             let key = smallest(self.hits.overlay_keys.iter().map(|&(area, _)| area).collect()).map(Hover::Button);
             let cursor = match &self.popup {
                 Some(Popup::Qr(picker)) => picker.table.selected(),
+                Some(Popup::Intro(intro)) => Some(intro.cursor),
                 _ => None,
             };
             let row = self.hits.picks.iter().find(|&&(area, row)| area.contains(at) && Some(row) != cursor);

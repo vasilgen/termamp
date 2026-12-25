@@ -7,7 +7,10 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use ratatui::style::Modifier;
 use termamp_app::jobs::{Job, Service};
 use termamp_audio::Event;
+use termamp_core::genres::Genres;
+use termamp_core::index::Index;
 use termamp_core::station::Station;
+use termamp_core::weather::Place;
 
 use super::*;
 use crate::action::Action;
@@ -17,10 +20,11 @@ use crate::lists::view::format_cell;
 use crate::player::view::{EQ_ROWS, Part, VOLUME_LABEL, big_letters, player_rows, song_spans};
 use crate::player::{bigtext, equalizer};
 use crate::popups::Popup;
+use crate::popups::intro::Step;
 use crate::settings::Settings;
 use crate::shared::{MARQUEE_GAP, MARQUEE_PAUSE, MARQUEE_SPEED, marquee};
 use crate::state::Command;
-use crate::state::tests::{key, loaded, names, play_command, sample_index, station};
+use crate::state::tests::{key, loaded, names, place, play_command, sample_index, station};
 use crate::theme::{Depth, Palette};
 
 /// Longer than a double-click.
@@ -294,15 +298,18 @@ fn scrolls_long_titles() {
 }
 
 #[test]
-fn introduces_the_app_on_the_first_start_over_a_faded_screen() {
+fn introduces_the_app_after_an_update_over_a_faded_screen() {
     let mut state = browsing();
     let now = Instant::now();
+    state.toggle_favorite(std::sync::Arc::new(station("Mine")));
     state.apply_settings(&Settings::default(), Palette::builtin(), Depth::TrueColor);
-    assert!(matches!(state.popup, Some(Popup::Intro)) && state.settings().intro.is_none(), "the first start");
+    assert!(matches!(state.popup, Some(Popup::Intro(_))) && state.settings().intro.is_none(), "not seen yet");
     let buffer = render(&mut state, 132, 40);
     let text = text_of(&buffer);
     println!("{text}");
+    assert!(!text.contains("What do you like?") && !text.contains("of 3"), "there's a playlist: only how it works");
     assert!(text.contains("Welcome to termamp") && text.contains("Find    browse the Library with ↑↓ and →"));
+    assert!(text.contains("Remove  f again, or click its ★; u brings it back"));
     assert!(text.contains("⏎ start listening"), "the keys, on its last row");
     // Behind it, everything faded towards the background.
     let (faded, theme) = (state.look.theme.faded(), state.look.theme.clone());
@@ -317,16 +324,135 @@ fn introduces_the_app_on_the_first_start_over_a_faded_screen() {
     // A new build shows it again, once.
     let seen = Settings { intro: Some("an older build".into()), ..Settings::default() };
     state.apply_settings(&seen, Palette::builtin(), Depth::TrueColor);
-    assert!(matches!(state.popup, Some(Popup::Intro)));
+    assert!(matches!(state.popup, Some(Popup::Intro(_))));
     state.popup = Some(Popup::Help);
     assert_eq!(render(&mut state, 132, 40)[name].fg, faded.accent);
     state.popup = None;
     assert_eq!(render(&mut state, 132, 40)[name].fg, theme.accent, "no popup: the theme's own colours");
-    // A click anywhere closes it too.
-    state.popup = Some(Popup::Intro);
-    render(&mut state, 132, 40);
-    assert_eq!(click(&mut state, (0, 39), now), vec![Command::SaveSettings]);
-    assert!(state.popup.is_none());
+    // A click anywhere closes it too, and ⏎, without playing anything: not a first start.
+    for close in [KeyCode::Null, KeyCode::Enter] {
+        state.apply_settings(&seen, Palette::builtin(), Depth::TrueColor);
+        render(&mut state, 132, 40);
+        let commands =
+            if close == KeyCode::Null { click(&mut state, (0, 39), now) } else { state.on_key(key(close), now) };
+        assert_eq!(commands, vec![Command::SaveSettings]);
+        assert!(state.popup.is_none());
+    }
+}
+
+#[test]
+fn a_new_user_says_what_they_like_and_gets_stations() {
+    let now = Instant::now();
+    let mut state = State::new(0.6, true, Vec::new(), Vec::new());
+    state.apply_settings(&Settings::default(), Palette::builtin(), Depth::TrueColor);
+    state.start();
+    let first = screen(&mut state, 100, 30);
+    println!("{first}");
+    assert!(first.contains("Welcome to termamp · 1 of 3") && first.contains("What do you like?"));
+    assert!(first.contains("· Jazz") && !first.contains("Stations from"), "your city isn't found yet");
+    state.places.home = Some(Place {
+        name: "Tokyo".into(),
+        country: "Japan".into(),
+        country_code: "JP".into(),
+        latitude: 35.7,
+        longitude: 139.7,
+    });
+    assert!(screen(&mut state, 100, 30).contains("· Stations from Japan"));
+
+    // Keys and clicks tick; a click beside the rows does nothing.
+    for code in [KeyCode::Down, KeyCode::Down, KeyCode::Right] {
+        state.on_key(key(code), now);
+    }
+    state.on_key(key(KeyCode::Char(' ')), now); // Jazz
+    let ticked = screen(&mut state, 100, 30);
+    assert!(ticked.contains("✓ Jazz") && ticked.contains("· Pop"), "{ticked}");
+    let pop = find(&ticked, "Pop");
+    click(&mut state, pop, now);
+    assert!(screen(&mut state, 100, 30).contains("✓ Pop"));
+    click(&mut state, pop, now);
+    click(&mut state, (0, 0), now);
+    assert!(screen(&mut state, 100, 30).contains("· Pop"));
+
+    // On a first start the station list is still downloading: ⏎ waits for it.
+    state.on_key(key(KeyCode::Enter), now);
+    state.on_index_progress(23_000);
+    let waiting = screen(&mut state, 100, 30);
+    assert!(waiting.contains("Getting the station list: 23,000 so far.") && !waiting.contains("add them"));
+    assert!(state.on_key(key(KeyCode::Enter), now).is_empty());
+    state.on_index(sample_index());
+    let second = screen(&mut state, 100, 30);
+    println!("{second}");
+    assert!(
+        second.contains("2 of 3") && second.contains("✓ Berlin Jazz  DE · Jazz") && second.contains("✓ Tokyo Jazz")
+    );
+    assert!(!second.contains("Paris Pop"));
+
+    // Back, and some from your country as well.
+    state.on_key(key(KeyCode::Left), now);
+    state.on_key(key(KeyCode::PageDown), now); // not a key of its
+    for _ in 0..8 {
+        state.on_key(key(KeyCode::Down), now);
+    }
+    state.on_key(key(KeyCode::Char(' ')), now);
+    state.on_key(key(KeyCode::Enter), now);
+    let both = screen(&mut state, 100, 30);
+    assert!(both.contains("Kamakura Wave"), "{both}");
+
+    // Without the first one, they go to the playlist, saved once; ⏎ plays the first.
+    state.on_key(key(KeyCode::Char(' ')), now);
+    assert_eq!(state.on_key(key(KeyCode::Enter), now), vec![Command::SaveFavorites]);
+    let mine: Vec<&str> = state.library.favorites.iter().map(|station| station.name.as_str()).collect();
+    assert_eq!(mine, ["Kamakura Wave", "Tokyo Jazz"]);
+    let third = screen(&mut state, 100, 30);
+    println!("{third}");
+    assert!(third.contains("3 of 3") && third.contains("Your playlist is ready, at the top."));
+    let commands = state.on_key(key(KeyCode::Enter), now);
+    assert_eq!(play_command(&commands), Some("Kamakura Wave"));
+    assert!(commands.contains(&Command::SaveSettings) && state.popup.is_none());
+    assert_eq!(state.pane(), Pane::Box(MINE), "the playlist has the keys");
+}
+
+#[test]
+fn a_new_user_can_skip_and_swap() {
+    let now = Instant::now();
+    let new = || {
+        let mut state = State::new(0.6, true, Vec::new(), Vec::new());
+        state.apply_settings(&Settings::default(), Palette::builtin(), Depth::TrueColor);
+        state.start();
+        let many = (0..12).map(|i| place(&format!("Station {i:02}"), "FR", "pop", 100 - i)).collect();
+        state.on_index(Index::build(many, Genres::builtin(), 0));
+        state
+    };
+    // esc goes to how it works, then closes: nothing was added, nothing plays.
+    let mut state = new();
+    assert!(state.on_key(key(KeyCode::Esc), now).is_empty());
+    assert!(screen(&mut state, 100, 30).contains("3 of 3"));
+    assert_eq!(state.on_key(key(KeyCode::Enter), now), vec![Command::SaveSettings]);
+    assert!(state.library.favorites.is_empty() && state.popup.is_none());
+
+    // Nothing ticked: the most played. `r` swaps the unticked ones, or all of them.
+    let mut state = new();
+    let offered = |state: &mut State| -> Vec<u32> {
+        let text = screen(state, 100, 30);
+        text.split("✓ Station ").skip(1).map(|rest| rest[..2].parse().unwrap()).collect()
+    };
+    state.on_key(key(KeyCode::Enter), now);
+    assert_eq!(offered(&mut state), [0, 1, 2, 3, 4]);
+    state.on_key(key(KeyCode::Char(' ')), now);
+    assert_eq!(offered(&mut state), [1, 2, 3, 4]);
+    state.on_key(key(KeyCode::Char('r')), now);
+    assert_eq!(offered(&mut state), [5, 1, 2, 3, 4]);
+    state.on_key(key(KeyCode::Char('r')), now);
+    assert_eq!(offered(&mut state), [6, 7, 8, 9, 10]);
+    // Small windows: whatever fits, and no crash.
+    for (width, height) in [(1, 1), (20, 5), (40, 12), (60, 16)] {
+        for step in [Step::Tastes, Step::Stations, Step::Keys] {
+            if let Some(Popup::Intro(intro)) = &mut state.popup {
+                intro.step = step;
+            }
+            render(&mut state, width, height);
+        }
+    }
 }
 
 #[test]
@@ -814,9 +940,9 @@ fn the_globe_turns_to_the_station() {
         geo_long: Some(lon),
         ..Default::default()
     };
-    state.on_index(termamp_core::index::Index::build(
+    state.on_index(Index::build(
         vec![at("Tokyo FM", 35.68, 139.76, "JP", "Japan"), at("Lima Radio", -12.05, -77.04, "PE", "Peru")],
-        termamp_core::genres::Genres::builtin(),
+        Genres::builtin(),
         0,
     ));
     state.now_unix = 1_764_849_600; // 12:00 UTC
@@ -1128,9 +1254,9 @@ fn shows_the_time_and_weather_here_and_there() {
         clickcount: clicks,
         ..Default::default()
     };
-    state.on_index(termamp_core::index::Index::build(
+    state.on_index(Index::build(
         vec![at("Tokyo FM", "Tokyo", Some((35.68, 139.76)), 2), at("Osaka Radio", "Osaka", None, 1)],
-        termamp_core::genres::Genres::builtin(),
+        Genres::builtin(),
         0,
     ));
     state.now_unix = 1_764_849_600; // 12:00 UTC

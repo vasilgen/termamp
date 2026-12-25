@@ -7,7 +7,7 @@ use std::time::Instant;
 use qrcode::{EcLevel, QrCode};
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 use ratatui::layout::{Constraint, Layout, Position, Rect};
-use ratatui::style::{Style, Stylize};
+use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::widgets::{Padding, TableState};
 use termamp_app::share::session_link;
@@ -15,7 +15,7 @@ use termamp_core::index::StationRef;
 use termamp_core::station::Station;
 use unicode_width::UnicodeWidthStr;
 
-use super::{POPUP_EDGES, POPUP_PADDING, Popup, open, popup_block};
+use super::{POPUP_EDGES, POPUP_PADDING, Popup, open, popup_block, tick_row};
 use crate::action::Action;
 use crate::shared::{Ui, clickable, draw_scroll_thumb, key_hints, truncate, window};
 use crate::state::{Command, PAGE, State};
@@ -90,8 +90,13 @@ impl State {
     }
 
     /// Ticks the station on `row`, or unticks it. One more than [`SHARE_MOST`] is refused.
+    /// In the introduction: its row.
     pub(crate) fn tick(&mut self, row: usize) {
-        let Some(Popup::Qr(picker)) = &mut self.popup else { return };
+        let picker = match &mut self.popup {
+            Some(Popup::Qr(picker)) => picker,
+            Some(Popup::Intro(intro)) => return intro.tick(row),
+            _ => return,
+        };
         let full = picker.ticked.iter().filter(|&&on| on).count() >= SHARE_MOST;
         let Some(ticked) = picker.ticked.get_mut(row) else { return };
         if !*ticked && full {
@@ -102,8 +107,9 @@ impl State {
         self.message = None;
     }
 
-    /// The mouse: a click on a station ticks or unticks it, on a `key` does what the key
-    /// does, anywhere else closes the picker; the wheel moves the cursor.
+    /// The mouse, here and in the introduction: a click on a row ticks or unticks it, on a
+    /// `key` does what the key does, anywhere else closes the picker (not the
+    /// introduction); the wheel moves the cursor.
     pub(crate) fn on_picker_mouse(
         &mut self,
         kind: MouseEventKind,
@@ -113,8 +119,8 @@ impl State {
     ) -> Vec<Command> {
         let row = self.hits.picks.iter().find(|(area, _)| area.contains(at)).map(|&(_, row)| row);
         match (kind, row, key) {
-            (MouseEventKind::ScrollDown, ..) => self.update(Action::MovePicker(KeyCode::Down)),
-            (MouseEventKind::ScrollUp, ..) => self.update(Action::MovePicker(KeyCode::Up)),
+            (MouseEventKind::ScrollDown, ..) => self.on_hint(KeyCode::Down, now),
+            (MouseEventKind::ScrollUp, ..) => self.on_hint(KeyCode::Up, now),
             (MouseEventKind::Down(_), Some(row), _) => {
                 if let Some(Popup::Qr(picker)) = &mut self.popup {
                     picker.table.select(Some(row));
@@ -122,7 +128,7 @@ impl State {
                 self.update(Action::TogglePick(row))
             }
             (MouseEventKind::Down(_), None, Some(code)) => self.on_hint(code, now),
-            (MouseEventKind::Down(_), None, None) => self.close_popup(),
+            (MouseEventKind::Down(_), None, None) if matches!(self.popup, Some(Popup::Qr(_))) => self.close_popup(),
             _ => Vec::new(),
         }
     }
@@ -194,25 +200,10 @@ pub fn view(ui: &mut Ui, picker: &Picker, playlist: &[StationRef], message: Opti
         let station = &playlist[row];
         let on = ticked.get(row).copied().unwrap_or(false);
         let line_area = Rect { y: rows.y + (row - range.start) as u16, height: 1, ..rows };
-        let tick = if on { "✓".fg(t.accent).bold() } else { "·".fg(t.dim) };
         let mark = if plain_http(station) { "↗" } else { "▶" };
         let name = station.display_name().to_string().fg(if on { t.text } else { t.dim });
-        let line = Line::from(vec!["  ".into(), tick, " ".into(), mark.fg(t.dim), " ".into(), name]);
-        let cursor = table.selected() == Some(row);
-        let buffer = ui.frame.buffer_mut();
-        if cursor {
-            buffer.set_style(line_area, Style::new().bg(t.selection));
-        }
-        buffer.set_line(
-            line_area.x,
-            line_area.y,
-            &truncate(line, usize::from(rows.width.saturating_sub(2))),
-            rows.width,
-        );
-        if cursor {
-            buffer[(line_area.x, line_area.y)].set_symbol("▌").set_fg(t.accent);
-        }
-        ui.hits.picks.push((line_area, row));
+        let line = Line::from(vec![mark.fg(t.dim), " ".into(), name]);
+        tick_row(ui, line_area, row, on, table.selected() == Some(row), line);
     }
     draw_scroll_thumb(ui.frame, rows, range.start, playlist.len(), true, t);
     let legend_lines = vec![Line::default(), Line::from("↗ plain http: may open in a new tab".fg(t.dim))];

@@ -19,10 +19,11 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph, Wrap};
 
 use crate::action::Action;
-use crate::shared::{Ui, clickable, key_hints, wrapped_rows};
+use crate::shared::{Ui, clickable, key_hints, truncate, wrapped_rows};
 use crate::state::{Command, State};
 use crate::theme::Theme;
 use ffmpeg::FfmpegPopup;
+use intro::{Intro, Step};
 use qr::Picker;
 
 /// Room inside a popup's frame, left and right.
@@ -32,7 +33,7 @@ const POPUP_EDGES: u16 = 2 + 2 * POPUP_PADDING;
 
 /// The one popup open. A new one replaces the old one; none waits underneath.
 pub enum Popup {
-    Intro,
+    Intro(Intro),
     Help,
     SongMenu(String),
     Qr(Picker),
@@ -44,7 +45,7 @@ impl Popup {
     /// nothing while it's open.
     pub fn action_for(&self, code: KeyCode) -> Option<Action> {
         match self {
-            Self::Intro => Some(intro::action_for(code)),
+            Self::Intro(_) => Some(intro::action_for(code)),
             Self::Help => help::action_for(code),
             Self::SongMenu(_) => song_menu::action_for(code),
             Self::Qr(_) => Some(qr::action_for(code)),
@@ -61,7 +62,7 @@ impl State {
 
     /// Closes the popup. Closing the introduction is remembered, so it doesn't open again.
     pub(crate) fn close_popup(&mut self) -> Vec<Command> {
-        let seen = matches!(self.popup, Some(Popup::Intro));
+        let seen = matches!(self.popup, Some(Popup::Intro(_)));
         self.popup = None;
         if seen { vec![Command::SaveSettings] } else { Vec::new() }
     }
@@ -69,7 +70,10 @@ impl State {
     /// The mouse while a popup is open: a click on one of its keys does what the key does.
     pub(crate) fn on_popup_mouse(&mut self, kind: MouseEventKind, at: Position, now: Instant) -> Vec<Command> {
         let key = self.hits.overlay_keys.iter().find(|(area, _)| area.contains(at)).map(|&(_, code)| code);
-        if matches!(self.popup, Some(Popup::Qr(_))) {
+        // Rows to tick: the QR picker's, and the introduction's until its last step.
+        if matches!(&self.popup, Some(Popup::Qr(_)))
+            || matches!(&self.popup, Some(Popup::Intro(intro)) if intro.step != Step::Keys)
+        {
             return self.on_picker_mouse(kind, at, key, now);
         }
         if !matches!(kind, MouseEventKind::Down(_)) {
@@ -78,7 +82,7 @@ impl State {
         match &self.popup {
             Some(Popup::Ffmpeg(_)) => key.map(|code| self.on_hint(code, now)).unwrap_or_default(),
             // A click anywhere closes it, as a key does; its `?` opens the help.
-            Some(Popup::Intro) => self.on_hint(key.unwrap_or(KeyCode::Esc), now),
+            Some(Popup::Intro(_)) => self.on_hint(key.unwrap_or(KeyCode::Esc), now),
             // A service does what it says; anywhere else closes the menu.
             Some(Popup::SongMenu(_)) => match key {
                 Some(code) => self.on_hint(code, now),
@@ -94,7 +98,7 @@ impl State {
 pub fn popup(ui: &mut Ui, state: &State) {
     let Some(popup) = &state.popup else { return };
     match popup {
-        Popup::Intro => intro::view(ui),
+        Popup::Intro(intro) => intro::view(ui, state, intro),
         Popup::Help => help::view(ui, state),
         Popup::SongMenu(title) => song_menu::view(ui, title),
         Popup::Qr(picker) => {
@@ -144,4 +148,18 @@ fn open(ui: &mut Ui, width: u16, height: u16, block: Block<'static>) -> Rect {
     let inner = block.inner(area);
     ui.frame.render_widget(block, area);
     inner
+}
+
+/// A row to tick, number `row`: the cursor's bar, the tick and `what` it is, cut to fit. A
+/// click ticks it.
+fn tick_row(ui: &mut Ui, area: Rect, row: usize, on: bool, cursor: bool, what: Line<'static>) {
+    let t = ui.t;
+    let bar = if cursor { "▌".fg(t.accent) } else { " ".into() };
+    let mut line = Line::from(vec![bar, " ".into(), if on { "✓ ".fg(t.accent).bold() } else { "· ".fg(t.dim) }]);
+    line.spans.extend(what.spans);
+    let style = if cursor { Style::new().bg(t.selection) } else { Style::new() };
+    // The last two columns are the scroll bar's, and room before it.
+    let line = truncate(line, usize::from(area.width.saturating_sub(2)));
+    ui.frame.render_widget(Paragraph::new(line).style(style), area);
+    ui.hits.picks.push((area, row));
 }

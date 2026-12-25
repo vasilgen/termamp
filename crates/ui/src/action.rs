@@ -34,6 +34,7 @@ pub enum Action {
     Share,
     TogglePick(usize),
     MovePicker(KeyCode),
+    IntroKey(KeyCode),
 
     // Search and browsing.
     StartSearch,

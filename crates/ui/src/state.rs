@@ -106,7 +106,8 @@ pub struct Hits {
     pub keys: Vec<(Rect, KeyCode)>,
     /// The same in the help or the ffmpeg popup, which take the clicks while open.
     pub overlay_keys: Vec<(Rect, KeyCode)>,
-    /// The QR picker's rows, and the place in the playlist of the station on each.
+    /// The rows to tick in the QR picker and the introduction, and the number of each: in
+    /// the QR picker, the station's place in the playlist.
     pub picks: Vec<(Rect, usize)>,
     /// Column titles, and the path to the columns scrolled out of view on the left: a
     /// click goes to that column (they're the back buttons).
@@ -275,6 +276,7 @@ impl State {
             Action::Share => self.share(),
             Action::TogglePick(row) => self.tick(row),
             Action::MovePicker(code) => self.on_picker_key(code),
+            Action::IntroKey(code) => return self.on_intro_key(code),
             Action::StartSearch => self.search.active = true,
             Action::CloseSearch => self.search.active = false,
             Action::FinishSearch(now) => {
@@ -433,6 +435,7 @@ impl State {
         self.index = Some(index);
         self.index_status = IndexStatus::Ready;
         self.refresh(); // the search too: it's done on the station list now
+        self.recommend(); // the introduction may be waiting for it
         self.search.drop_request();
         self.search.failed = false;
         if let Some(results) = self.search.results.as_mut().filter(|results| results.selected().is_none()) {

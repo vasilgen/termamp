@@ -208,25 +208,53 @@ impl Index {
         // 3. Other stations, not one broadcaster's channels: none of the same name or
         // from its website, and one per website.
         let name = station.station_name();
-        let mut websites: HashSet<String> = station.website().into_iter().collect();
-        let mut picked = Vec::new();
-        for (_, position) in found {
-            if picked.len() == limit {
-                break;
+        let others = found.into_iter().map(|(_, position)| position);
+        let others = others.filter(|&position| self.stations[position as usize].station_name() != name);
+        self.one_per_website(others, station.website(), limit)
+    }
+
+    /// The first `limit` of `positions`, one station per website, and none from `not_from`.
+    fn one_per_website(
+        &self,
+        positions: impl Iterator<Item = u32>,
+        not_from: Option<String>,
+        limit: usize,
+    ) -> Vec<StationRef> {
+        let mut websites: HashSet<String> = not_from.into_iter().collect();
+        // `insert` says false when the website is there already.
+        let new = |&position: &u32| self.stations[position as usize].website().is_none_or(|site| websites.insert(site));
+        self.pick(positions.filter(new).take(limit))
+    }
+
+    /// Stations to begin with, for someone who likes these `genres` (by name), and the
+    /// ones from their `country` if it's given: the best of each, in turn. With neither,
+    /// the most played. Only stations that play without ffmpeg, so they play right away.
+    pub fn recommend(&self, genres: &[&str], country: Option<&str>, limit: usize) -> Vec<StationRef> {
+        let mut lists: Vec<Vec<u32>> = Vec::new();
+        for (genre, members) in self.genres.list.iter().zip(&self.genre_members) {
+            if genres.contains(&genre.name.as_str()) {
+                // The most played, but one with sixty tags isn't about any of them: its
+                // plays count for as much as its tags are this genre's.
+                let mut members = members.clone();
+                members.sort_by_cached_key(|&position| {
+                    let station = &self.stations[position as usize];
+                    let tags: Vec<String> = station.tag_list().collect();
+                    let of_genre = tags.iter().filter(|tag| genre.tags.contains(tag)).count() as i64;
+                    std::cmp::Reverse(station.clickcount * 100 * of_genre / tags.len() as i64)
+                });
+                lists.push(members);
             }
-            let other = &self.stations[position as usize];
-            if other.station_name() == name {
-                continue;
-            }
-            // `insert` says false when the website is there already.
-            if let Some(website) = other.website()
-                && !websites.insert(website)
-            {
-                continue;
-            }
-            picked.push(Arc::clone(other));
         }
-        picked
+        lists.extend(country.and_then(|code| self.by_country.get(code)).cloned());
+        if lists.is_empty() {
+            lists.push((0..self.stations.len() as u32).collect());
+        }
+        let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
+        let in_turn = (0..longest).flat_map(|row| lists.iter().filter_map(move |list| list.get(row).copied()));
+        let mut seen = HashSet::new(); // a station can be in several of the lists
+        let ready = in_turn
+            .filter(|&position| seen.insert(position) && !self.stations[position as usize].likely_needs_ffmpeg());
+        self.one_per_website(ready, None, limit)
     }
 
     pub fn genres(&self) -> &Genres {
@@ -737,6 +765,40 @@ mod tests {
         let main = Arc::clone(index.find("a").unwrap());
         let similar: Vec<String> = index.similar(&main, 10, Streams::All).iter().map(|s| s.name.clone()).collect();
         assert_eq!(similar, ["Eclectic One", "Eclectic Two", "Eclectic Three"], "one per website, none of its own");
+    }
+
+    #[test]
+    fn recommends_the_best_of_each_genre_in_turn() {
+        let on = |uuid: &str, cc: &str, tags: &str, clicks: i64, homepage: &str| Station {
+            homepage: homepage.into(),
+            codec: "MP3".into(),
+            ..station(uuid, uuid, cc, tags, clicks)
+        };
+        let index = Index::build(
+            vec![
+                on("Everything", "DE", "jazz,rock,pop,dance,house,hits,club,disco,rap,trance", 900, ""),
+                on("Jazz One", "US", "jazz", 300, "https://jazz.example"),
+                on("Jazz One Lounge", "US", "jazz", 250, "https://www.jazz.example/lounge"),
+                on("Jazz Two", "FR", "jazz,smooth jazz", 200, ""),
+                on("Rock One", "GB", "rock", 100, ""),
+                on("Sofia", "BG", "news", 10, ""),
+                Station { hls: 1, ..on("Needs ffmpeg", "BG", "rock", 800, "") },
+            ],
+            Genres::builtin(),
+            0,
+        );
+        let picks = |genres: &[&str], country, limit| -> Vec<String> {
+            index.recommend(genres, country, limit).iter().map(|station| station.name.clone()).collect()
+        };
+        assert_eq!(
+            picks(&["Jazz", "Rock"], None, 4),
+            ["Jazz One", "Rock One", "Everything", "Jazz Two"],
+            "in turn; many tags count less; one per website; none that need ffmpeg"
+        );
+        assert_eq!(picks(&["Jazz"], Some("BG"), 2), ["Jazz One", "Sofia"], "and some from the country");
+        assert_eq!(picks(&["Rock"], Some("GB"), 9), ["Rock One", "Everything"], "each once");
+        assert_eq!(picks(&[], None, 2), ["Everything", "Jazz One"], "no wishes: the most played");
+        assert_eq!(picks(&["No such genre"], Some("XX"), 1), ["Everything"]);
     }
 
     #[test]

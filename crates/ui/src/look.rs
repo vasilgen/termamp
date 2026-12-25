@@ -6,6 +6,7 @@ use termamp_core::weather::Units;
 
 use crate::globe::MapStyle;
 use crate::popups::Popup;
+use crate::popups::intro::Intro;
 use crate::settings::Settings;
 use crate::state::{Command, State};
 use crate::theme::{Depth, Palette, Theme, default_index};
@@ -55,7 +56,9 @@ impl State {
         self.look = Look::new(settings, themes, depth);
         self.player.eq_style = settings.equalizer;
         self.lists.best_streams = settings.best_streams;
-        self.popup = (settings.intro.as_deref() != Some(self.build.as_str())).then_some(Popup::Intro);
+        // With nothing in the playlist yet, it asks what you like first.
+        let new = self.library.favorites.is_empty();
+        self.popup = (settings.intro.as_deref() != Some(self.build.as_str())).then(|| Popup::Intro(Intro::new(new)));
         if let Some(volume) = settings.volume {
             self.player.volume = volume.clamp(0.0, 1.0);
         }
@@ -71,7 +74,7 @@ impl State {
             map: self.look.map_style,
             units: self.look.units,
             still: self.look.still,
-            intro: (!matches!(self.popup, Some(Popup::Intro))).then(|| self.build.clone()),
+            intro: (!matches!(self.popup, Some(Popup::Intro(_)))).then(|| self.build.clone()),
         }
     }
 

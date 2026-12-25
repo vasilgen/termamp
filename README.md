@@ -20,7 +20,7 @@ Free and open source, under the MIT licence.
 - **The mouse for everything:** whatever can be clicked lights up under the pointer.
 - **Themes:** Classic (the default), Amber, Phosphor, Catppuccin, Gruvbox and Paper (light), or your own.
 - **Fits any window:** wide, narrow or short; smaller windows show fewer boxes, and a very short one (under 30 rows) just the player and your stations.
-- **A short introduction** on the first start (and after each update), with the few keys you need.
+- **A friendly start:** tick what you like, get up to five stations to begin your playlist with, and see the few keys you need (those again after each update).
 - **Plays nearly everything:** MP3 and AAC in pure Rust; AAC+, HLS, Opus and the rest through ffmpeg. If ffmpeg isn't installed, termamp downloads a checked copy the first time a station needs it.
 
 ## Install
