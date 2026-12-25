@@ -130,7 +130,7 @@ fn download_page(agent: &Agent, offset: usize) -> Result<Vec<Station>> {
         let reader = response.body_mut().with_config().limit(64 * 1024 * 1024).reader();
         let mut stations = Vec::new();
         for row in csv::Reader::from_reader(reader).deserialize::<CsvStation>() {
-            stations.push(Station::from(row?).slimmed());
+            stations.push(row?.into());
         }
         Ok(stations)
     })

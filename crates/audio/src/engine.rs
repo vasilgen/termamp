@@ -163,10 +163,6 @@ impl Engine {
         &self.tap
     }
 
-    pub fn is_active(&self) -> bool {
-        self.session.is_some()
-    }
-
     /// Stops whatever is playing and starts `station`.
     pub fn play(&mut self, station: &Station) {
         self.stop();

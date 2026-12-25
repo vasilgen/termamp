@@ -44,10 +44,6 @@ pub struct NativeDecoder {
     bytes_since_audio: Arc<AtomicU64>,
     /// symphonia's short codec name, e.g. `"mp3"` or `"aac"`.
     pub codec: &'static str,
-    /// Packets that failed to decode and were skipped.
-    pub decode_errors: u64,
-    /// How often the stream restarted with new headers (chained Ogg: once per song).
-    pub resets: u64,
 }
 
 impl NativeDecoder {
@@ -77,7 +73,7 @@ impl NativeDecoder {
             })?;
         let format = probed.format;
         let (track_id, decoder, codec) = open_track(format.as_ref())?;
-        Ok(Self { format, decoder, track_id, bytes_since_audio, codec, decode_errors: 0, resets: 0 })
+        Ok(Self { format, decoder, track_id, bytes_since_audio, codec })
     }
 
     /// Decodes the next chunk of audio: interleaved samples (left, right, left, right…
@@ -91,10 +87,7 @@ impl NativeDecoder {
             let decoded = match self.decoder.decode(&packet) {
                 Ok(decoded) => decoded,
                 // One damaged packet: skip it, the next one is likely fine.
-                Err(Error::DecodeError(_)) => {
-                    self.decode_errors += 1;
-                    continue;
-                }
+                Err(Error::DecodeError(_)) => continue,
                 Err(error) => return Err(anyhow!(error).context("could not decode the stream")),
             };
             if decoded.frames() == 0 {
@@ -117,7 +110,6 @@ impl NativeDecoder {
                 Ok(packet) => return Ok(Some(packet)),
                 Err(Error::ResetRequired) => {
                     (self.track_id, self.decoder, self.codec) = open_track(self.format.as_ref())?;
-                    self.resets += 1;
                 }
                 Err(Error::IoError(error)) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
                 Err(error) => return Err(anyhow!(error).context("could not read the stream")),

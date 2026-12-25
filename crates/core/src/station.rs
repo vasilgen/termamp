@@ -15,7 +15,6 @@ pub struct Station {
     /// The URL after radio-browser followed playlists and redirects. Prefer this one.
     pub url_resolved: String,
     pub homepage: String,
-    pub favicon: String,
     /// Comma-separated genre tags, e.g. `"jazz,smooth jazz"`.
     pub tags: String,
     pub country: String,
@@ -30,7 +29,6 @@ pub struct Station {
     pub bitrate: u32,
     /// `1` when the stream is HLS (an .m3u8 playlist of short segments).
     pub hls: u8,
-    pub votes: i64,
     pub clickcount: i64,
     pub geo_lat: Option<f64>,
     pub geo_long: Option<f64>,
@@ -161,15 +159,6 @@ impl Station {
         }
         name
     }
-
-    /// Drops what the app never shows, to keep the saved station list small.
-    pub fn slimmed(mut self) -> Self {
-        self.favicon = String::new();
-        if !self.url_resolved.is_empty() {
-            self.url = String::new();
-        }
-        self
-    }
 }
 
 /// [`Station::quality`] of lossless streams: above any bitrate.
@@ -254,7 +243,6 @@ pub struct CsvStation {
     codec: String,
     bitrate: String,
     hls: String,
-    votes: String,
     clickcount: String,
     geo_lat: String,
     geo_long: String,
@@ -268,10 +256,10 @@ impl From<CsvStation> for Station {
         Self {
             stationuuid: row.stationuuid,
             name: row.name,
-            url: row.url,
+            // Only the address the app connects to, to keep the saved station list small.
+            url: if row.url_resolved.is_empty() { row.url } else { String::new() },
             url_resolved: row.url_resolved,
             homepage: row.homepage,
-            favicon: String::new(),
             tags: row.tags,
             country: row.country,
             countrycode: row.countrycode,
@@ -280,7 +268,6 @@ impl From<CsvStation> for Station {
             codec: row.codec,
             bitrate: number(&row.bitrate),
             hls: number(&row.hls),
-            votes: number(&row.votes),
             clickcount: number(&row.clickcount),
             geo_lat: row.geo_lat.trim().parse().ok(),
             geo_long: row.geo_long.trim().parse().ok(),

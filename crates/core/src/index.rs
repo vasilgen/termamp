@@ -229,18 +229,6 @@ impl Index {
         picked
     }
 
-    pub fn len(&self) -> usize {
-        self.stations.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.stations.is_empty()
-    }
-
-    pub fn stations(&self) -> &[StationRef] {
-        &self.stations
-    }
-
     pub fn genres(&self) -> &Genres {
         &self.genres
     }
@@ -648,7 +636,7 @@ mod tests {
     #[test]
     fn sorts_by_popularity_and_drops_duplicates() {
         let index = index();
-        assert_eq!(names(index.stations()), ["Berlin Jazz Radio", "Kamakura Wave", "Tokyo Jazz", "Nowhere FM"]);
+        assert_eq!(names(&index.stations), ["Berlin Jazz Radio", "Kamakura Wave", "Tokyo Jazz", "Nowhere FM"]);
     }
 
     #[test]
