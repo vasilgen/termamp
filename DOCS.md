@@ -262,4 +262,4 @@ Tests live at the bottom of the file they test, in a `#[cfg(test)] mod tests` bl
 - **Change how a station plays:** `crates/audio/src/engine.rs`.
 - **Change what's in a list:** `crates/ui/src/lists/browse.rs`, and the station list in `crates/core/src/index.rs`.
 
-A few rules keep the code small. Run `scripts/loc.sh` before and after a change: each crate has a line budget. Prefer deleting code to adding it. Don't add a layer, trait or dependency without a real need.
+A few rules keep the code small. Run `scripts/loc.sh` before and after a change: each crate has a line budget, a little over what it needs today, and going over one fails the run on GitHub. Prefer deleting code to adding it. Don't add a layer, trait or dependency without a real need.

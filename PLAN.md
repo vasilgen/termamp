@@ -88,7 +88,7 @@ After the polish, before the installs: the whole code read again, to make it bet
   - **Fixed on the way:** a search longer than its box shows its end as you type.
   - **Left out:** `tui-input` (it adds a cursor to move, not less code), `textwrap` (a package for one function of 15 lines; ratatui's own count is marked unstable, which could break `cargo install`), `tui-qrcode` and `qrcode`'s own drawing (about as long as ours), `ansi_colours` (its licence, LGPL), `supports-color` (it knows fewer terminals), the `icy-metadata` crate (it loses accented titles from older stations, and holds the sound back on slow streams).
   - **Kept:** searching online until the first download is done, as it's all a new user has to play.
-- [ ] **The budgets:** the line counts nearer their budgets: `ui` 5,948 of 2,500 (the effects are 288 of them); `core` and `audio` a little over, or the budgets set to what's right.
+- [x] **The budgets:** set to what's right, a little over what each crate needs after the review: `core` 1,250 (now 1,211), `audio` 1,100 (1,044), `app` 700 (645), `ui` 6,100 (5,948). The old ones were goals, over from the first day (`ui` had 4,542 lines of its 2,500 then): reaching them would mean taking features out. A crate over its budget now fails the run on GitHub; the warning it should have shown never came. The desktop app gets a budget of its own.
 - [x] **Tools:** `cargo machete` found two unused crates, now gone. `cargo deny` found an old `serde` and `serde_json` (updated), and licences that all fit MIT; it runs on GitHub on every push (`deny.toml`). `cargo bloat` found no one big part, but 2 MB of debugging names: the download has its own build (`--profile dist`), 7.0 MB, not 9.9. From clippy's stricter lints, five stay on, with one of Rust's, and `unsafe` code is forbidden; the rest are off, as they'd add code without making it better.
 
 ### 5. Open source
@@ -139,7 +139,7 @@ Nothing paid: no Apple Developer Program, no bought Windows certificate.
 | Server       | None (`ssh termamp.com` dropped) |
 | Privacy      | No telemetry, no accounts, no ads. Users counted from outside the app: downloads, and a cookieless counter on the site |
 | Out of scope | Song ripping, charging for the stations, relaying streams, phone apps, a web app |
-| Budgets      | Line budgets as a soft guard; the release program under 15 MB |
+| Budgets      | A line budget for each crate, in `scripts/loc.sh`: going over means taking something out, or raising it on purpose; the release program under 15 MB |
 
 ## Open questions
 

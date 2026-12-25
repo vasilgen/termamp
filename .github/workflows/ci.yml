@@ -46,11 +46,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      # The counts go in the run's summary. Report only for now: some crates are still
-      # over their budget, which shows as a warning. Once all are under, drop the
-      # warning so that going over fails the run.
+      # The counts go in the run's summary, indented so they show as code. A crate over
+      # its budget fails the run: `shell: bash` also stops when the first of the piped
+      # commands fails, not only the last.
       - name: Count the lines
-        run: |
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          scripts/loc.sh | tee -a "$GITHUB_STEP_SUMMARY" || echo "::warning title=Over budget::Some crates are over their line budget: see the run's summary."
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+        run: scripts/loc.sh | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
