@@ -233,149 +233,98 @@ impl State {
 
     /// Does what a key or click asked for, and returns work for `App` to carry out.
     pub fn update(&mut self, action: Action) -> Vec<Command> {
+        let local = self.index.is_some();
         match action {
-            Action::PlayPause => self.toggle(),
-            Action::PlaySelected => {
-                if self.selected_song().is_some() {
-                    self.open_song_menu()
-                } else {
-                    match self.selected_station().cloned() {
-                        Some(station) => self.play(station),
-                        None => {
-                            self.go_right();
-                            Vec::new()
-                        }
-                    }
-                }
-            }
-            Action::Play(station) => self.play(station),
-            Action::PlayFavorite(number) => self.play_favorite(number),
-            Action::Next => self.step(1),
-            Action::Previous => self.step(-1),
-            Action::ChangeVolume(by) => self.player.change_volume(by),
+            Action::PlayPause => return self.toggle(),
+            Action::PlaySelected if self.selected_song().is_some() => return self.open_song_menu(),
+            Action::PlaySelected => match self.selected_station().cloned() {
+                Some(station) => return self.play(station),
+                None => self.go_right(),
+            },
+            Action::Play(station) => return self.play(station),
+            Action::PlayFavorite(number) => return self.play_favorite(number),
+            Action::Next => return self.step(1),
+            Action::Previous => return self.step(-1),
+            Action::ChangeVolume(by) => return self.player.change_volume(by),
             Action::ToggleFavorite => match self.target_station() {
-                Some(station) => self.toggle_favorite(station),
-                None => {
-                    self.say("Select a station first, then press f.".into());
-                    Vec::new()
-                }
+                Some(station) => return self.toggle_favorite(station),
+                None => self.say("Select a station first, then press f.".into()),
             },
             Action::ToggleFavoritePlaying => {
-                let station = self.player.station().cloned();
-                station.map(|station| self.toggle_favorite(station)).unwrap_or_default()
+                if let Some(station) = self.player.station().cloned() {
+                    return self.toggle_favorite(station);
+                }
             }
-            Action::ToggleFavoriteOn(station) => self.toggle_favorite(station),
+            Action::ToggleFavoriteOn(station) => return self.toggle_favorite(station),
             // `L`: the song under the cursor (in Liked songs or the songs played), or
             // else the one playing.
             Action::Like => {
                 let song = self.selected_song().cloned().or_else(|| self.song_on_air());
-                self.toggle_like(song)
+                return self.toggle_like(song);
             }
             // The heart beside the song playing: that song, wherever the cursor is.
             Action::LikePlaying => {
                 let song = self.song_on_air();
-                self.toggle_like(song)
+                return self.toggle_like(song);
             }
-            Action::Undo => self.undo_remove(),
-            Action::MoveFavorite(by) => self.move_favorite(by),
-            Action::OpenSongMenu => self.open_song_menu(),
-            Action::OpenPlayingSong => self.open_playing_song(),
-            Action::LookupSong(service) => self.lookup_song(service),
-            Action::Share => {
-                self.share();
-                Vec::new()
-            }
-            Action::TogglePick(row) => {
-                self.tick(row);
-                Vec::new()
-            }
-            Action::MovePicker(code) => {
-                self.on_picker_key(code);
-                Vec::new()
-            }
-            Action::StartSearch => {
-                self.search.active = true;
-                Vec::new()
-            }
-            Action::CloseSearch => {
-                self.search.active = false;
-                Vec::new()
-            }
+            Action::Undo => return self.undo_remove(),
+            Action::MoveFavorite(by) => return self.move_favorite(by),
+            Action::OpenSongMenu => return self.open_song_menu(),
+            Action::OpenPlayingSong => return self.open_playing_song(),
+            Action::LookupSong(service) => return self.lookup_song(service),
+            Action::Share => self.share(),
+            Action::TogglePick(row) => self.tick(row),
+            Action::MovePicker(code) => self.on_picker_key(code),
+            Action::StartSearch => self.search.active = true,
+            Action::CloseSearch => self.search.active = false,
             Action::FinishSearch(now) => {
                 self.search.active = false;
                 if self.search.due.is_some() {
                     self.search.due = Some(now); // search now instead of waiting
                     return self.on_tick(now);
                 }
-                Vec::new()
             }
             Action::DeleteSearchChar(now) => {
                 self.search.text.pop();
-                self.search.changed(now, self.index.is_some());
-                Vec::new()
+                self.search.changed(now, local);
             }
             Action::TypeSearch { ch, at } => {
                 self.search.text.push(ch);
-                self.search.changed(at, self.index.is_some());
-                Vec::new()
+                self.search.changed(at, local);
             }
             Action::ClearSearch(now) => {
                 self.search.text.clear();
-                self.search.changed(now, self.index.is_some());
-                Vec::new()
+                self.search.changed(now, local);
             }
             Action::SearchTag(number) => {
-                let tag = self.player.station().and_then(|station| station.tag_list().nth(number));
-                tag.map(|tag| self.search_tag(&tag)).unwrap_or_default()
+                if let Some(tag) = self.player.station().and_then(|station| station.tag_list().nth(number)) {
+                    return self.search_tag(&tag);
+                }
             }
-            Action::CycleSort => {
-                self.cycle_sort();
-                Vec::new()
-            }
-            Action::ToggleBestStreams => self.toggle_best_streams(),
-            Action::ToggleLikedOnly => {
-                self.toggle_liked_only();
-                Vec::new()
-            }
+            Action::CycleSort => self.cycle_sort(),
+            Action::ToggleBestStreams => return self.toggle_best_streams(),
+            Action::ToggleLikedOnly => self.toggle_liked_only(),
             Action::Focus(pane) => {
                 self.search.active = false;
                 self.focus_pane(pane);
-                Vec::new()
             }
-            Action::CyclePane(by) => {
-                self.cycle_pane(by);
-                Vec::new()
-            }
-            Action::LeaveBox => {
-                self.lists.box_focus = None;
-                Vec::new()
-            }
-            Action::GoRight => {
-                self.go_right();
-                Vec::new()
-            }
-            Action::GoLeft => {
-                self.go_left();
-                Vec::new()
-            }
-            Action::MoveCursor(code) => {
-                self.move_cursor(code);
-                Vec::new()
-            }
-            Action::Jump(source) => {
-                self.jump(source);
-                Vec::new()
-            }
-            Action::CycleEqualizer => self.cycle_equalizer(),
-            Action::CycleTheme => self.cycle_theme(),
-            Action::ToggleGlobe => self.toggle_globe(),
-            Action::ToggleUnits => self.toggle_units(),
-            Action::ToggleMotion => self.toggle_motion(),
-            Action::OpenHelp => self.open_help(),
-            Action::ClosePopup => self.close_popup(),
-            Action::RetryFfmpeg => self.player.get_ffmpeg(),
-            Action::Quit => self.quit(),
+            Action::CyclePane(by) => self.cycle_pane(by),
+            Action::LeaveBox => self.lists.box_focus = None,
+            Action::GoRight => self.go_right(),
+            Action::GoLeft => self.go_left(),
+            Action::MoveCursor(code) => self.move_cursor(code),
+            Action::Jump(source) => self.jump(source),
+            Action::CycleEqualizer => return self.cycle_equalizer(),
+            Action::CycleTheme => return self.cycle_theme(),
+            Action::ToggleGlobe => return self.toggle_globe(),
+            Action::ToggleUnits => return self.toggle_units(),
+            Action::ToggleMotion => return self.toggle_motion(),
+            Action::OpenHelp => return self.open_help(),
+            Action::ClosePopup => return self.close_popup(),
+            Action::RetryFfmpeg => return self.player.get_ffmpeg(),
+            Action::Quit => return self.quit(),
         }
+        Vec::new()
     }
 
     /// What drawing noted: the lists keep how far they scrolled, the player how many

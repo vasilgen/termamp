@@ -216,51 +216,40 @@ impl App {
     /// Carries out commands. Returns true when it's time to quit.
     fn execute(&mut self, commands: Vec<Command>) -> bool {
         for command in commands {
-            let library = &self.state.library;
-            let saved = match command {
+            let (library, paths) = (&self.state.library, &self.paths);
+            match command {
                 Command::Play(station) => {
                     self.engine.play(&station);
                     // radio-browser asks apps to report plays; it drives the popularity list.
                     self.jobs.run(Job::CountClick(station.stationuuid.clone()));
-                    Ok(())
                 }
-                Command::Stop => {
-                    self.engine.stop();
-                    Ok(())
+                Command::Stop => self.engine.stop(),
+                Command::SetVolume(volume) => self.engine.set_volume(volume),
+                Command::SetFfmpeg(path) => self.engine.set_ffmpeg(Some(path)),
+                Command::Run(job) => self.jobs.run(job),
+                Command::SaveFavorites => {
+                    self.saved("the playlist", files::save_stations(&paths.favorites, &library.favorites));
                 }
-                Command::SetVolume(volume) => {
-                    self.engine.set_volume(volume);
-                    Ok(())
+                Command::SaveRecent => {
+                    self.saved("the recently played list", files::save_stations(&paths.recent, &library.recent));
                 }
-                Command::SetFfmpeg(path) => {
-                    self.engine.set_ffmpeg(Some(path));
-                    Ok(())
+                Command::SaveLiked => self.saved("your liked songs", files::save_json(&paths.liked, &library.liked)),
+                Command::SavePlayed => self.saved("the songs played", files::save_json(&paths.played, &library.played)),
+                Command::SaveSettings => {
+                    self.saved("settings", files::save_json(&paths.settings, &self.state.settings()));
                 }
-                Command::Run(job) => {
-                    self.jobs.run(job);
-                    Ok(())
-                }
-                Command::SaveFavorites => files::save_stations(&self.paths.favorites, &library.favorites)
-                    .map_err(|error| format!("Couldn't save the playlist: {error:#}")),
-                Command::SaveRecent => files::save_stations(&self.paths.recent, &library.recent)
-                    .map_err(|error| format!("Couldn't save the recently played list: {error:#}")),
-                Command::SaveLiked => files::save_json(&self.paths.liked, &library.liked)
-                    .map_err(|error| format!("Couldn't save your liked songs: {error:#}")),
-                Command::SavePlayed => files::save_json(&self.paths.played, &library.played)
-                    .map_err(|error| format!("Couldn't save the songs played: {error:#}")),
-                Command::SaveSettings => files::save_json(&self.paths.settings, &self.state.settings())
-                    .map_err(|error| format!("Couldn't save settings: {error:#}")),
-                Command::SaveTowns => {
-                    let _ = files::save_towns(&self.paths.towns, &self.state.places.towns); // only a cache
-                    Ok(())
-                }
+                Command::SaveTowns => _ = files::save_towns(&paths.towns, &self.state.places.towns), // only a cache
                 Command::Quit => return true,
-            };
-            if let Err(problem) = saved {
-                self.state.say(problem);
             }
         }
         false
+    }
+
+    /// Says so when `what` couldn't be saved.
+    fn saved(&mut self, what: &str, result: Result<()>) {
+        if let Err(error) = result {
+            self.state.say(format!("Couldn't save {what}: {error:#}"));
+        }
     }
 }
 
