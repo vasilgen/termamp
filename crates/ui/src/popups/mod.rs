@@ -13,14 +13,13 @@ pub(crate) mod song_menu;
 use std::time::Instant;
 
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
-use ratatui::layout::{Constraint, Layout, Position, Rect};
+use ratatui::layout::{Constraint, Layout, Margin, Position, Rect};
 use ratatui::style::{Style, Stylize};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph, Wrap};
-use unicode_width::UnicodeWidthStr;
 
 use crate::action::Action;
-use crate::shared::{Ui, clickable, key_hints};
+use crate::shared::{Ui, clickable, key_hints, wrapped_rows};
 use crate::state::{Command, State};
 use crate::theme::Theme;
 use ffmpeg::FfmpegPopup;
@@ -129,41 +128,20 @@ fn text_popup(ui: &mut Ui, title: &str, lines: Vec<Line>, keys: &[(&str, &str)])
     let width = (longest + POPUP_EDGES).max(40).min(screen.width.saturating_sub(2));
     let inner_width = usize::from(width.saturating_sub(POPUP_EDGES)).max(1);
     let text_height = lines.iter().map(|line| wrapped_rows(line, inner_width)).sum::<usize>() as u16;
-    let area = centered(screen, width, text_height + 1 + 2);
-    let inner = open(ui, area, popup_block(title, t));
+    let inner = open(ui, width, text_height + 1 + 2, popup_block(title, t));
     let [text, keys_row] = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).areas(inner);
     ui.frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), text);
     ui.text(keys_row, hints);
     clickable(&mut ui.hits.overlay_keys, keys_row, spots);
 }
 
-/// Clears `area` and draws the popup's frame there. Returns the room inside it.
-fn open(ui: &mut Ui, area: Rect, block: Block<'static>) -> Rect {
+/// Clears room for a popup, `width` by `height` in the middle of the screen, a column clear
+/// of its sides, and draws its frame there. Returns the room inside it.
+fn open(ui: &mut Ui, width: u16, height: u16, block: Block<'static>) -> Rect {
+    let screen = ui.frame.area().inner(Margin::new(1, 0));
+    let area = screen.centered(Constraint::Length(width), Constraint::Length(height));
     ui.frame.render_widget(Clear, area);
     let inner = block.inner(area);
     ui.frame.render_widget(block, area);
     inner
-}
-
-/// The rows `line` takes, wrapped at spaces to `width` columns.
-fn wrapped_rows(line: &Line, width: usize) -> usize {
-    let text: String = line.spans.iter().map(|span| span.content.as_ref()).collect();
-    let (mut rows, mut used) = (1, 0);
-    for word in text.split(' ') {
-        let word = word.width();
-        if used > 0 && used + 1 + word > width {
-            rows += 1 + word.saturating_sub(1) / width;
-            used = word % width;
-        } else {
-            used += word + usize::from(used > 0);
-        }
-    }
-    rows
-}
-
-/// `width` by `height` in the middle of `area`, a column clear of its sides.
-fn centered(area: Rect, width: u16, height: u16) -> Rect {
-    let width = width.min(area.width.saturating_sub(2));
-    let height = height.min(area.height);
-    Rect { x: area.x + (area.width - width) / 2, y: area.y + (area.height - height) / 2, width, height }
 }

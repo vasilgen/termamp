@@ -17,6 +17,7 @@ toml.workspace = true
 jiff.workspace = true
 ratatui.workspace = true
 unicode-width.workspace = true
+unicode-truncate.workspace = true
 qrcode.workspace = true
 ratatui-image.workspace = true
 image.workspace = true

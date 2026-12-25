@@ -7,6 +7,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use termamp_audio::download;
 use termamp_core::Station;
 use termamp_core::api::{self, Query};
@@ -209,48 +210,18 @@ pub fn song_query(title: &str) -> String {
     title.split_whitespace().filter(|word| !matches!(*word, "-" | "–" | "—" | "|")).collect::<Vec<_>>().join(" ")
 }
 
+/// What's safe in a link as it is; the rest is written as `%XX` bytes.
+const UNSAFE: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'_').remove(b'.').remove(b'~');
+
 /// Looks a song up: Spotify in its app if it's installed (it handles `spotify:` links),
 /// the rest on the web.
 fn open_song(service: Service, query: &str) {
-    let query = percent_encode(query);
-    if service == Service::Spotify && open_link(&format!("spotify:search:{query}")) {
+    let query = utf8_percent_encode(query, UNSAFE);
+    if service == Service::Spotify && open::that(format!("spotify:search:{query}")).is_ok() {
         return;
     }
     let (_, _, link) = service.about();
-    open_link(&format!("{link}{query}"));
-}
-
-/// Opens a link with whatever the system opens it with. False if nothing could.
-fn open_link(link: &str) -> bool {
-    use std::process::{Command, Stdio};
-    #[cfg(target_os = "macos")]
-    let mut command = Command::new("open");
-    #[cfg(target_os = "windows")]
-    let mut command = {
-        let mut command = Command::new("cmd");
-        command.args(["/C", "start", ""]);
-        command
-    };
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let mut command = Command::new("xdg-open");
-    command
-        .arg(link)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
-}
-
-/// `"Daft Punk"` → `"Daft%20Punk"`: everything but letters, digits and `-_.~` as
-/// `%XX` bytes, so it's safe in a link.
-fn percent_encode(text: &str) -> String {
-    text.bytes()
-        .map(|byte| match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => char::from(byte).to_string(),
-            _ => format!("%{byte:02X}"),
-        })
-        .collect()
+    let _ = open::that(format!("{link}{query}"));
 }
 
 #[cfg(test)]
@@ -259,9 +230,9 @@ mod tests {
 
     #[test]
     fn makes_text_safe_in_links() {
-        assert_eq!(percent_encode("Daft Punk One More Time"), "Daft%20Punk%20One%20More%20Time");
-        assert_eq!(percent_encode("Björk & Jóga?"), "Bj%C3%B6rk%20%26%20J%C3%B3ga%3F");
-        assert_eq!(percent_encode("a-b_c.d~e"), "a-b_c.d~e");
+        let encoded = |text| utf8_percent_encode(text, UNSAFE).to_string();
+        assert_eq!(encoded("Björk & Jóga?"), "Bj%C3%B6rk%20%26%20J%C3%B3ga%3F");
+        assert_eq!(encoded("a-b_c.d~e"), "a-b_c.d~e");
     }
 
     #[test]

@@ -9,7 +9,7 @@ use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 
-use super::{POPUP_EDGES, Popup, centered, open, popup_block};
+use super::{POPUP_EDGES, Popup, open, popup_block};
 use crate::action::Action;
 use crate::lists::browse::Source;
 use crate::player::state::Ffmpeg;
@@ -140,15 +140,13 @@ pub fn view(ui: &mut Ui, state: &State) {
         lines.extend(right);
         lines.push(blank());
         lines.extend(footer.into_iter().map(|line| (line, "")));
-        let area = centered(screen, column_width + POPUP_EDGES, lines.len() as u16 + 2);
-        let inner = open(ui, area, popup_block("termamp · keys", t));
+        let inner = open(ui, column_width + POPUP_EDGES, lines.len() as u16 + 2, popup_block("termamp · keys", t));
         column(ui, inner, lines);
         return;
     }
     let left: Vec<HelpLine> = left.into_iter().chain(mouse).collect();
     let height = left.len().max(right.len()) as u16 + 1 + footer.len() as u16 + 2;
-    let area = centered(screen, column_width * 2 + POPUP_EDGES, height);
-    let inner = open(ui, area, popup_block("termamp · keys", t));
+    let inner = open(ui, column_width * 2 + POPUP_EDGES, height, popup_block("termamp · keys", t));
     let [columns, _, footer_area] =
         Layout::vertical([Constraint::Fill(1), Constraint::Length(1), Constraint::Length(footer.len() as u16)])
             .areas(inner);

@@ -32,6 +32,9 @@ When it starts, termamp loads a copy of the whole station list that it saved bef
 | [qrcode](https://github.com/kennytm/qrcode-rust) | The QR code that takes stations to your phone (`c`), drawn as text. |
 | [ratatui-image](https://github.com/ratatui/ratatui-image), with [image](https://github.com/image-rs/image) | Pictures in the terminal, for the globe and the station's name in pixels: it asks the terminal what it can show, and sends a picture its way (kitty's, iTerm2's or sixel). `image` holds the pixels. |
 | [dirs](https://github.com/dirs-dev/dirs-rs) | Where each system keeps app data and caches. |
+| [open](https://github.com/Byron/open-rs), with percent-encoding | Opening a song's search in your browser, and writing its title so it's safe in a link. |
+| base64 | The stations' IDs in the QR code's link. |
+| unicode-width, unicode-truncate | How many columns a text takes (`日` takes two), and cutting it to fit. |
 | anyhow | Errors with a readable message. |
 
 Anything slow (a download, a web request, playing a stream) runs on a thread of its own and sends its answer back through a channel.

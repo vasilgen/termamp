@@ -20,6 +20,9 @@ csv = "1.4.0"
 toml = "1.2.3"
 nucleo-matcher = "0.3.1"
 dirs = "7.0.0"
+base64 = "0.23.1"
+percent-encoding = "2.3.2"
+open = "5.4.5"
 # The equalizer's FFT.
 rustfft = "6.4.1"
 # Your local time and time zone.
@@ -31,6 +34,7 @@ ureq = { version = "3.5.2", features = ["json", "platform-verifier"] }
 rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
 ratatui = "0.30.2"
 unicode-width = "0.2.3"
+unicode-truncate = "2.0.1"
 # Pixels where the terminal shows images (kitty, Ghostty, WezTerm, iTerm2, sixel), half
 # blocks elsewhere: the globe. image for its pixel buffer, and PNG, which iTerm2 is sent.
 ratatui-image = { version = "12.0.0", default-features = false, features = ["crossterm"] }

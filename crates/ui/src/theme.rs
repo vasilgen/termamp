@@ -20,10 +20,8 @@ impl TryFrom<String> for Rgb {
     type Error = anyhow::Error;
 
     fn try_from(text: String) -> Result<Self> {
-        let hex = text.trim().trim_start_matches('#');
-        let channel = |i: usize| u8::from_str_radix(hex.get(i..i + 2).unwrap_or("x"), 16);
-        match (hex.len(), channel(0), channel(2), channel(4)) {
-            (6, Ok(r), Ok(g), Ok(b)) => Ok(Self(r, g, b)),
+        match format!("#{}", text.trim().trim_start_matches('#')).parse() {
+            Ok(Color::Rgb(r, g, b)) => Ok(Self(r, g, b)),
             _ => bail!("{text:?} isn't a colour like \"#39ff78\""),
         }
     }

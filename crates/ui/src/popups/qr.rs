@@ -15,7 +15,7 @@ use termamp_core::index::StationRef;
 use termamp_core::station::Station;
 use unicode_width::UnicodeWidthStr;
 
-use super::{POPUP_EDGES, POPUP_PADDING, Popup, centered, open, popup_block};
+use super::{POPUP_EDGES, POPUP_PADDING, Popup, open, popup_block};
 use crate::action::Action;
 use crate::shared::{Ui, clickable, draw_scroll_thumb, key_hints, truncate, window};
 use crate::state::{Command, PAGE, State};
@@ -159,9 +159,8 @@ pub fn view(ui: &mut Ui, picker: &Picker, playlist: &[StationRef], message: Opti
     } else {
         (size.max(list_width), code_rows + 1 + list_height)
     };
-    let area = centered(screen, width + POPUP_EDGES, QR_TOP + body + QR_FOOT + 2);
     let block = popup_block("Listen on your phone", t).padding(Padding::new(POPUP_PADDING, POPUP_PADDING, QR_TOP, 0));
-    let inner = open(ui, area, block);
+    let inner = open(ui, width + POPUP_EDGES, QR_TOP + body + QR_FOOT + 2, block);
     let [body, _, note_row, link_row, keys_row] = Layout::vertical([
         Constraint::Fill(1),
         Constraint::Length(1),

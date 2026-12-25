@@ -8,8 +8,10 @@ use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Style, Stylize};
+use ratatui::symbols::border;
 use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{Block, Padding, Paragraph, TableState};
+use ratatui::widgets::{Block, Padding, Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState, TableState};
+use unicode_truncate::UnicodeTruncateStr;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::action::Action;
@@ -70,34 +72,35 @@ pub fn panel_padding(width: u16) -> u16 {
 }
 
 /// Cuts a line to `width` columns, ending in "…" if anything was cut.
-pub fn truncate(line: Line<'static>, width: usize) -> Line<'static> {
+pub fn truncate(mut line: Line<'static>, width: usize) -> Line<'static> {
     if line.width() <= width {
         return line;
     }
-    let budget = width.saturating_sub(1);
-    let mut used = 0;
-    let mut spans = Vec::new();
-    for span in line.spans {
-        let span_width = span.width();
-        if used + span_width <= budget {
-            used += span_width;
-            spans.push(span);
-            continue;
-        }
-        let mut text = String::new();
-        for ch in span.content.chars() {
-            let ch_width = ch.width().unwrap_or(0);
-            if used + ch_width > budget {
-                break;
-            }
-            used += ch_width;
-            text.push(ch);
-        }
-        spans.push(Span::styled(text, span.style));
-        spans.push(Span::styled("…", span.style));
-        break;
+    let (mut room, mut last) = (width.saturating_sub(1), 0);
+    while line.spans[last].width() <= room {
+        room -= line.spans[last].width();
+        last += 1; // the line is wider than the room, so there's a span that doesn't fit
     }
-    Line::from(spans)
+    line.spans.truncate(last + 1);
+    let text = line.spans[last].content.unicode_truncate(room).0;
+    line.spans[last].content = format!("{text}…").into();
+    line
+}
+
+/// The rows `line` takes, wrapped at spaces to `width` columns.
+pub fn wrapped_rows(line: &Line, width: usize) -> usize {
+    let text: String = line.spans.iter().map(|span| span.content.as_ref()).collect();
+    let (mut rows, mut used) = (1, 0);
+    for word in text.split(' ') {
+        let word = word.width();
+        if used > 0 && used + 1 + word > width {
+            rows += 1 + word.saturating_sub(1) / width;
+            used = word % width;
+        } else {
+            used += word + usize::from(used > 0);
+        }
+    }
+    rows
 }
 
 /// The part of `text` to show in `width` columns: all of it if it fits, otherwise a
@@ -146,19 +149,10 @@ pub fn framed(focused: bool, t: &Theme) -> Block<'static> {
 }
 
 /// A box's frame: only a line on its left, along what's in it; the rest left blank.
-pub const LEFT_ONLY: ratatui::symbols::border::Set = ratatui::symbols::border::Set {
-    top_left: " ",
-    top_right: " ",
-    bottom_left: " ",
-    bottom_right: " ",
-    vertical_left: "│",
-    vertical_right: " ",
-    horizontal_top: " ",
-    horizontal_bottom: " ",
-};
+pub const LEFT_ONLY: border::Set = border::Set { vertical_left: "│", ..border::EMPTY };
 
 /// The same for a box with a title: its top corner curves into the title.
-pub const LEFT_TITLED: ratatui::symbols::border::Set = ratatui::symbols::border::Set { top_left: "╭", ..LEFT_ONLY };
+pub const LEFT_TITLED: border::Set = border::Set { top_left: "╭", ..LEFT_ONLY };
 
 /// Room inside a box, left and right: `side` columns on the right, one less on the
 /// left, after its line.
@@ -290,23 +284,21 @@ pub fn window(table: &mut TableState, len: usize, height: usize) -> Range<usize>
 }
 
 /// A scroll thumb on the column's right border, beside the rows (`area`), for lists
-/// longer than the column.
+/// longer than the column. Half a cell wide, from the frame's line inwards: the focus
+/// colour in the box you're in; in the others, a shade brighter than their faint frame, so
+/// it shows but stays quiet.
 pub fn draw_scroll_thumb(frame: &mut Frame, area: Rect, offset: usize, len: usize, focused: bool, t: &Theme) {
     let height = usize::from(area.height);
-    if len <= height || height == 0 {
+    if len <= height {
         return;
     }
-    let thumb = (height * height / len).max(1);
-    let start = offset * (height - thumb) / (len - height);
-    let x = area.right() - 1;
-    // On the box's right edge, half a cell wide, from the frame's line inwards: the focus
-    // colour in the box you're in; in the others, a shade brighter than their faint frame,
-    // so it shows but stays quiet.
-    let (symbol, color) = ("▌", if focused { t.border_focus } else { t.scroll });
-    for y in start..start + thumb {
-        let position = (x, area.y + y as u16);
-        if let Some(cell) = frame.buffer_mut().cell_mut(position) {
-            cell.set_symbol(symbol).set_fg(color);
-        }
-    }
+    let bar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+        .begin_symbol(None)
+        .end_symbol(None)
+        .track_symbol(None)
+        .thumb_symbol("▌")
+        .thumb_style(if focused { t.border_focus } else { t.scroll });
+    // Its length is the places the list can be scrolled to.
+    let mut state = ScrollbarState::new(len - height + 1).position(offset).viewport_content_length(height);
+    frame.render_stateful_widget(bar, area, &mut state);
 }

@@ -1811,3 +1811,14 @@ fn popups_fit_the_smallest_windows() {
         }
     }
 }
+
+#[test]
+fn a_long_search_shows_its_end_as_you_type() {
+    let mut state = loaded();
+    state.search.active = true;
+    state.search.text = "the longest search anyone ever typed, with 日本語 in it, and its end".into();
+    for (width, height) in [(213, 66), (120, 40), (40, 24), (40, 12)] {
+        let text = screen(&mut state, width, height);
+        assert!(text.contains("and its end▏"), "{width}x{height}:\n{text}");
+    }
+}

@@ -7,7 +7,7 @@ use ratatui::text::Line;
 use termamp_app::jobs::{Job, Service, song_query};
 use unicode_width::UnicodeWidthStr;
 
-use super::{POPUP_EDGES, Popup, centered, open, popup_block};
+use super::{POPUP_EDGES, Popup, open, popup_block};
 use crate::action::Action;
 use crate::shared::{Ui, clickable, key_hints, truncate};
 use crate::state::{Command, State};
@@ -56,11 +56,9 @@ impl State {
 /// The song, and where to look it up, two services to a row. Each can be clicked.
 pub fn view(ui: &mut Ui, title: &str) {
     let t = ui.t;
-    let screen = ui.frame.area();
     let rows = Service::ALL.len().div_ceil(2);
-    let width = (title.width() as u16 + POPUP_EDGES).max(40).min(screen.width.saturating_sub(2));
-    let area = centered(screen, width, rows as u16 + 6);
-    let inner = open(ui, area, popup_block("Look the song up on", t));
+    let width = (title.width() as u16 + POPUP_EDGES).max(40);
+    let inner = open(ui, width, rows as u16 + 6, popup_block("Look the song up on", t));
     let [name, _, services, _, close] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(1),

@@ -3,12 +3,11 @@
 
 use std::ops::RangeInclusive;
 
-use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Color, Style, Stylize};
+use ratatui::style::{Style, Stylize};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Padding, Paragraph, Row, Table, TableState, Wrap};
+use ratatui::widgets::{Padding, Paragraph, Wrap};
 use termamp_app::config::Clock;
 use termamp_app::files::Song;
 use termamp_app::library::Library;
@@ -20,7 +19,9 @@ use unicode_width::UnicodeWidthStr;
 use crate::effects::slide_columns;
 use crate::lists::browse::{Entries, MenuItem, Section, Sort, Source};
 use crate::player::state::Ffmpeg;
-use crate::shared::{LEFT_TITLED, LIST_PADDING, Ui, clickable, draw_scroll_thumb, framed, sides, truncate, window};
+use crate::shared::{
+    LEFT_TITLED, LIST_PADDING, Ui, clickable, draw_scroll_thumb, framed, sides, truncate, window, wrapped_rows,
+};
 use crate::state::{PLAYED, Pane, RECENT, SIMILAR, State, thousands};
 use crate::theme::Theme;
 use crate::view::GRID;
@@ -201,13 +202,10 @@ pub(crate) fn draw_column(ui: &mut Ui, area: Rect, state: &State, pane: Pane, pa
     let Some(column) = state.column(pane) else { return };
 
     if column.is_empty() {
-        let lines = Paragraph::new(column.empty.clone().fg(t.dim)).wrap(Wrap { trim: true }).centered();
-        // Roughly how many lines the text wraps to (word wrapping can add one).
-        let width = usize::from(inner.width.max(1));
-        let height = (Line::from(column.empty.as_str()).width().div_ceil(width) as u16 + 1).min(inner.height);
-        let [_, middle, _] =
-            Layout::vertical([Constraint::Fill(1), Constraint::Length(height), Constraint::Fill(1)]).areas(inner);
-        ui.frame.render_widget(lines, middle);
+        let text = Line::from(column.empty.clone().fg(t.dim));
+        let rows = wrapped_rows(&text, usize::from(inner.width.max(1))) as u16;
+        let text = Paragraph::new(text).wrap(Wrap { trim: true }).centered();
+        ui.frame.render_widget(text, inner.centered_vertically(Constraint::Length(rows)));
         ui.hits.columns.push((inner, pane));
         return;
     }
@@ -238,51 +236,43 @@ pub(crate) fn draw_column(ui: &mut Ui, area: Rect, state: &State, pane: Pane, pa
             song_rows(&marks, &column.source, &songs[range.clone()], range.start, highlight, t, inner.width)
         }
     };
-    // Each cell cut to its column, ending in "…": a table would cut it without a sign.
-    let columns = Layout::horizontal(widths.clone()).spacing(1).split(Rect { width: inner.width, ..Rect::default() });
-    let rows = cells.into_iter().map(|row| {
-        Row::new(row.into_iter().zip(columns.iter()).map(|(line, cell)| truncate(line, usize::from(cell.width))))
-    });
-    let selection = if focused { t.selection } else { t.selection_dim };
-    let table = Table::new(rows, widths).column_spacing(1).row_highlight_style(Style::new().bg(selection));
-    let mut window_state = TableState::default().with_selected(selected.map(|row| row - range.start));
     // A row's colour runs from edge to edge of the box.
-    let row_y = |row: usize| inner.y + (row - range.start) as u16;
-    let paint = |frame: &mut Frame, y: u16, color: Color| {
-        for x in area.x + 1..area.right().saturating_sub(1) {
-            if let Some(cell) = frame.buffer_mut().cell_mut((x, y)) {
-                cell.set_bg(color);
-            }
-        }
+    let row_at = |row: usize| Rect {
+        x: area.x + 1,
+        y: inner.y + (row - range.start) as u16,
+        width: area.width.saturating_sub(2),
+        height: 1,
     };
+    let buffer = ui.frame.buffer_mut();
     // Every other row a shade off the box, counted from the top of the list, so the
     // stripes stay put as it scrolls.
     if let Some(stripe) = t.stripe {
         for row in range.clone().filter(|row| row % 2 == 1) {
-            paint(ui.frame, row_y(row), stripe);
+            buffer.set_style(row_at(row), Style::new().bg(stripe));
         }
     }
-    ui.frame.render_stateful_widget(table, inner, &mut window_state);
     if let Some(row) = selected {
         // The highlight, with a bar on its left: in the accent colour in the column
         // you're in, dim in the others, so you see where you came from (their faint
         // highlight alone barely shows).
-        let y = row_y(row);
-        paint(ui.frame, y, selection);
-        if let Some(cell) = ui.frame.buffer_mut().cell_mut((area.x + 1, y)) {
-            cell.set_symbol("▌").set_fg(if focused { t.accent } else { t.dim });
+        buffer.set_style(row_at(row), Style::new().bg(if focused { t.selection } else { t.selection_dim }));
+        ui.text(Rect { width: 1, ..row_at(row) }, "▌".fg(if focused { t.accent } else { t.dim }));
+    }
+    // Each cell cut to its column, ending in "…".
+    let columns = Layout::horizontal(widths).spacing(1).split(inner);
+    for (y, row) in (inner.y..inner.bottom()).zip(cells) {
+        for (line, column) in row.into_iter().zip(columns.iter()) {
+            ui.text(Rect { y, height: 1, ..*column }, truncate(line, usize::from(column.width)));
         }
     }
     // In the Library, a line between what you browse and your own (Recent, when there's
-    // no middle row for it).
+    // no middle row for it): the row's underline, faint like the boxes' frames. A terminal
+    // that can't colour an underline draws it in each letter's colour.
     if let Entries::Menu(items) = &column.entries {
         let own = items.iter().position(|item| item.opens == Source::Section(Section::Recent));
         if let Some(last) = own.and_then(|own| own.checked_sub(1)).filter(|last| range.contains(last)) {
-            underline(
-                ui.frame,
-                Rect { x: area.x + 1, y: row_y(last), width: area.width.saturating_sub(2), height: 1 },
-                t,
-            );
+            let line = Style::new().underlined().underline_color(t.border_faint);
+            ui.frame.buffer_mut().set_style(row_at(last), line);
         }
     }
     draw_scroll_thumb(
@@ -296,13 +286,6 @@ pub(crate) fn draw_column(ui: &mut Ui, area: Rect, state: &State, pane: Pane, pa
 
     ui.hits.scrolled.push((pane, table_state.offset()));
     ui.hits.columns.push((inner, pane));
-}
-
-/// A line across `row`: its underline, faint like the boxes' frames. A terminal that
-/// can't colour an underline draws it in each letter's colour.
-fn underline(frame: &mut Frame, row: Rect, t: &Theme) {
-    let row = row.intersection(frame.area());
-    frame.buffer_mut().set_style(row, Style::new().underlined().underline_color(t.border_faint));
 }
 
 /// A menu's rows: the icon and the label, and the count on the right. A label without

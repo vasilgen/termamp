@@ -6,6 +6,7 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Stylize;
 use ratatui::text::Line;
+use unicode_truncate::UnicodeTruncateStr;
 use unicode_width::UnicodeWidthStr;
 
 use super::state::Search;
@@ -27,19 +28,22 @@ pub fn search_box(ui: &mut Ui, area: Rect, search: &Search, clock: Instant) {
         let indent = (INDENT.len() as u16).min(area.width);
         Rect { x: area.x + indent, width: area.width - indent, ..area }
     };
+    let right = match &search.results {
+        Some(_) if search.loading => Line::from(vec![spinner(clock).fg(t.accent), " searching".fg(t.dim)]),
+        Some(results) => Line::from(format!("{} found", thousands(results.len())).fg(t.dim)),
+        None => Line::default(),
+    };
     let left = if search.active {
-        Line::from(vec!["/ ".fg(t.accent).bold(), search.text.clone().into(), "▏".fg(t.accent)])
+        // The end of one too long for the box, where you type.
+        let room = usize::from(area.width).saturating_sub(right.width() + 6);
+        let typed = search.text.unicode_truncate_start(room).0.to_string();
+        Line::from(vec!["/ ".fg(t.accent).bold(), typed.into(), "▏".fg(t.accent)])
     } else if search.text.is_empty() {
         Line::from(vec!["/".fg(t.accent), " search stations   ".fg(t.dim), "#tag".fg(t.accent), " for tags".fg(t.dim)])
     } else {
         let x = (2 + search.text.width() + 3) as u16;
         clickable(&mut ui.hits.keys, area, vec![(x, 10, KeyCode::Esc)]);
         Line::from(vec!["/ ".fg(t.dim), search.text.clone().into(), "   esc clears".fg(t.dim)])
-    };
-    let right = match &search.results {
-        Some(_) if search.loading => Line::from(vec![spinner(clock).fg(t.accent), " searching".fg(t.dim)]),
-        Some(results) => Line::from(format!("{} found", thousands(results.len())).fg(t.dim)),
-        None => Line::default(),
     };
     split_row(ui.frame, area, left, right);
 }
