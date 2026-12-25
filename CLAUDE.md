@@ -40,8 +40,8 @@ result ("The Elm architecture").
   only what's on screen (cursor, scroll, hover, popups).
 - **`State` is pure:** keys, clicks and events go in, `Command`s come out, and `App`
   carries them out (`Command::Run(Job)` for background work). Keep it testable that way.
-- **Budgets:** run `scripts/loc.sh`. A change that puts a crate over its budget should
-  remove something else. Report the numbers honestly.
+- **No bloat, but no line limits either.** A new part can take the lines it needs.
+  `scripts/loc.sh` counts them. The program people download stays under 15 MB.
 - **Delete before adding.** No abstraction with one user, no trait with one
   implementation, no new layer. No new dependency without a reason.
 - **Assets live in the crate that uses them** (`crates/<crate>/assets/`), so the crates

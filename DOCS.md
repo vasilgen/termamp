@@ -242,7 +242,7 @@ cargo clippy --workspace --all-targets
 cargo fmt                            # format the code
 cargo deny check                     # the crates we use: security notices and licences
 cargo machete                        # crates we list but don't use
-scripts/loc.sh                       # lines of code in each crate, against its budget
+scripts/loc.sh                       # lines of code in each crate
 ```
 
 `cargo deny` and `cargo machete` are extra tools: `cargo install cargo-deny cargo-machete`. What `cargo deny` allows is in `deny.toml`. The rules clippy checks on top of its usual ones are in the main `Cargo.toml`, under `[workspace.lints]`; `unsafe` code is forbidden there. On every push, GitHub runs all of this but `cargo machete` (`.github/workflows/ci.yml`).
@@ -262,4 +262,4 @@ Tests live at the bottom of the file they test, in a `#[cfg(test)] mod tests` bl
 - **Change how a station plays:** `crates/audio/src/engine.rs`.
 - **Change what's in a list:** `crates/ui/src/lists/browse.rs`, and the station list in `crates/core/src/index.rs`.
 
-A few rules keep the code small. Run `scripts/loc.sh` before and after a change: each crate has a line budget, a little over what it needs today, and going over one fails the run on GitHub. Prefer deleting code to adding it. Don't add a layer, trait or dependency without a real need.
+A few rules keep the code small. `scripts/loc.sh` counts it, crate by crate. Prefer deleting code to adding it. Don't add a layer, trait or dependency without a real need.
