@@ -35,8 +35,8 @@ const MAX_QUEUED_CHUNKS: usize = 30;
 const CHUNK_SECONDS: f64 = 0.1;
 /// Waits before reconnecting after a stream drops: 1 s, then 2 s, then 4 s.
 const RECONNECT_DELAYS: [Duration; 3] = [Duration::from_secs(1), Duration::from_secs(2), Duration::from_secs(4)];
-/// Only reconnect to streams that were playing at least this long: if a station dies
-/// straight away, retrying won't help.
+/// Only reconnect to a station that has played at least this long: if it dies straight
+/// away, retrying won't help.
 const MIN_PLAY_BEFORE_RECONNECT: Duration = Duration::from_secs(5);
 /// After this long without trouble, the reconnect attempts start counting from zero.
 const STABLE_AFTER: Duration = Duration::from_secs(60);
@@ -217,6 +217,8 @@ impl Engine {
             }
             match event {
                 Event::Playing { .. } => session.started = true,
+                // Running out of audio meanwhile is no news.
+                Event::Reconnecting { .. } => session.started = false,
                 Event::Failed(_) | Event::Ended | Event::NeedsFfmpeg { .. } => finished = true,
                 _ => {}
             }
@@ -258,6 +260,29 @@ enum Native {
     TryFfmpeg(String),
 }
 
+/// Decides whether to connect again to a station that stopped.
+#[derive(Default)]
+struct Retries {
+    /// It has played for a while: it works, so it's worth waiting for.
+    works: bool,
+    /// Tries since it last played without trouble.
+    tried: usize,
+}
+
+impl Retries {
+    /// After a connection that played for `played_for` (zero if it failed): how long to
+    /// wait before the next one. None: give up.
+    fn next(&mut self, played_for: Duration) -> Option<Duration> {
+        self.works |= played_for >= MIN_PLAY_BEFORE_RECONNECT;
+        if played_for >= STABLE_AFTER {
+            self.tried = 0;
+        }
+        let wait = RECONNECT_DELAYS.get(self.tried).filter(|_| self.works)?;
+        self.tried += 1;
+        Some(*wait)
+    }
+}
+
 /// Everything a station's thread needs.
 struct Worker {
     id: u64,
@@ -288,7 +313,7 @@ impl Worker {
     /// that played for a while drops, connects again, up to three times.
     fn run(mut self) {
         self.send(Event::Connecting);
-        let mut attempt = 0;
+        let mut retries = Retries::default();
         loop {
             self.first_audio = None;
             let result = self.play_once();
@@ -301,17 +326,11 @@ impl Worker {
                 Err(error) => Event::Failed(format!("{error:#}")),
             };
             let played_for = self.first_audio.map_or(Duration::ZERO, |start| start.elapsed());
-            if played_for >= STABLE_AFTER {
-                attempt = 0;
-            }
-            if played_for < MIN_PLAY_BEFORE_RECONNECT || attempt == RECONNECT_DELAYS.len() {
-                return self.send(last_event);
-            }
-            self.send(Event::Reconnecting { attempt: attempt + 1, of: RECONNECT_DELAYS.len() });
-            if !self.sleep(RECONNECT_DELAYS[attempt]) {
+            let Some(wait) = retries.next(played_for) else { return self.send(last_event) };
+            self.send(Event::Reconnecting { attempt: retries.tried, of: RECONNECT_DELAYS.len() });
+            if !self.sleep(wait) {
                 return;
             }
-            attempt += 1;
         }
     }
 
@@ -506,5 +525,28 @@ fn format_label(station: &Station, content_type: &str) -> String {
         "video/x-flv" | "audio/x-flv" => "FLV".into(),
         _ if !station.codec.is_empty() && station.codec != "UNKNOWN" => station.codec.clone(),
         _ => "this format".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tries_three_times_to_get_a_station_back() {
+        let seconds = Duration::from_secs;
+        // It played, dropped, and can't be reached for a while.
+        let mut retries = Retries::default();
+        let waits: Vec<_> = [600, 0, 0, 0].map(|played| retries.next(seconds(played))).into();
+        assert_eq!(waits, [Some(seconds(1)), Some(seconds(2)), Some(seconds(4)), None]);
+
+        // Back for over a minute, the count starts again; for less, it doesn't.
+        let mut retries = Retries::default();
+        let waits: Vec<_> = [600, 0, 90, 10, 10, 10].map(|played| retries.next(seconds(played))).into();
+        assert_eq!(waits, [1, 2, 1, 2, 4, 0].map(|wait| Some(seconds(wait)).filter(|wait| !wait.is_zero())));
+
+        // One that never played properly isn't tried again.
+        assert_eq!(Retries::default().next(seconds(0)), None);
+        assert_eq!(Retries::default().next(seconds(3)), None);
     }
 }

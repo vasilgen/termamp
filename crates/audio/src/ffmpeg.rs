@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use termamp_core::USER_AGENT;
@@ -176,7 +177,14 @@ impl FfmpegDecoder {
             }
         }
         if filled == 0 {
-            let status = self.child.lock().unwrap().wait().context("ffmpeg vanished")?;
+            // Not `wait`: it would keep the lock until ffmpeg quits, and `kill` needs it.
+            let status = loop {
+                let quit = self.child.lock().unwrap().try_wait().context("ffmpeg vanished")?;
+                if let Some(status) = quit {
+                    break status;
+                }
+                thread::sleep(Duration::from_millis(20));
+            };
             if status.success() {
                 return Ok(None);
             }
@@ -278,6 +286,32 @@ mod tests {
         );
         assert_eq!(pretty_input("mp3 (mp3float), 44100 Hz, stereo, fltp, 128 kb/s"), "MP3 · 44.1 kHz · stereo");
         assert_eq!(pretty_input("opus, 48000 Hz, mono, fltp"), "OPUS · 48 kHz · mono");
+    }
+
+    /// Between closing its sound and quitting, ffmpeg can still wait on the network.
+    /// Stopping the station then mustn't wait with it: the app would freeze.
+    #[test]
+    #[cfg(unix)]
+    fn can_be_stopped_while_it_quits() {
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::Instant;
+
+        let folder = env::temp_dir().join(format!("termamp-quits-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let slow = folder.join("ffmpeg");
+        fs::write(&slow, "#!/bin/sh\nexec 1>&-\nexec sleep 5\n").unwrap();
+        fs::set_permissions(&slow, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let mut decoder = FfmpegDecoder::spawn(&slow, Input::Url(String::new())).unwrap();
+        let killer = decoder.killer();
+        let playing = thread::spawn(move || decoder.next_chunk().is_err());
+        thread::sleep(Duration::from_millis(300)); // it's waiting for ffmpeg to quit
+        let started = Instant::now();
+        killer.kill();
+        assert!(started.elapsed() < Duration::from_secs(1), "waited {:?}", started.elapsed());
+        assert!(playing.join().unwrap(), "stopped, not ended");
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
