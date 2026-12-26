@@ -145,6 +145,25 @@ impl State {
         !covered && !self.effects.on_whole_screen()
     }
 
+    /// Paints them again if they aren't the size of the rows drawing just kept for them (the
+    /// window's size changed, or they're new on screen). True if one was.
+    pub(crate) fn resize_pictures(&mut self, now: Instant) -> bool {
+        if self.pixels.is_none() || !self.pictures() {
+            return false;
+        }
+        let size = |area: Rect| (!area.is_empty()).then_some((area.width, area.height));
+        let (map, title) = (size(self.hits.map), size(self.hits.title));
+        let globe = map.is_some() && map != self.globe.painted.as_ref().map(|painted| painted.shows.cells);
+        let name = title.is_some() && title != self.player.title.as_ref().map(|painted| painted.shows.cells);
+        if globe {
+            self.paint_globe(now);
+        }
+        if name {
+            self.paint_title();
+        }
+        globe || name
+    }
+
     /// Whether they're faded with the rest, under a popup.
     pub(crate) fn pictures_faded(&self) -> bool {
         self.modal() && self.pictures()

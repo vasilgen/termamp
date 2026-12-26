@@ -161,7 +161,7 @@ impl State {
     /// painted again only when what it shows changes (it turns, the sun moves on a
     /// minute, a popup fades it, the station, your city or the theme change, or the
     /// window's size). A terminal that can't take it after all gets the globe in dots.
-    fn paint_globe(&mut self, now: Instant) {
+    pub(crate) fn paint_globe(&mut self, now: Instant) {
         let Some(pixels) = &self.pixels else { return };
         let map = self.hits.map;
         let shows = Sphere {

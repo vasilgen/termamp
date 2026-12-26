@@ -97,11 +97,18 @@ const PULSE_DEPTH: f32 = 0.7;
 /// Draws the screen. First the state fits itself to the window (the keys stay off boxes
 /// that don't show in it); then drawing reads it, and notes where things are; the state
 /// keeps that; what's under the mouse pointer lights up; and last, the whole screen
-/// opens or collapses, when the app does.
+/// opens or collapses, when the app does. If the pictures now have another size, they're
+/// painted in it at once and the screen is drawn again, so they don't show as letters and
+/// dots until the next tick.
 pub fn draw(frame: &mut Frame, state: &mut State) {
     state.fit(frame.area());
     let hits = screen(frame, state);
     state.on_drawn(hits);
+    if state.resize_pictures(Instant::now()) {
+        frame.buffer_mut().reset();
+        let hits = screen(frame, state);
+        state.on_drawn(hits);
+    }
     draw_hover(frame, state, &state.look.theme);
     whole_screen(frame.buffer_mut(), state);
 }

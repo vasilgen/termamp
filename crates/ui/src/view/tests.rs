@@ -1211,8 +1211,7 @@ fn the_globe_in_pixels_where_images_show() {
     let dots = |buffer: &Buffer, map: Rect| {
         map.positions().filter(|&at| buffer[at].symbol().chars().all(|c| ('⠀'..='⣿').contains(&c))).count()
     };
-    render(&mut state, 132, 44); // the globe goes on screen, in dots
-    let buffer = render(&mut state, 132, 44); // painted in the tick, placed by drawing
+    let buffer = render(&mut state, 132, 44);
     let map = state.hits.map;
     assert_eq!(dots(&buffer, map), 0, "in pixels");
     assert!(state.hits.sphere.is_some() && !state.is_animating(), "nothing more to draw");
@@ -1233,10 +1232,9 @@ fn the_globe_in_pixels_where_images_show() {
     assert!(!state.is_animating(), "nothing to draw");
     state.popup = None;
 
-    // A window of another size: in dots until it's painted that size, at the next tick.
+    // A window of another size: painted that size at once, not in dots first.
     let buffer = render(&mut state, 150, 50);
-    assert!(dots(&buffer, state.hits.map) > 0 && state.is_animating());
-    let buffer = render(&mut state, 150, 50);
+    assert_ne!(state.hits.map.as_size(), map.as_size());
     assert!(dots(&buffer, state.hits.map) == 0 && !state.is_animating());
 }
 
@@ -1248,8 +1246,7 @@ fn the_name_in_pixels_where_images_show() {
     state.pixels = Some(Pixels::Terminal(Picker::halfblocks()));
     playing(&mut state);
     state.message = None;
-    render(&mut state, 132, 44); // the name's rows are noted, the name in big letters
-    let buffer = render(&mut state, 132, 44); // painted in the tick, placed by drawing
+    let buffer = render(&mut state, 132, 44);
     let title = state.hits.title;
     assert_eq!(title.height, 6, "the rows kept for the name");
     assert_eq!(state.hits.title_shown.as_ref().map(|shows| shows.name.as_str()), Some("Berlin Jazz"));
@@ -1270,6 +1267,11 @@ fn the_name_in_pixels_where_images_show() {
     state.message = None;
     render(&mut state, 132, 44);
     assert!(state.hits.title_shown.as_ref().unwrap().favorite);
+
+    // A window of another size: painted that size at once, not in big letters first.
+    render(&mut state, 150, 44);
+    assert_ne!(state.hits.title.as_size(), title.as_size());
+    assert!(state.hits.title_shown.is_some() && shown(&state));
 
     // Under a popup, in big letters: a terminal can't cover a part of a picture.
     state.popup = Some(Popup::Help);
@@ -1295,8 +1297,7 @@ fn pictures_stay_under_a_popup_in_the_window() {
     let marks = |buffer: &Buffer, area: Rect| {
         area.positions().filter(|&at| buffer[at].symbol().starts_with(|c| c >= FIRST_MARK)).count()
     };
-    render(&mut state, 132, 36); // low, so the help reaches the name
-    let buffer = render(&mut state, 132, 36);
+    let buffer = render(&mut state, 132, 36); // low, so the help reaches the name
     let (map, title) = (state.hits.map, state.hits.title);
     let (globe, name) = (marks(&buffer, map), marks(&buffer, title));
     assert!(globe == map.area() as usize && name == title.area() as usize);

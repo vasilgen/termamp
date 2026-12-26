@@ -70,11 +70,11 @@ impl Meter {
         if let Some(input) = input
             && input.len() != self.levels.len()
         {
-            // A different number of bars: start again.
-            self.levels = vec![0.0; input.len()];
-            self.glows = vec![0.0; input.len()];
-            self.peaks = vec![0.0; input.len()];
-            self.hold = vec![0.0; input.len()];
+            // A different number of bars: those there were, over the new width.
+            let count = input.len();
+            for values in [&mut self.levels, &mut self.glows, &mut self.peaks, &mut self.hold] {
+                *values = (0..count).map(|i| stretched(values, i, count)).collect();
+            }
         }
         for i in 0..self.levels.len() {
             let target = input.map_or(0.0, |input| input[i]);
@@ -98,14 +98,20 @@ impl Meter {
         self.peaks.iter().chain(&self.glows).all(|&top| top <= 0.001)
     }
 
-    /// `count` bars: if the meter has a different number (it's about to change), they
-    /// come back empty.
+    /// `count` bars. If the meter has a different number (the window's size just changed),
+    /// they're those it has, stretched over the new width.
     pub fn bars(&self, count: usize) -> Vec<Bar> {
-        if self.levels.len() != count {
-            return vec![Bar::default(); count];
-        }
-        (0..count).map(|i| Bar { level: self.levels[i], glow: self.glows[i], peak: self.peaks[i] }).collect()
+        let at = |values: &[f32], i| stretched(values, i, count);
+        (0..count)
+            .map(|i| Bar { level: at(&self.levels, i), glow: at(&self.glows, i), peak: at(&self.peaks, i) })
+            .collect()
     }
+}
+
+/// Value `i` of `count`, from as many `values` as there are: the one as far along. 0 if
+/// there are none.
+fn stretched(values: &[f32], i: usize, count: usize) -> f32 {
+    values.get(i * values.len() / count).copied().unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -133,7 +139,20 @@ mod tests {
             meter.feed(None, 0.05); // stopped
         }
         assert!(meter.is_still());
-        assert_eq!(meter.bars(3), [Bar::default(); 3], "asked for a different count");
+    }
+
+    #[test]
+    fn bars_stretch_over_another_width() {
+        let mut meter = Meter::default();
+        assert_eq!(meter.bars(3), [Bar::default(); 3], "nothing played yet");
+        meter.feed(Some(&[1.0, 0.5]), 0.03);
+        let levels = |meter: &Meter, count| meter.bars(count).iter().map(|bar| bar.level).collect::<Vec<_>>();
+        assert_eq!(levels(&meter, 4), [1.0, 1.0, 0.5, 0.5], "a wider window");
+        assert_eq!(levels(&meter, 1), [1.0], "a narrower one");
+        // The next levels are as many: the marks stay, and the bars fall from where they were.
+        meter.feed(Some(&[0.0; 4]), 0.1);
+        let bars = meter.bars(4);
+        assert!((bars[1].level - 0.84).abs() < 1e-4 && bars[1].peak == 1.0 && bars[3].peak == 0.5, "{bars:?}");
     }
 
     #[test]
