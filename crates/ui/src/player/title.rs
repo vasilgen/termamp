@@ -1,6 +1,6 @@
 //! The station's name in pixels, where pictures can be shown: in a pixel font,
 //! Jersey 15 (`assets/title.txt`, under the OFL), one of its pixels to a block of the
-//! globe's grid, in the station's own case, and a small star at its top right.
+//! globe's grid, in the station's own case, and a star at its top right.
 //! Elsewhere, and under a popup, the name is in big letters ([`super::bigtext`]). Painted
 //! in the clock's tick, only when what it shows ([`Title`]) changes; drawing only places it.
 
@@ -27,17 +27,20 @@ const LINE: i32 = LINE_ROWS as i32 * BLOCKS.1 as i32;
 const FIRST_ROW: i32 = 1;
 /// Where the capitals start in a line, in blocks. They're 15 tall.
 const CAPITALS: i32 = 5;
-/// The star at the name's top right, a little under half as tall as the capitals, and the
-/// blocks before it.
+/// The star at the name's top right, two thirds as tall as the capitals: `o` is its edge,
+/// all there is of it until the station is in the playlist. And the blocks before it.
 #[rustfmt::skip]
-const STAR: [&str; 7] = [
-    "...#...",
-    "...#...",
-    "#######",
-    ".#####.",
-    "..###..",
-    ".##.##.",
-    ".#...#.",
+const STAR: [&str; 10] = [
+    ".....o.....",
+    "....o#o....",
+    "....o#o....",
+    "oooo###oooo",
+    ".o#######o.",
+    "..o#####o..",
+    "...o###o...",
+    "...o#o#o...",
+    "..ooo.ooo..",
+    "..o.....o..",
 ];
 const STAR_WIDTH: i32 = STAR[0].len() as i32;
 const STAR_GAP: i32 = 4;
@@ -75,7 +78,7 @@ pub struct Title {
     pub name: String,
     /// Dim when it's stopped.
     pub stopped: bool,
-    /// The star lit: it's in the playlist.
+    /// The star lit and whole, not an outline: it's in the playlist.
     pub favorite: bool,
     /// The theme, by name.
     pub theme: String,
@@ -128,7 +131,7 @@ pub fn paint(shows: &Title, t: &Theme) -> Option<(RgbaImage, Rect)> {
     }
     let (x, y) = (width(&lines[0])? as i32 + STAR_GAP, first + CAPITALS);
     for (dy, row) in STAR.iter().enumerate() {
-        for (dx, _) in row.bytes().enumerate().filter(|&(_, dot)| dot == b'#') {
+        for (dx, _) in row.bytes().enumerate().filter(|&(_, dot)| dot == b'o' || (dot == b'#' && shows.favorite)) {
             put(x + dx as i32, y + dy as i32, star);
         }
     }
@@ -192,13 +195,16 @@ mod tests {
         let lit = |y: u32| (0..240).filter(|&x| blocks.get_pixel(x, y)[3] == 255).count();
         assert!((0..24).all(|y| lit(y) == 0), "nothing on the top line");
         assert!(lit(24 + 10) > 0, "the name on the bottom one");
-        // The star's 7 × 7 blocks, from the capitals' top (block 5 of the line): the cells
-        // it touches, to click.
+        // The star's 11 × 10 blocks, from the capitals' top (block 5 of the line): the
+        // cells it touches, to click.
         assert_eq!((star.y, star.height), (3, 2), "at the top");
-        assert!((2..=3).contains(&star.width), "{star:?}");
+        assert!((3..=4).contains(&star.width), "{star:?}");
         let at = |x, y| blocks.get_pixel(x, y).0;
         let (Rgb(r, g, b), x) = (p.star, u32::from(star.x) * 4);
         assert!((x..x + 16).any(|x| at(x, 24 + 5) == [r, g, b, 255]), "lit, in the playlist");
+        let (outline, _) = paint(&Title { favorite: false, ..title("Jazz FM", (60, 6)) }, &t).unwrap();
+        let drawn = |of: &RgbaImage| of.pixels().filter(|block| block[3] == 255).count();
+        assert!(drawn(&outline) < drawn(&blocks), "only an outline, not in it");
         // A long one on two lines; one too long for them cut short.
         let two = paint(&title("SomaFM Underground Eighties", (40, 6)), &t).unwrap().0;
         assert!((0..24).any(|y| (0..160).any(|x| two.get_pixel(x, y)[3] == 255)), "two lines");
