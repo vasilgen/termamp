@@ -4,6 +4,7 @@ One at a time. Details are in `PLAN.md`.
 
 - [x] Small screen fixes
 - [ ] **Videos and GIFs** (now)
+- [x] Text size: Cmd + and −
 - [ ] New site, with download buttons
 - [ ] README with the GIFs
 - [ ] Buy me a coffee, and "Star on GitHub" in the app

@@ -2129,6 +2129,25 @@ fn a_search_says_when_there_are_more_than_it_shows() {
 }
 
 #[test]
+fn the_help_has_the_windows_own_keys() {
+    let mut state = browsing();
+    state.on_key(key(KeyCode::Char('?')), Instant::now());
+    assert!(!screen(&mut state, 130, 40).contains("text size"), "a terminal's text is its own");
+    state.pixels = Some(Pixels::Window { aspect: 2.0 });
+    let text = screen(&mut state, 130, 40);
+    assert!(text.contains(" + −") && text.contains("text size, 0: default"), "{text}");
+}
+
+#[test]
+fn the_searchs_hint_is_never_cut() {
+    let mut state = browsing();
+    for width in 34..160 {
+        let text = screen(&mut state, width, 40);
+        assert!(text.contains("#tag for tags") || !text.contains("#tag for"), "{width}: {text}");
+    }
+}
+
+#[test]
 fn the_helps_columns_stay_apart() {
     let mut state = browsing();
     state.on_key(key(KeyCode::Char('?')), Instant::now());

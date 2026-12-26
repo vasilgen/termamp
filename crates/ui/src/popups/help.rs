@@ -12,6 +12,7 @@ use ratatui::widgets::Paragraph;
 use super::{POPUP_EDGES, Popup, open, popup_block};
 use crate::action::Action;
 use crate::lists::browse::Source;
+use crate::pixels::Pixels;
 use crate::player::state::Ffmpeg;
 use crate::shared::{Ui, clickable, label_keys};
 use crate::state::{Command, State, thousands};
@@ -79,7 +80,7 @@ pub fn view(ui: &mut Ui, state: &State) {
         note("click a key, here or at the bottom"),
         note("wheel: scroll, or volume (player)"),
     ];
-    let right = vec![
+    let mut right = vec![
         heading("Browse"),
         key("↑↓  j k", "move".into()),
         key("←→  h l", "columns".into()),
@@ -100,6 +101,11 @@ pub fn view(ui: &mut Ui, state: &State) {
         key("x", format!("motion: {}", if state.look.still { "off" } else { "on" })),
         key("q", "quit".into()),
     ];
+    // In its own window; a terminal has its own. The window sees to it, so not a button.
+    if matches!(state.pixels, Some(Pixels::Window { .. })) {
+        let keys = if cfg!(target_os = "macos") { "cmd + −" } else { "ctrl + −" };
+        right.insert(right.len() - 1, (key(keys, "text size, 0: default".into()).0, ""));
+    }
     let count = state.index.as_ref().map_or_else(
         || "Stations".to_string(),
         |index| format!("{} stations", thousands(index.count(state.streams()))),

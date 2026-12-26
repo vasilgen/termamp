@@ -10,6 +10,7 @@ mod canvas;
 mod rtl;
 
 use std::num::NonZeroU32;
+use std::ops::RangeInclusive;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
@@ -35,10 +36,12 @@ use winit::window::{Icon, Window, WindowId};
 
 use canvas::Canvas;
 
-/// How big the text is, and the window at first and at the least: all in points, which
-/// are several pixels on a sharp display.
-const TEXT: f64 = 15.0;
-const SIZE: LogicalSize<f64> = LogicalSize::new(1240.0, 780.0);
+/// How big the text is at first, at the least and at the most, and the window at first and
+/// at the least: all in points, which are several pixels on a sharp display. At first
+/// there's room for blank rows around the song (from 43 rows), on a small laptop too.
+const TEXT: f64 = 14.0;
+const TEXTS: RangeInclusive<f64> = 9.0..=40.0;
+const SIZE: LogicalSize<f64> = LogicalSize::new(1280.0, 840.0);
 const SMALLEST: LogicalSize<f64> = LogicalSize::new(360.0, 240.0);
 
 fn main() -> Result<()> {
@@ -93,7 +96,7 @@ impl ApplicationHandler for Desktop {
 
     fn exiting(&mut self, _: &ActiveEventLoop) {
         if let Some(open) = &self.open {
-            open.remember_size(&Paths::locate().window);
+            open.remember(&Paths::locate().window);
         }
     }
 }
@@ -105,24 +108,27 @@ struct Open {
     window: Arc<Window>,
     surface: Surface<Arc<Window>, Arc<Window>>,
     terminal: Terminal<Canvas>,
+    /// How big the text is, in points ([`text_size`]).
+    text: f64,
     /// Nothing of the window can be seen: nothing is drawn.
     covered: bool,
     /// When to update the app next.
     due: Instant,
     /// Shift, Ctrl, Alt and Cmd, if held.
     held: ModifiersState,
-    /// The mouse pointer: the column and the row it's in.
-    pointer: (u16, u16),
+    /// The mouse pointer, in the window's pixels: another cell when the text's size changes.
+    pointer: (f64, f64),
     /// How far the wheel turned, in rows: a trackpad sends parts of one.
     wheel: f64,
 }
 
 impl Open {
     fn new(events: &ActiveEventLoop) -> Result<Self> {
+        let (size, text) = last(&load_json::<Vec<f64>>(&Paths::locate().window));
         // It shows once it's drawn, so it doesn't flash.
         let look = Window::default_attributes()
             .with_title("termamp")
-            .with_inner_size(last_size(events, &Paths::locate().window))
+            .with_inner_size(on_display(events, size))
             .with_min_inner_size(SMALLEST)
             // A Mac takes the icon from termamp.app (`scripts/app.sh`).
             .with_window_icon(if cfg!(target_os = "macos") { None } else { Some(icon()?) })
@@ -142,10 +148,11 @@ impl Open {
             }),
             surface,
             terminal: Terminal::new(Canvas::new())?,
+            text,
             covered: false,
             due: Instant::now(),
             held: ModifiersState::default(),
-            pointer: (0, 0),
+            pointer: (f64::MAX, f64::MAX),
             wheel: 0.0,
             window,
         };
@@ -154,17 +161,17 @@ impl Open {
         Ok(open)
     }
 
-    /// For [`last_size`]. Not the whole display's, nor nothing (minimised, on Windows). If
-    /// it can't be saved, the window opens as big as at first.
-    fn remember_size(&self, path: &Path) {
-        let size = self.window.inner_size();
-        if self.window.fullscreen().is_none() && size.width > 0 {
-            let size: (f64, f64) = size.to_logical::<f64>(self.window.scale_factor()).into();
-            let _ = save_json(path, &size);
+    /// For [`last`]: the text's size, and the window's, but not the whole display's, nor
+    /// nothing (minimised, on Windows). If they can't be saved, they're as at first.
+    fn remember(&self, path: &Path) {
+        let mut size = self.window.inner_size().to_logical(self.window.scale_factor());
+        if self.window.fullscreen().is_some() || size.width == 0.0 {
+            size = last(&load_json::<Vec<f64>>(path)).0;
         }
+        let _ = save_json(path, &[size.width, size.height, self.text]);
     }
 
-    /// The window has another size, or is on a display with smaller or larger pixels.
+    /// The window or the text has another size, or the display smaller or larger pixels.
     fn fit(&mut self) -> Result<()> {
         let size = self.window.inner_size();
         let (Some(width), Some(height)) = (NonZeroU32::new(size.width), NonZeroU32::new(size.height)) else {
@@ -172,12 +179,13 @@ impl Open {
         };
         shown(self.surface.resize(width, height))?;
         let canvas = self.terminal.backend_mut();
-        canvas.resize((TEXT * self.window.scale_factor()) as f32, (size.width as usize, size.height as usize));
+        canvas.resize((self.text * self.window.scale_factor()) as f32, (size.width as usize, size.height as usize));
         let aspect = canvas.aspect();
         self.terminal.clear()?;
         if let Ok(app) = &mut self.app {
             app.set_pixels(Pixels::Window { aspect });
         }
+        self.mouse(MouseEventKind::Moved); // over another cell now
         self.draw()
     }
 
@@ -244,7 +252,10 @@ impl Open {
                 if closes(&event.logical_key, self.held) {
                     return Ok(self.quit());
                 }
-                if let Some(key) = key(&event.logical_key, self.held) {
+                if let Some(text) = text_size(&event.logical_key, self.held, self.text) {
+                    self.text = text;
+                    self.fit()?;
+                } else if let Some(key) = key(&event.logical_key, self.held) {
                     self.due = Instant::now();
                     return Ok(match &mut self.app {
                         Ok(app) => app.handle(Event::Key(key)),
@@ -253,11 +264,11 @@ impl Open {
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
-                self.pointer = self.terminal.backend().cell_at(position.x, position.y);
+                self.pointer = position.into();
                 return Ok(self.mouse(MouseEventKind::Moved));
             }
             WindowEvent::CursorLeft { .. } => {
-                self.pointer = (u16::MAX, u16::MAX); // nothing lights up
+                self.pointer = (f64::MAX, f64::MAX); // nothing lights up
                 return Ok(self.mouse(MouseEventKind::Moved));
             }
             WindowEvent::MouseInput { state, button: Button::Left, .. } if state.is_pressed() => {
@@ -281,19 +292,24 @@ impl Open {
     }
 
     fn mouse(&mut self, kind: MouseEventKind) -> bool {
-        let (column, row) = self.pointer;
+        let (column, row) = self.terminal.backend().cell_at(self.pointer.0, self.pointer.1);
         let event = MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE };
         self.app.as_mut().is_ok_and(|app| app.handle(Event::Mouse(event)))
     }
 }
 
-/// How big the window was when it closed last ([`SIZE`] at first), or as much of that as
-/// the display has.
-fn last_size(events: &ActiveEventLoop, path: &Path) -> LogicalSize<f64> {
-    let last = load_json::<Option<(f64, f64)>>(path).map_or(SIZE, LogicalSize::from);
-    let Some(display) = events.primary_monitor() else { return last };
+/// How big the window and its text were when it closed last, from what
+/// [`Open::remember`] saved: [`SIZE`] and [`TEXT`] at first.
+fn last(saved: &[f64]) -> (LogicalSize<f64>, f64) {
+    let size = if let [width, height, ..] = *saved { LogicalSize::new(width, height) } else { SIZE };
+    (size, saved.get(2).map_or(TEXT, |text| text.clamp(*TEXTS.start(), *TEXTS.end())))
+}
+
+/// As much of a window's `size` as the display has room for.
+fn on_display(events: &ActiveEventLoop, size: LogicalSize<f64>) -> LogicalSize<f64> {
+    let Some(display) = events.primary_monitor() else { return size };
     let room = display.size().to_logical::<f64>(display.scale_factor());
-    LogicalSize::new(last.width.min(room.width), last.height.min(room.height))
+    LogicalSize::new(size.width.min(room.width), size.height.min(room.height))
 }
 
 /// The icon, for the window and the taskbar, without the space around it that a Mac's has.
@@ -313,11 +329,27 @@ fn shown<T>(result: Result<T, SoftBufferError>) -> Result<T> {
 /// or Ctrl+Q elsewhere. Alt+F4 comes as a click on the close button.
 fn closes(key: &Key, held: ModifiersState) -> bool {
     let Key::Character(letter) = key else { return false };
-    if cfg!(target_os = "macos") {
-        held.super_key() && letter == "w"
-    } else {
-        held.control_key() && !held.alt_key() && (letter == "w" || letter == "q")
-    }
+    commands(held) && (letter == "w" || (letter == "q" && !cfg!(target_os = "macos")))
+}
+
+/// The text's new size, for the keys that change it, as in a browser: Cmd (elsewhere Ctrl)
+/// and + or −, a point at a time, and 0 for the size at first. + is often Shift and =, so
+/// = will do.
+fn text_size(key: &Key, held: ModifiersState, now: f64) -> Option<f64> {
+    let Key::Character(sign) = key else { return None };
+    let size = match sign.as_str() {
+        "+" | "=" => now + 1.0,
+        "-" => now - 1.0,
+        "0" => TEXT,
+        _ => return None,
+    };
+    commands(held).then(|| size.clamp(*TEXTS.start(), *TEXTS.end()))
+}
+
+/// The key for what the window does itself is held: Cmd on a Mac, Ctrl elsewhere. There,
+/// Ctrl and Alt together are AltGr, which types.
+fn commands(held: ModifiersState) -> bool {
+    if cfg!(target_os = "macos") { held.super_key() } else { held.control_key() && !held.alt_key() }
 }
 
 /// A key, as a terminal says it. None for what the app has no use for, and for keys that
@@ -416,5 +448,23 @@ mod tests {
 
         let command = if cfg!(target_os = "macos") { ModifiersState::SUPER } else { ModifiersState::CONTROL };
         assert!(closes(&typed("w"), command) && !closes(&typed("w"), none));
+    }
+
+    #[test]
+    fn changes_the_texts_size() {
+        let command = if cfg!(target_os = "macos") { ModifiersState::SUPER } else { ModifiersState::CONTROL };
+        let size = |text: &str, held, now| text_size(&Key::Character(text.into()), held, now);
+        assert_eq!(size("+", command | ModifiersState::SHIFT, 15.0), Some(16.0));
+        assert_eq!((size("=", command, 15.0), size("-", command, 15.0)), (Some(16.0), Some(14.0)));
+        assert_eq!((size("0", command, 22.0), size("+", command, 40.0)), (Some(TEXT), Some(40.0)));
+        assert_eq!(size("+", ModifiersState::empty(), 15.0), None, "the volume");
+    }
+
+    #[test]
+    fn opens_as_it_closed() {
+        assert_eq!(last(&[]), (SIZE, TEXT), "the first time");
+        assert_eq!(last(&[900.0, 600.0]), (LogicalSize::new(900.0, 600.0), TEXT), "saved before the text had a size");
+        assert_eq!(last(&[900.0, 600.0, 18.0]), (LogicalSize::new(900.0, 600.0), 18.0));
+        assert_eq!(last(&[900.0, 600.0, 0.0]).1, 9.0, "still readable");
     }
 }

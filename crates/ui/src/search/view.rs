@@ -39,7 +39,12 @@ pub fn search_box(ui: &mut Ui, area: Rect, search: &Search, clock: Instant) {
         let typed = search.text.unicode_truncate_start(room).0.to_string();
         Line::from(vec!["/ ".fg(t.accent).bold(), typed.into(), "▏".fg(t.accent)])
     } else if search.text.is_empty() {
-        Line::from(vec!["/".fg(t.accent), " search stations   ".fg(t.dim), "#tag".fg(t.accent), " for tags".fg(t.dim)])
+        let mut hint =
+            vec!["/".fg(t.accent), " search stations   ".fg(t.dim), "#tag".fg(t.accent), " for tags".fg(t.dim)];
+        if Line::from(hint.clone()).width() + 3 > usize::from(area.width) {
+            hint.pop(); // whole or not at all; `split_row` keeps three columns
+        }
+        Line::from(hint)
     } else {
         let x = (2 + search.text.width() + 3) as u16;
         clickable(&mut ui.hits.keys, area, vec![(x, 10, KeyCode::Esc)]);

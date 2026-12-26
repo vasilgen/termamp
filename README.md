@@ -72,6 +72,7 @@ Options:
 | m                     | Globe on or off                          |
 | w                     | Weather in °C or °F                      |
 | x                     | Motion off or on: the globe, the title and the weather's pictures keep still, and there are no effects |
+| Cmd + −, Cmd 0        | Larger or smaller text, and as it was at first: in the desktop app (Ctrl on Windows) |
 | ?                     | All the keys                             |
 | q                     | Quit                                     |
 
