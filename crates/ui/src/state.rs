@@ -112,7 +112,7 @@ pub struct Hits {
     /// Column titles, and the path to the columns scrolled out of view on the left: a
     /// click goes to that column (they're the back buttons).
     pub titles: Vec<(Rect, Pane)>,
-    /// How far each list on screen is scrolled, and the QR picker's list.
+    /// How far each list on screen is scrolled, and the QR picker's or the introduction's.
     pub scrolled: Vec<(Pane, usize)>,
     pub picker: Option<usize>,
     /// How many bars of the equalizer fit.
@@ -337,8 +337,10 @@ impl State {
                 *column.table.offset_mut() = offset;
             }
         }
-        if let (Some(offset), Some(Popup::Qr(picker))) = (hits.picker, &mut self.popup) {
-            *picker.table.offset_mut() = offset;
+        match (hits.picker, &mut self.popup) {
+            (Some(offset), Some(Popup::Qr(picker))) => *picker.table.offset_mut() = offset,
+            (Some(offset), Some(Popup::Intro(intro))) => intro.offset = offset,
+            _ => {}
         }
         if let Some(bars) = hits.eq_bars {
             self.player.eq_bars = bars;
@@ -466,6 +468,7 @@ impl State {
                 if let Some(problem) = self.places.on_located(result, now) {
                     self.say(problem);
                 }
+                self.intro_located();
             }
             Done::Weather(key, result) => self.places.on_weather(key, result, now),
             Done::Town(key, result) => {

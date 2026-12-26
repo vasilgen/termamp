@@ -277,7 +277,7 @@ impl From<CsvStation> for Station {
 
 /// Short names for countries whose official names are long: `"US"` → `"USA"`,
 /// `"GB"` → `"UK"`. None for the others, whose usual names are short already.
-fn short_country(code: &str) -> Option<&'static str> {
+pub(crate) fn short_country(code: &str) -> Option<&'static str> {
     let code = code.trim().to_ascii_uppercase();
     include_str!("../assets/countries.txt").lines().find_map(|line| line.strip_prefix(&code)?.strip_prefix(' '))
 }

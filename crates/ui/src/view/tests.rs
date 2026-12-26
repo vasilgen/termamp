@@ -5,7 +5,7 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::style::Modifier;
-use termamp_app::jobs::{Job, Service};
+use termamp_app::jobs::{Done, Job, Service};
 use termamp_audio::Event;
 use termamp_core::genres::Genres;
 use termamp_core::index::Index;
@@ -347,27 +347,30 @@ fn introduces_the_app_after_an_update_over_a_faded_screen() {
     }
 }
 
-#[test]
-fn a_new_user_says_what_they_like_and_gets_stations() {
-    let now = Instant::now();
+/// The app on its first start: the introduction is open, and nothing is downloaded yet.
+fn first_start() -> State {
     let mut state = State::new(0.6, true, Vec::new(), Vec::new());
     state.apply_settings(&Settings::default(), Palette::builtin(), Depth::TrueColor);
     state.start();
+    state
+}
+
+/// Your city was looked up, and it's Tokyo.
+fn located() -> Done {
+    let (name, country, country_code) = ("Tokyo".into(), "Japan".into(), "JP".into());
+    Done::Located(Ok(Some(Place { name, country, country_code, latitude: 35.7, longitude: 139.7 })))
+}
+
+#[test]
+fn a_new_user_says_what_they_like_and_gets_stations() {
+    let now = Instant::now();
+    let mut state = first_start();
     let first = screen(&mut state, 100, 30);
     println!("{first}");
-    assert!(first.contains("Welcome to termamp · 1 of 3") && first.contains("What do you like?"));
-    assert!(first.contains("· Jazz") && !first.contains("Stations from"), "your city isn't found yet");
-    state.places.home = Some(Place {
-        name: "Tokyo".into(),
-        country: "Japan".into(),
-        country_code: "JP".into(),
-        latitude: 35.7,
-        longitude: 139.7,
-    });
-    assert!(screen(&mut state, 100, 30).contains("· Stations from Japan"));
+    assert!(first.contains("Welcome to termamp · 1 of 4") && first.contains("What do you like?"));
 
     // Keys and clicks tick; a click beside the rows does nothing.
-    for code in [KeyCode::Down, KeyCode::Down, KeyCode::Right] {
+    for code in [KeyCode::Up, KeyCode::Down, KeyCode::Down, KeyCode::Right] {
         state.on_key(key(code), now);
     }
     state.on_key(key(KeyCode::Char(' ')), now); // Jazz
@@ -380,39 +383,45 @@ fn a_new_user_says_what_they_like_and_gets_stations() {
     click(&mut state, (0, 0), now);
     assert!(screen(&mut state, 100, 30).contains("· Pop"));
 
-    // On a first start the station list is still downloading: ⏎ waits for it.
+    // Local radio: near your city is one ⏎ away.
+    state.on_done(located());
     state.on_key(key(KeyCode::Enter), now);
+    let second = screen(&mut state, 100, 30);
+    println!("{second}");
+    assert!(second.contains("2 of 4") && second.contains("Local radio too?"));
+    assert!(second.contains("▌ Near Tokyo, Japan") && second.contains("No local radio, thanks"));
+    assert_eq!(find(&first, "⏎ next").1, find(&second, "⏎ choose").1, "the popup keeps its size");
+    state.on_key(key(KeyCode::Enter), now);
+
+    // On a first start the station list is still downloading: the next step waits for it.
     state.on_index_progress(23_000);
     let waiting = screen(&mut state, 100, 30);
     assert!(waiting.contains("Getting the station list: 23,000 so far.") && !waiting.contains("add them"));
     assert!(state.on_key(key(KeyCode::Enter), now).is_empty());
     state.on_index(sample_index());
-    let second = screen(&mut state, 100, 30);
-    println!("{second}");
-    assert!(
-        second.contains("2 of 3") && second.contains("✓ Berlin Jazz  DE · Jazz") && second.contains("✓ Tokyo Jazz")
-    );
-    assert!(!second.contains("Paris Pop"));
+    let third = screen(&mut state, 100, 30);
+    println!("{third}");
+    assert!(third.contains("3 of 4") && third.contains("✓ Berlin Jazz  DE · Jazz"), "what you like first");
+    assert!(third.contains("✓ Kamakura Wave") && third.contains("✓ Tokyo Jazz") && !third.contains("Paris Pop"));
 
-    // Back, and some from your country as well.
+    // Back, and without local radio.
     state.on_key(key(KeyCode::Left), now);
-    state.on_key(key(KeyCode::PageDown), now); // not a key of its
-    for _ in 0..8 {
-        state.on_key(key(KeyCode::Down), now);
-    }
-    state.on_key(key(KeyCode::Char(' ')), now);
-    state.on_key(key(KeyCode::Enter), now);
-    let both = screen(&mut state, 100, 30);
-    assert!(both.contains("Kamakura Wave"), "{both}");
+    state.on_key(key(KeyCode::Esc), now);
+    let jazz = screen(&mut state, 100, 30);
+    assert!(jazz.contains("3 of 4") && jazz.contains("✓ Tokyo Jazz") && !jazz.contains("Kamakura Wave"), "{jazz}");
+    state.on_key(key(KeyCode::Left), now);
+    let answers = screen(&mut state, 100, 30);
+    click(&mut state, find(&answers, "Anywhere in the country"), now);
+    assert!(screen(&mut state, 100, 30).contains("✓ Kamakura Wave"));
 
     // Without the first one, they go to the playlist, saved once; ⏎ plays the first.
     state.on_key(key(KeyCode::Char(' ')), now);
     assert_eq!(state.on_key(key(KeyCode::Enter), now), vec![Command::SaveFavorites]);
     let mine: Vec<&str> = state.library.favorites.iter().map(|station| station.name.as_str()).collect();
     assert_eq!(mine, ["Kamakura Wave", "Tokyo Jazz"]);
-    let third = screen(&mut state, 100, 30);
-    println!("{third}");
-    assert!(third.contains("3 of 3") && third.contains("Your playlist is ready, at the top."));
+    let last = screen(&mut state, 100, 30);
+    println!("{last}");
+    assert!(last.contains("4 of 4") && last.contains("Your playlist is ready, at the top."));
     let commands = state.on_key(key(KeyCode::Enter), now);
     assert_eq!(play_command(&commands), Some("Kamakura Wave"));
     assert!(commands.contains(&Command::SaveSettings) && state.popup.is_none());
@@ -420,40 +429,135 @@ fn a_new_user_says_what_they_like_and_gets_stations() {
 }
 
 #[test]
+fn a_new_user_chooses_where_local_radio_is_from() {
+    let now = Instant::now();
+    let mut state = first_start();
+    let press = |state: &mut State, codes: &[KeyCode]| -> String {
+        codes.iter().for_each(|&code| _ = state.on_key(key(code), now));
+        screen(state, 100, 30)
+    };
+    // Your city isn't known (no network, or a time zone without one): only the country.
+    let unknown = press(&mut state, &[KeyCode::Enter]);
+    assert!(unknown.contains("▌ Choose your country…") && !unknown.contains("Near"), "{unknown}");
+    // It's found late: the cursor stays on its answer.
+    assert!(press(&mut state, &[KeyCode::Down]).contains("▌ No local radio, thanks"));
+    state.on_done(Done::Located(Err("offline".into())));
+    assert!(screen(&mut state, 100, 30).contains("▌ No local radio, thanks"));
+    state.on_done(located());
+    let known = screen(&mut state, 100, 30);
+    assert!(known.contains("▌ No local radio, thanks") && known.contains("Near Tokyo, Japan"), "{known}");
+
+    // Another country: the list of them comes with the stations. Letters look for one,
+    // those that are keys elsewhere too.
+    let waiting = press(&mut state, &[KeyCode::Up, KeyCode::Enter]);
+    assert!(waiting.contains("Which country?") && waiting.contains("Getting the station list"), "{waiting}");
+    assert!(press(&mut state, &[KeyCode::Enter]).contains("Which country?"), "none to choose yet");
+    state.on_index(sample_index());
+    let all = screen(&mut state, 100, 30);
+    println!("{all}");
+    assert!(all.contains("▌ France") && all.contains("Germany") && all.contains("Japan"));
+    let typed = press(&mut state, &['k', 'q'].map(KeyCode::Char));
+    assert!(typed.contains("Which country?  kq") && typed.contains("No country is called that."), "{typed}");
+    let japan = press(&mut state, &[KeyCode::Backspace, KeyCode::Backspace, KeyCode::Char('j')]);
+    assert!(japan.contains("▌ Japan") && !japan.contains("Germany"));
+    assert!(press(&mut state, &[KeyCode::Esc]).contains("Local radio too?"), "back, not out");
+    press(&mut state, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    let germany = press(&mut state, &[KeyCode::Down, KeyCode::Enter]);
+    assert!(germany.contains("3 of 4") && germany.contains("✓ Berlin Jazz") && !germany.contains("Tokyo Jazz"));
+}
+
+#[test]
 fn a_new_user_can_skip_and_swap() {
     let now = Instant::now();
     let new = || {
-        let mut state = State::new(0.6, true, Vec::new(), Vec::new());
-        state.apply_settings(&Settings::default(), Palette::builtin(), Depth::TrueColor);
-        state.start();
-        let many = (0..12).map(|i| place(&format!("Station {i:02}"), "FR", "pop", 100 - i)).collect();
+        let mut state = first_start();
+        let many = (0..25).map(|i| place(&format!("Station {i:02}"), "FR", "pop", 100 - i)).collect();
         state.on_index(Index::build(many, Genres::builtin(), 0));
         state
     };
     // esc goes to how it works, then closes: nothing was added, nothing plays.
     let mut state = new();
     assert!(state.on_key(key(KeyCode::Esc), now).is_empty());
-    assert!(screen(&mut state, 100, 30).contains("3 of 3"));
+    assert!(screen(&mut state, 100, 30).contains("4 of 4"));
     assert_eq!(state.on_key(key(KeyCode::Enter), now), vec![Command::SaveSettings]);
     assert!(state.library.favorites.is_empty() && state.popup.is_none());
 
-    // Nothing ticked: the most played. `r` swaps the unticked ones, or all of them.
+    // Nothing ticked, no local radio: the ten most played. Space only ticks and unticks, `s`
+    // swaps the one under the cursor, and `r` the unticked ones, or all of them.
     let mut state = new();
     let offered = |state: &mut State| -> Vec<u32> {
         let text = screen(state, 100, 30);
         text.split("✓ Station ").skip(1).map(|rest| rest[..2].parse().unwrap()).collect()
     };
+    let press = |state: &mut State, ch: char| -> Vec<u32> {
+        state.on_key(key(KeyCode::Char(ch)), now);
+        offered(state)
+    };
     state.on_key(key(KeyCode::Enter), now);
-    assert_eq!(offered(&mut state), [0, 1, 2, 3, 4]);
-    state.on_key(key(KeyCode::Char(' ')), now);
-    assert_eq!(offered(&mut state), [1, 2, 3, 4]);
-    state.on_key(key(KeyCode::Char('r')), now);
-    assert_eq!(offered(&mut state), [5, 1, 2, 3, 4]);
-    state.on_key(key(KeyCode::Char('r')), now);
-    assert_eq!(offered(&mut state), [6, 7, 8, 9, 10]);
-    // Small windows: whatever fits, and no crash.
+    state.on_key(key(KeyCode::Esc), now);
+    assert!(screen(&mut state, 100, 30).contains("s swap · r others · ← back · esc skip"), "all the keys fit");
+    assert_eq!(press(&mut state, 'j'), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(press(&mut state, 's'), [0, 10, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(press(&mut state, ' '), [0, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(press(&mut state, ' '), [0, 10, 2, 3, 4, 5, 6, 7, 8, 9], "the same one again");
+    press(&mut state, ' ');
+    assert_eq!(press(&mut state, 'r'), [0, 11, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(press(&mut state, 'r'), (12..22).collect::<Vec<_>>());
+    // Once there are no others, they stay.
+    for last in [22, 23, 24, 24] {
+        assert_eq!(press(&mut state, 's')[1], last);
+    }
+    press(&mut state, ' ');
+    state.on_key(key(KeyCode::Enter), now);
+    assert_eq!(state.library.favorites.len(), 9, "the unticked one isn't added");
+}
+
+#[test]
+fn another_local_station_comes_for_a_local_one() {
+    let now = Instant::now();
+    let mut state = first_start();
+    let jazz = (0..30).map(|i| place(&format!("Jazz {i:02}"), "FR", "jazz", 100 - i));
+    let local = (0..12).map(|i| place(&format!("Japan {i:02}"), "JP", "news", 50 - i));
+    state.on_index(Index::build(jazz.chain(local).collect(), Genres::builtin(), 0));
+    state.on_done(located());
+    let first = screen(&mut state, 100, 30);
+    click(&mut state, find(&first, "Jazz"), now);
+    state.on_key(key(KeyCode::Enter), now);
+    state.on_key(key(KeyCode::Enter), now);
+    let offered = screen(&mut state, 100, 30);
+    println!("{offered}");
+    assert!(offered.contains("✓ Jazz 04") && offered.contains("✓ Japan 04") && !offered.contains("Japan 05"), "half");
+    // With the mouse: the row, then the key at the bottom.
+    let row = find(&offered, "Japan 02");
+    click(&mut state, row, now);
+    let unticked = screen(&mut state, 100, 30);
+    assert!(unticked.contains("· Japan 02"));
+    click(&mut state, find(&unticked, "s swap"), now);
+    let other = screen(&mut state, 100, 30);
+    assert_eq!(find(&other, "Japan 05"), row, "in its place");
+    assert!(other.contains("✓ Japan 05") && !other.contains("Japan 02"));
+}
+
+#[test]
+fn the_introduction_fits_small_windows() {
+    let now = Instant::now();
+    let mut state = first_start();
+    state.on_index(sample_index());
+    // The desktop app's smallest: the genres in one column, scrolled to the cursor, and
+    // the way on in sight.
+    for _ in 0..15 {
+        screen(&mut state, 40, 12);
+        state.on_key(key(KeyCode::Down), now);
+    }
+    let small = screen(&mut state, 40, 12);
+    println!("{small}");
+    assert!(small.contains("▌ · 80s") && !small.contains("· Pop") && small.contains("⏎ next"));
+    click(&mut state, find(&small, "Reggae & Ska"), now);
+    let ticked = screen(&mut state, 40, 12);
+    assert_eq!(find(&ticked, "✓ Reggae & Ska").1, find(&small, "Reggae & Ska").1, "it stays under the pointer");
+    // Smaller still: whatever fits, and no crash.
     for (width, height) in [(1, 1), (20, 5), (40, 12), (60, 16)] {
-        for step in [Step::Tastes, Step::Stations, Step::Keys] {
+        for step in [Step::Tastes, Step::Local, Step::Country, Step::Stations, Step::Keys] {
             if let Some(Popup::Intro(intro)) = &mut state.popup {
                 intro.step = step;
             }

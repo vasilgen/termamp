@@ -150,12 +150,12 @@ fn open(ui: &mut Ui, width: u16, height: u16, block: Block<'static>) -> Rect {
     inner
 }
 
-/// A row to tick, number `row`: the cursor's bar, the tick and `what` it is, cut to fit. A
-/// click ticks it.
-fn tick_row(ui: &mut Ui, area: Rect, row: usize, on: bool, cursor: bool, what: Line<'static>) {
+/// A row to tick, number `row`: the cursor's bar, whether it's `ticked` (None for a row to
+/// choose, not to tick) and `what` it is, cut to fit. A click ticks or chooses it.
+fn tick_row(ui: &mut Ui, area: Rect, row: usize, ticked: Option<bool>, cursor: bool, what: Line<'static>) {
     let t = ui.t;
-    let bar = if cursor { "▌".fg(t.accent) } else { " ".into() };
-    let mut line = Line::from(vec![bar, " ".into(), if on { "✓ ".fg(t.accent).bold() } else { "· ".fg(t.dim) }]);
+    let mut line = Line::from(vec![if cursor { "▌".fg(t.accent) } else { " ".into() }, " ".into()]);
+    line.spans.extend(ticked.map(|on| if on { "✓ ".fg(t.accent).bold() } else { "· ".fg(t.dim) }));
     line.spans.extend(what.spans);
     let style = if cursor { Style::new().bg(t.selection) } else { Style::new() };
     // The last two columns are the scroll bar's, and room before it.

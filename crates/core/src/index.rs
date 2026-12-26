@@ -22,6 +22,8 @@ use serde::{Deserialize, Serialize};
 use crate::Station;
 use crate::files::write_atomically;
 use crate::genres::Genres;
+use crate::station::short_country;
+use crate::weather::Place;
 
 /// A station, shared: lists hold these instead of copies. Cloning one only counts
 /// another owner ([`Arc`]), and they can go to other threads.
@@ -45,6 +47,9 @@ const GENRE_WEIGHT: f32 = 3.0;
 /// …and a station in the same language counts this much more: radio is talk too.
 const SAME_LANGUAGE: f32 = 1.5;
 
+/// Local radio: stations this near your city come before the rest of the country.
+const NEAR_KM: f64 = 50.0;
+
 /// A tag, and the stations that have it (their positions).
 type Tag = (String, Vec<u32>);
 
@@ -56,6 +61,14 @@ const SINGLE: u32 = u32::MAX;
 pub enum GenreRef {
     Genre(u16),
     Tag(String),
+}
+
+/// A station recommended to a new user, and which of their wishes it's for: a genre, or
+/// local radio. The number only tells the wishes apart.
+#[derive(Debug, Clone)]
+pub struct Suggestion {
+    pub station: StationRef,
+    pub wish: usize,
 }
 
 /// Where a station is, exactly or roughly.
@@ -226,10 +239,18 @@ impl Index {
         self.pick(positions.filter(new).take(limit))
     }
 
-    /// Stations to begin with, for someone who likes these `genres` (by name), and the
-    /// ones from their `country` if it's given: the best of each, in turn. With neither,
-    /// the most played. Only stations that play without ffmpeg, so they play right away.
-    pub fn recommend(&self, genres: &[&str], country: Option<&str>, limit: usize) -> Vec<StationRef> {
+    /// Stations to begin with, for someone who likes these `genres` (by name), and local
+    /// ones from their `country` if it's given, near their `city` first if that is too: the
+    /// best of each, in turn. The local ones come second, so they're there however many
+    /// genres there are. With neither, or none to be found, the most played. Only stations
+    /// that play without ffmpeg, so they play right away.
+    pub fn recommend(
+        &self,
+        genres: &[&str],
+        country: Option<&str>,
+        city: Option<&Place>,
+        limit: usize,
+    ) -> Vec<Suggestion> {
         let mut lists: Vec<Vec<u32>> = Vec::new();
         for (genre, members) in self.genres.list.iter().zip(&self.genre_members) {
             if genres.contains(&genre.name.as_str()) {
@@ -245,16 +266,40 @@ impl Index {
                 lists.push(members);
             }
         }
-        lists.extend(country.and_then(|code| self.by_country.get(code)).cloned());
-        if lists.is_empty() {
-            lists.push((0..self.stations.len() as u32).collect());
+        if let Some(mut local) = country.and_then(|code| self.by_country.get(code)).cloned() {
+            if let Some(city) = city {
+                local.sort_by_cached_key(|&position| !is_near(&self.stations[position as usize], city));
+            }
+            lists.insert(lists.len().min(1), local);
         }
-        let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
-        let in_turn = (0..longest).flat_map(|row| lists.iter().filter_map(move |list| list.get(row).copied()));
-        let mut seen = HashSet::new(); // a station can be in several of the lists
-        let ready = in_turn
-            .filter(|&position| seen.insert(position) && !self.stations[position as usize].likely_needs_ffmpeg());
-        self.one_per_website(ready, None, limit)
+        let found = self.best_in_turn(&lists, limit);
+        if found.is_empty() { self.best_in_turn(&[(0..self.stations.len() as u32).collect()], limit) } else { found }
+    }
+
+    /// The first of each of `lists`, then the next of each, and so on, up to `limit`: each
+    /// station once, one per website, and only those that play without ffmpeg.
+    fn best_in_turn(&self, lists: &[Vec<u32>], limit: usize) -> Vec<Suggestion> {
+        let mut lists: Vec<_> = lists.iter().map(|list| list.iter().copied()).collect();
+        let (mut seen, mut websites) = (HashSet::new(), HashSet::new());
+        let mut fits = |&position: &u32| {
+            let station = &self.stations[position as usize];
+            // `insert` says false when it's there already.
+            !station.likely_needs_ffmpeg()
+                && seen.insert(position)
+                && station.website().is_none_or(|site| websites.insert(site))
+        };
+        let mut found = Vec::new();
+        loop {
+            let before = found.len();
+            for (wish, list) in lists.iter_mut().enumerate() {
+                let next = list.find(&mut fits).map(|position| Arc::clone(&self.stations[position as usize]));
+                found.extend(next.map(|station| Suggestion { station, wish }));
+            }
+            if found.len() == before || found.len() >= limit {
+                found.truncate(limit);
+                return found;
+            }
+        }
     }
 
     pub fn genres(&self) -> &Genres {
@@ -286,6 +331,26 @@ impl Index {
                 Country { count: members.iter().filter(|&&p| self.shows(p, streams)).count(), ..country.clone() }
             })
             .collect()
+    }
+
+    /// The countries `typed` finds, by a part of their name or their short name ("USA"):
+    /// those that start with it first, then those with the most stations. All of them,
+    /// alphabetical, when nothing is typed.
+    pub fn find_countries(&self, typed: &str) -> Vec<&Country> {
+        let (pattern, start) = (words_pattern(typed), typed.trim().to_lowercase());
+        let mut matcher = Matcher::new(Config::DEFAULT);
+        let mut buffer = Vec::new();
+        let mut found: Vec<(bool, &Country)> = Vec::new();
+        for country in self.countries.iter().filter(|country| !country.code.is_empty()) {
+            let names = [country.name.as_str(), short_country(&country.code).unwrap_or_default()];
+            if names.iter().any(|name| pattern.score(Utf32Str::new(name, &mut buffer), &mut matcher).is_some()) {
+                found.push((names.iter().any(|name| name.to_lowercase().starts_with(&start)), country));
+            }
+        }
+        if !start.is_empty() {
+            found.sort_by_key(|&(starts, country)| std::cmp::Reverse((starts, country.count)));
+        }
+        found.into_iter().map(|(_, country)| country).collect()
     }
 
     pub fn country_name(&self, code: &str) -> String {
@@ -486,6 +551,19 @@ fn typical_coordinates(stations: &[Station]) -> HashMap<String, (f64, f64)> {
         .filter(|(key, (lats, _))| !key.contains('|') || lats.len() >= 3)
         .map(|(key, (mut lats, mut longs))| (key, (median(&mut lats), median(&mut longs))))
         .collect()
+}
+
+/// Whether a station is local radio in `city`: by its coordinates, or, as most stations have
+/// none, by its region being named after the city ("Sofia (stolitsa)").
+fn is_near(station: &Station, city: &Place) -> bool {
+    let Some((latitude, longitude)) = station.coordinates() else {
+        return station.state.to_lowercase().contains(&city.name.to_lowercase());
+    };
+    // The distance over a globe (the haversine formula).
+    let (from, to) = (city.latitude.to_radians(), latitude.to_radians());
+    let east = (longitude - city.longitude).to_radians();
+    let part = ((to - from) / 2.0).sin().powi(2) + from.cos() * to.cos() * (east / 2.0).sin().powi(2);
+    2.0 * 6371.0 * part.sqrt().asin() <= NEAR_KM
 }
 
 /// Every word of the query somewhere in the name, in any order.
@@ -783,22 +861,95 @@ mod tests {
                 on("Rock One", "GB", "rock", 100, ""),
                 on("Sofia", "BG", "news", 10, ""),
                 Station { hls: 1, ..on("Needs ffmpeg", "BG", "rock", 800, "") },
+                Station { hls: 1, ..on("Needs it too", "AD", "news", 5, "") },
             ],
             Genres::builtin(),
             0,
         );
         let picks = |genres: &[&str], country, limit| -> Vec<String> {
-            index.recommend(genres, country, limit).iter().map(|station| station.name.clone()).collect()
+            index.recommend(genres, country, None, limit).iter().map(|found| found.station.name.clone()).collect()
         };
         assert_eq!(
             picks(&["Jazz", "Rock"], None, 4),
-            ["Jazz One", "Rock One", "Everything", "Jazz Two"],
+            ["Rock One", "Jazz One", "Everything", "Jazz Two"],
             "in turn; many tags count less; one per website; none that need ffmpeg"
         );
-        assert_eq!(picks(&["Jazz"], Some("BG"), 2), ["Jazz One", "Sofia"], "and some from the country");
+        assert_eq!(picks(&["Jazz", "Rock"], Some("BG"), 3), ["Rock One", "Sofia", "Jazz One"], "a local one second");
         assert_eq!(picks(&["Rock"], Some("GB"), 9), ["Rock One", "Everything"], "each once");
         assert_eq!(picks(&[], None, 2), ["Everything", "Jazz One"], "no wishes: the most played");
         assert_eq!(picks(&["No such genre"], Some("XX"), 1), ["Everything"]);
+        let wishes: Vec<usize> =
+            index.recommend(&["Jazz", "Rock"], Some("BG"), None, 9).iter().map(|found| found.wish).collect();
+        assert_eq!(wishes, [0, 1, 2, 0, 2], "rock, local, jazz, rock, jazz: what each is for");
+        assert_eq!(picks(&[], Some("AD"), 1), ["Everything"], "none there that plays without ffmpeg");
+    }
+
+    #[test]
+    fn local_radio_is_near_your_city_first() {
+        let on = |name: &str, state: &str, clicks: i64, coordinates: Option<(f64, f64)>| Station {
+            state: state.into(),
+            geo_lat: coordinates.map(|c| c.0),
+            geo_long: coordinates.map(|c| c.1),
+            ..station(name, name, "BG", "news", clicks)
+        };
+        let index = Index::build(
+            vec![
+                on("Varna", "Varna", 90, Some((43.2, 27.9))),
+                on("Somewhere", "", 80, None),
+                on("Sofia Region", "Sofia (stolitsa)", 70, None),
+                on("Pernik", "", 60, Some((42.6, 23.03))),
+                on("Sofia but in Burgas", "Sofia", 50, Some((42.5, 27.5))),
+            ],
+            Genres::builtin(),
+            0,
+        );
+        let sofia = Place {
+            name: "Sofia".into(),
+            country: "Bulgaria".into(),
+            country_code: "BG".into(),
+            latitude: 42.7,
+            longitude: 23.32,
+        };
+        let near = |city, limit| -> Vec<StationRef> {
+            index.recommend(&[], Some("BG"), city, limit).into_iter().map(|found| found.station).collect()
+        };
+        assert_eq!(
+            names(&near(Some(&sofia), 9)),
+            ["Sofia Region", "Pernik", "Varna", "Somewhere", "Sofia but in Burgas"],
+            "by region or by distance, then the rest of the country; the most played first in both"
+        );
+        assert_eq!(names(&near(None, 2)), ["Varna", "Somewhere"], "anywhere in it");
+    }
+
+    #[test]
+    fn finds_countries_as_you_type() {
+        let from = |uuid: &str, country: &str, code: &str| Station {
+            country: country.into(),
+            ..station(uuid, uuid, code, "", 1)
+        };
+        let index = Index::build(
+            vec![
+                from("1", "The United States Minor Outlying Islands", "UM"),
+                from("2", "The United States Of America", "US"),
+                from("3", "The United States Of America", "US"),
+                from("4", "The United Kingdom Of Great Britain And Northern Ireland", "GB"),
+                from("5", "Türkiye", "TR"),
+                from("6", "Romania", "RO"),
+                from("7", "Romania", "RO"),
+                from("8", "Oman", "OM"),
+                from("9", "", ""),
+            ],
+            Genres::builtin(),
+            0,
+        );
+        let found = |typed: &str| -> Vec<&str> {
+            index.find_countries(typed).iter().map(|country| country.code.as_str()).collect()
+        };
+        assert_eq!(found(""), ["OM", "RO", "TR", "GB", "UM", "US"], "all of them, by name; not the unknown one");
+        assert_eq!(found("united states"), ["US", "UM"], "the one with the most stations first");
+        assert_eq!(found("oman"), ["OM", "RO"], "but first the one that starts with it");
+        assert_eq!((found("usa"), found("uk"), found("turk")), (vec!["US"], vec!["GB"], vec!["TR"]));
+        assert!(found("atlantis").is_empty());
     }
 
     #[test]

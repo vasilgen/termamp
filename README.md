@@ -20,7 +20,7 @@ Free and open source, under the MIT licence.
 - **The mouse for everything:** whatever can be clicked lights up under the pointer.
 - **Themes:** Classic (the default), Amber, Phosphor, Catppuccin, Gruvbox and Paper (light), or your own.
 - **Fits any window:** wide, narrow or short; smaller windows show fewer boxes, and a very short one (under 30 rows) just the player and your stations.
-- **A friendly start:** tick what you like, get up to five stations to begin your playlist with, and see the few keys you need (those again after each update).
+- **A friendly start:** tick what you like, add local radio if you want it (from near your city, or any country), get up to ten stations to begin your playlist with (`s` swaps one for another like it), and see the few keys you need (those again after each update).
 - **Plays nearly everything:** MP3 and AAC in pure Rust; AAC+, HLS, Opus and the rest through ffmpeg. If ffmpeg isn't installed, termamp downloads a checked copy the first time a station needs it.
 
 ## Install
@@ -100,7 +100,7 @@ Your stations, songs and settings stay in the files above, on your computer. ter
 
 - **radio-browser.info,** for the station list, and to count a play when you start a station (its usage policy asks apps to do this; it feeds the "most played" lists).
 - **The stations themselves,** to play them.
-- **Open-Meteo and OpenStreetMap,** for the weather and the town under the globe. `weather = false` in `config.toml` turns both off.
+- **Open-Meteo and OpenStreetMap,** for the weather and the town under the globe, and to find your city (from your time zone's name) for local radio. `weather = false` in `config.toml` turns both off.
 - **ffmpeg's download,** once, if a station needs ffmpeg and it isn't installed.
 
 Looking a song up opens the service you pick in your browser (or the Spotify app, if you have it). The QR code's link holds the stations' IDs and your theme's name. The phone's page looks the stations up on radio-browser.info and loads their logos from the stations' own sites.

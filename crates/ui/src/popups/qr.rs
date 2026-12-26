@@ -94,7 +94,7 @@ impl State {
     pub(crate) fn tick(&mut self, row: usize) {
         let picker = match &mut self.popup {
             Some(Popup::Qr(picker)) => picker,
-            Some(Popup::Intro(intro)) => return intro.tick(row),
+            Some(Popup::Intro(_)) => return self.pick_in_intro(row),
             _ => return,
         };
         let full = picker.ticked.iter().filter(|&&on| on).count() >= SHARE_MOST;
@@ -203,7 +203,7 @@ pub fn view(ui: &mut Ui, picker: &Picker, playlist: &[StationRef], message: Opti
         let mark = if plain_http(station) { "↗" } else { "▶" };
         let name = station.display_name().to_string().fg(if on { t.text } else { t.dim });
         let line = Line::from(vec![mark.fg(t.dim), " ".into(), name]);
-        tick_row(ui, line_area, row, on, table.selected() == Some(row), line);
+        tick_row(ui, line_area, row, Some(on), table.selected() == Some(row), line);
     }
     draw_scroll_thumb(ui.frame, rows, range.start, playlist.len(), true, t);
     let legend_lines = vec![Line::default(), Line::from("↗ plain http: may open in a new tab".fg(t.dim))];
