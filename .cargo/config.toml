@@ -3,3 +3,8 @@
 radio = "run --release -p termamp --"
 # `cargo desktop` does the same with the desktop app: termamp in its own window.
 desktop = "run --release -p termamp-desktop"
+
+# On Windows, everything the program needs is in it. Otherwise it wants a file of Visual
+# C++'s (VCRUNTIME140.dll), which a new computer hasn't.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

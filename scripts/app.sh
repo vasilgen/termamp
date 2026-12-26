@@ -1,6 +1,9 @@
 #!/bin/sh
-# Makes the desktop app for this Mac: target/termamp.app, with its name and its icon, to
-# open like any other or drag into Applications.
+# Makes the desktop app for a Mac, with its name and its icon:
+#
+#     scripts/app.sh        target/termamp.app, for this Mac, to open like any other app
+#     scripts/app.sh dmg    dist/termamp-macos.dmg, for people to download: the app for
+#                           every Mac (Apple Silicon and Intel), to drag into Applications
 #
 # It's signed "ad hoc": without that, a Mac with Apple Silicon doesn't run it. It isn't
 # notarized, so on another Mac it has to be allowed once in System Settings.
@@ -13,14 +16,26 @@ if [ "$(uname -s)" != Darwin ]; then
 fi
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 
-cargo build --profile dist --locked -p termamp-desktop
+export MACOSX_DEPLOYMENT_TARGET=11.0 # the oldest macOS it runs on
+
+if [ "${1:-}" = dmg ]; then
+    targets="aarch64-apple-darwin x86_64-apple-darwin"
+    rustup target add $targets
+else
+    targets="$(uname -m | sed s/arm64/aarch64/)-apple-darwin"
+fi
+programs=
+for target in $targets; do
+    cargo build --profile dist --locked -p termamp-desktop --target "$target"
+    programs="$programs target/$target/dist/termamp-desktop"
+done
 
 # Put it together in a scratch folder, then move it.
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 contents="$stage/termamp.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$stage/icon.iconset"
-cp target/dist/termamp-desktop "$contents/MacOS/termamp"
+lipo -create $programs -output "$contents/MacOS/termamp" # one file for both
 
 # The icon; @2x is for sharp displays. macOS makes the smaller sizes from these: given
 # ours, it puts them on a grey plate.
@@ -46,7 +61,7 @@ cat > "$contents/Info.plist" <<PLIST
     <key>CFBundleShortVersionString</key><string>$version</string>
     <key>CFBundleVersion</key><string>$version</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
-    <key>LSMinimumSystemVersion</key><string>11.0</string>
+    <key>LSMinimumSystemVersion</key><string>$MACOSX_DEPLOYMENT_TARGET</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>MIT licence</string>
 </dict>
@@ -54,6 +69,17 @@ cat > "$contents/Info.plist" <<PLIST
 PLIST
 codesign --force --sign - "$stage/termamp.app"
 
-rm -rf target/termamp.app
-mv "$stage/termamp.app" target/
-echo "target/termamp.app: $(du -sh target/termamp.app | cut -f1 | tr -d ' ')"
+if [ "${1:-}" = dmg ]; then
+    rm -r "$stage/icon.iconset"
+    chmod 755 "$stage"
+    ln -s /Applications "$stage/Applications"
+    cp crates/desktop/assets/dmg.DS_Store "$stage/.DS_Store" # how it looks: scripts/dmg.py
+    mkdir -p dist
+    made=dist/termamp-macos.dmg
+    hdiutil create -quiet -ov -volname termamp -srcfolder "$stage" -fs HFS+ -format ULMO "$made"
+else
+    made=target/termamp.app
+    rm -rf "$made"
+    mv "$stage/termamp.app" "$made"
+fi
+echo "$made: $(du -sh "$made" | cut -f1 | tr -d ' ')"

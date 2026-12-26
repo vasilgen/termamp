@@ -1,0 +1,96 @@
+# Makes the desktop app's installers, on a Mac and on Windows, and tries them there: each
+# is installed, and the app has to open and stay open.
+#
+# On a version tag (v0.1.1), they go into a new release on GitHub, as a draft: nobody
+# sees it until it's published by hand. Started by hand (Actions > Release > Run
+# workflow), there's no release: the installers are at the bottom of the run's page.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  mac:
+    name: The Mac's disk image
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: scripts/app.sh dmg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: termamp-macos
+          path: dist/termamp-macos.dmg
+          if-no-files-found: error
+
+  try-mac:
+    name: Try it (${{ matrix.os }})
+    needs: mac
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel] # Apple Silicon, and Intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: termamp-macos
+      - name: Copy it to Applications and open it
+        run: |
+          hdiutil attach -nobrowse termamp-macos.dmg
+          cp -R /Volumes/termamp/termamp.app /Applications/
+          codesign --verify --deep --strict /Applications/termamp.app
+          /Applications/termamp.app/Contents/MacOS/termamp &
+          sleep 10
+          kill $! # fails if it has closed by itself
+
+  windows:
+    name: The setup program for Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --profile dist --locked -p termamp-desktop
+      - name: Make the setup program
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" scripts\windows.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install it, open it and remove it
+        run: |
+          $folder = "$env:LOCALAPPDATA\Programs\termamp"
+          Start-Process dist\termamp-windows-setup.exe -ArgumentList /VERYSILENT -Wait
+          $app = Start-Process "$folder\termamp.exe" -PassThru
+          Start-Sleep 10
+          if ($app.HasExited) { throw "termamp closed by itself: $($app.ExitCode)" }
+          Stop-Process $app
+          Wait-Process $app.Id -ErrorAction SilentlyContinue
+          Start-Process "$folder\unins000.exe" -ArgumentList /VERYSILENT -Wait
+          if (Test-Path "$folder\termamp.exe") { throw "termamp is still there" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: termamp-windows
+          path: dist/termamp-windows-setup.exe
+          if-no-files-found: error
+
+  release:
+    name: A draft of the release
+    needs: [mac, try-mac, windows]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: The tag has to be the version in Cargo.toml
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "termamp ${GITHUB_REF_NAME#v}" dist/*
+        env:
+          GH_TOKEN: ${{ github.token }}
