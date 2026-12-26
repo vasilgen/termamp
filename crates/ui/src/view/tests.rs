@@ -17,7 +17,7 @@ use crate::action::Action;
 use crate::globe::view::MAP_ROWS_MIN;
 use crate::lists::browse::Section;
 use crate::lists::view::format_cell;
-use crate::pixels::Pixels;
+use crate::pixels::{FIRST_MARK, Pixels};
 use crate::player::view::{EQ_ROWS, Part, VOLUME_LABEL, big_letters, player_rows, song_spans};
 use crate::player::{bigtext, equalizer};
 use crate::popups::Popup;
@@ -1224,7 +1224,8 @@ fn the_globe_in_pixels_where_images_show() {
     assert_eq!(state.hits.sphere.as_ref().unwrap().theme, state.look.theme.name);
     state.message = None; // "Theme: …", which is drawn again until it goes
 
-    // Under a popup, in dots, as they fade with the rest; nothing moves meanwhile.
+    // Under a popup, in dots: a terminal can't cover a part of a picture; nothing moves
+    // meanwhile.
     state.popup = Some(Popup::Help);
     let buffer = render(&mut state, 132, 44);
     assert!(dots(&buffer, map) > 0);
@@ -1270,7 +1271,7 @@ fn the_name_in_pixels_where_images_show() {
     render(&mut state, 132, 44);
     assert!(state.hits.title_shown.as_ref().unwrap().favorite);
 
-    // Under a popup, in big letters: they fade with the rest.
+    // Under a popup, in big letters: a terminal can't cover a part of a picture.
     state.popup = Some(Popup::Help);
     render(&mut state, 132, 44);
     assert!(state.hits.title_shown.is_none());
@@ -1284,6 +1285,35 @@ fn the_name_in_pixels_where_images_show() {
     render(&mut state, 132, 44);
     let text = screen(&mut state, 132, 44);
     assert!(text.contains("Радио Рекорд") && shown(&state), "{text}");
+}
+
+#[test]
+fn pictures_stay_under_a_popup_in_the_window() {
+    let mut state = browsing();
+    state.pixels = Some(Pixels::Window { aspect: 2.0 });
+    playing(&mut state);
+    let marks = |buffer: &Buffer, area: Rect| {
+        area.positions().filter(|&at| buffer[at].symbol().starts_with(|c| c >= FIRST_MARK)).count()
+    };
+    render(&mut state, 132, 36); // low, so the help reaches the name
+    let buffer = render(&mut state, 132, 36);
+    let (map, title) = (state.hits.map, state.hits.title);
+    let (globe, name) = (marks(&buffer, map), marks(&buffer, title));
+    assert!(globe == map.area() as usize && name == title.area() as usize);
+
+    // They stay where they are, faded with the rest, and the popup covers a part of them.
+    state.popup = Some(Popup::Help);
+    let buffer = render(&mut state, 132, 36);
+    assert_eq!((state.hits.map, state.hits.title), (map, title));
+    assert!(state.hits.sphere.as_ref().unwrap().faded && state.hits.title_shown.as_ref().unwrap().faded);
+    let left = marks(&buffer, map) + marks(&buffer, title);
+    assert!(left > 0 && left < globe + name, "{left} of {globe} and {name}");
+
+    // And come back whole and bright.
+    state.popup = None;
+    let buffer = render(&mut state, 132, 36);
+    assert_eq!((marks(&buffer, map), marks(&buffer, title)), (globe, name));
+    assert!(!state.hits.sphere.as_ref().unwrap().faded && !state.hits.title_shown.as_ref().unwrap().faded);
 }
 
 #[test]

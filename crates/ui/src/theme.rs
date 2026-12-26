@@ -305,6 +305,11 @@ impl Theme {
         Self::new(&faded, self.depth)
     }
 
+    /// The colours of what's behind a popup, if one is open: faded. Otherwise as they are.
+    pub fn behind(&self, popup: bool) -> Self {
+        if popup { self.faded() } else { self.clone() }
+    }
+
     /// The colours it was made from, as RGB: for pictures (the globe in pixels).
     pub fn palette(&self) -> &Palette {
         &self.palette

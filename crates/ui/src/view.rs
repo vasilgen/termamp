@@ -131,7 +131,7 @@ fn screen(frame: &mut Frame, state: &State) -> Hits {
     let mut hits = Hits { moving: state.effects.is_running(), ..Hits::default() };
     // Under a popup, the rest is faded.
     let t = &state.look.theme;
-    let under = if state.modal() { t.faded() } else { t.clone() };
+    let under = t.behind(state.modal());
     let area = frame.area();
     if under.background.is_some() || under.text != Color::Reset {
         let mut style = Style::new().fg(under.text);

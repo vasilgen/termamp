@@ -159,8 +159,8 @@ impl State {
 
     /// Where pictures can be shown, the globe in pixels the size it was last drawn,
     /// painted again only when what it shows changes (it turns, the sun moves on a
-    /// minute, the station, your city or the theme change, or the window's size). A
-    /// terminal that can't take it after all gets the globe in dots.
+    /// minute, a popup fades it, the station, your city or the theme change, or the
+    /// window's size). A terminal that can't take it after all gets the globe in dots.
     fn paint_globe(&mut self, now: Instant) {
         let Some(pixels) = &self.pixels else { return };
         let map = self.hits.map;
@@ -172,11 +172,13 @@ impl State {
             station: self.playing_location().map(|place| (place.longitude, place.latitude)),
             home: self.places.home.as_ref().map(|home| (home.longitude, home.latitude)),
             theme: self.look.theme.name.clone(),
+            faded: self.pictures_faded(),
         };
         if self.globe.painted.as_ref().is_some_and(|painted| painted.shows == shows) {
             return;
         }
-        match picture(pixels, paint(&shows, &self.look.theme), shows.cells, &self.look.theme) {
+        let t = self.look.theme.behind(shows.faded);
+        match picture(pixels, paint(&shows, &t), shows.cells, &t) {
             Some(picture) => self.globe.painted = Some(Painted { shows, picture }),
             None => (self.pixels, self.globe.painted) = (None, None),
         }

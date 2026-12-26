@@ -126,7 +126,7 @@ impl State {
             || self.hits.moving
             // The weather's picture, on screen, is due its next frame, a star by the
             // globe is to twinkle or rest again, or the globe in pixels was painted
-            // again (it's drawn in dots under a popup).
+            // again (in a terminal it's drawn in dots under a popup).
             || (!self.hits.map.is_empty()
                 && (self.hits.weather != self.globe.weather.as_ref().and_then(Showing::picture)
                     || self.hits.twinkle != self.twinkle()

@@ -1,8 +1,9 @@
 //! The station's name in pixels, where pictures can be shown: in a pixel font,
 //! Jersey 15 (`assets/title.txt`, under the OFL), one of its pixels to a block of the
 //! globe's grid, in the station's own case, and a star at its top right.
-//! Elsewhere, and under a popup, the name is in big letters ([`super::bigtext`]). Painted
-//! in the clock's tick, only when what it shows ([`Title`]) changes; drawing only places it.
+//! Elsewhere, and under a popup in a terminal, the name is in big letters
+//! ([`super::bigtext`]). Painted in the clock's tick, only when what it shows ([`Title`])
+//! changes; drawing only places it.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -80,8 +81,9 @@ pub struct Title {
     pub stopped: bool,
     /// The star lit and whole, not an outline: it's in the playlist.
     pub favorite: bool,
-    /// The theme, by name.
+    /// The theme, by name, and whether it's faded, under a popup.
     pub theme: String,
+    pub faded: bool,
     /// Another station: the static on it, by how far it has cleared (see
     /// [`crate::effects`]).
     pub static_step: Option<u8>,
@@ -144,7 +146,8 @@ pub fn paint(shows: &Title, t: &Theme) -> Option<(RgbaImage, Rect)> {
 impl State {
     /// Where pictures can be shown, the station's name in pixels, the size of the
     /// rows last kept for it, painted again only when what it shows changes (another
-    /// station, with its static, stopped or playing, the star, the theme, the window's size).
+    /// station, with its static, stopped or playing, the star, the theme, a popup that
+    /// fades it, the window's size).
     pub(crate) fn paint_title(&mut self) {
         let area = self.hits.title;
         let (Some(pixels), Some(now)) = (&self.pixels, &self.player.now) else { return };
@@ -157,13 +160,15 @@ impl State {
             stopped: now.playback == Playback::Stopped,
             favorite: self.is_favorite(&now.station.stationuuid),
             theme: self.look.theme.name.clone(),
+            faded: self.pictures_faded(),
             static_step: self.effects.static_step(),
         };
         if self.player.title.as_ref().is_some_and(|painted| painted.shows == shows) {
             return;
         }
-        let picture = paint(&shows, &self.look.theme)
-            .and_then(|(blocks, star)| Some((picture(pixels, blocks, shows.cells, &self.look.theme)?, star)));
+        let t = self.look.theme.behind(shows.faded);
+        let picture =
+            paint(&shows, &t).and_then(|(blocks, star)| Some((picture(pixels, blocks, shows.cells, &t)?, star)));
         self.player.title = Some(PaintedTitle { shows, picture });
     }
 }
@@ -173,7 +178,15 @@ mod tests {
     use super::*;
 
     fn title(name: &str, cells: (u16, u16)) -> Title {
-        Title { cells, name: name.into(), stopped: false, favorite: true, theme: "Classic".into(), static_step: None }
+        Title {
+            cells,
+            name: name.into(),
+            stopped: false,
+            favorite: true,
+            theme: "Classic".into(),
+            faded: false,
+            static_step: None,
+        }
     }
 
     #[test]

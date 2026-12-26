@@ -30,8 +30,9 @@ pub struct Sphere {
     /// The station and your city, as longitude and latitude.
     pub station: Option<(f64, f64)>,
     pub home: Option<(f64, f64)>,
-    /// The theme, by name.
+    /// The theme, by name, and whether it's faded, under a popup.
     pub theme: String,
+    pub faded: bool,
 }
 
 /// How much of the place at `longitude` and `latitude` is land, from 0 to 1: the four
@@ -157,6 +158,7 @@ mod tests {
             station: Some((19.0, 15.0)),
             home: None,
             theme: t.name.clone(),
+            faded: false,
         };
         let picture = paint(&shows, &t); // 80 × 80 blocks
         let at = |longitude, latitude| {
@@ -192,6 +194,7 @@ mod tests {
                 station: None,
                 home: None,
                 theme: t.name.clone(),
+                faded: false,
             };
             let blocks = paint(&shows, &t);
             let globe = || blocks.enumerate_pixels().filter(|(_, _, pixel)| pixel[3] > 0);
@@ -215,6 +218,7 @@ mod tests {
             station: None,
             home: None,
             theme: t.name.clone(),
+            faded: false,
         };
         for kind in [ProtocolType::Kitty, ProtocolType::Iterm2, ProtocolType::Sixel] {
             let mut picker = Picker::halfblocks(); // a 10 × 20 font

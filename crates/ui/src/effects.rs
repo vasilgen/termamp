@@ -16,6 +16,7 @@ use ratatui::text::Line;
 use unicode_width::UnicodeWidthStr;
 
 use crate::lists::view::columns_shown;
+use crate::pixels::Pixels;
 use crate::player::state::{Ffmpeg, Playback};
 use crate::shared::scatter;
 use crate::state::{Command, State, thousands};
@@ -137,10 +138,16 @@ impl State {
     }
 
     /// Whether the globe and the station's name show in pixels, where pictures can be
-    /// shown: not under a popup, as they fade with the rest, nor while the whole screen
-    /// moves.
+    /// shown: not while the whole screen moves, nor in a terminal under a popup, which
+    /// can't cover a part of a picture there. In a window it can.
     pub fn pictures(&self) -> bool {
-        !self.modal() && !self.effects.on_whole_screen()
+        let covered = self.modal() && !matches!(self.pixels, Some(Pixels::Window { .. }));
+        !covered && !self.effects.on_whole_screen()
+    }
+
+    /// Whether they're faded with the rest, under a popup.
+    pub(crate) fn pictures_faded(&self) -> bool {
+        self.modal() && self.pictures()
     }
 
     /// Each tick: ends the effects that are over, and starts what moves now that something
