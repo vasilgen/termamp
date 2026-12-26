@@ -133,7 +133,8 @@ This crate builds `termamp-desktop`: termamp in a window of its own, for people 
 - `main.rs`: the window, with winit. It turns the window's keys, clicks and size into the same events a terminal sends, and calls `App`'s methods, 30 times a second (see [The main loop](#the-main-loop)). When the window is covered, nothing is drawn. If there are no speakers, the window says so.
 - `canvas.rs`: `Canvas` draws the cells. To ratatui it's a *backend*, as a terminal is: ratatui compares each screen with the last one and hands over the cells that changed.
   - Lines, blocks and braille dots are drawn as shapes, to the edges of their cells, so frames have no gaps.
-  - Letters come from the font in the app, Cascadia Mono (`assets/`, under the OFL). It has Latin, Greek and Cyrillic. Other scripts, emoji and some symbols come from the computer's own fonts. Each letter is drawn once and kept.
+  - Letters come from the font in the app, JetBrains Mono (`assets/`, under the OFL; the "NL" files, without the joined letters for code). It has Latin, Greek and Cyrillic. Other scripts and emoji come from the computer's own fonts. Each letter is drawn once and kept.
+  - Nine of the app's symbols, such as ★ and ♥, aren't in JetBrains Mono. They come from another font, JuliaMono (OFL too), so they look the same on every computer. `assets/symbols.ttf` holds only those nine (2 KB), and `scripts/symbols.py` makes it. For a new symbol, add it to `SYMBOLS` and run the script.
   - The globe and the station's name are placed last (`place`).
 
 It has no options, and it shares its files with the terminal app: the playlist, the settings and the rest.

@@ -1,7 +1,7 @@
 //! The screen's cells, drawn into pixels. To ratatui this is a [`Backend`], as a terminal
 //! is: it hands over the cells that changed. Lines, blocks and dots are drawn here, to
-//! the edges of their cells, so they join. Letters come from the app's own font, and what
-//! it hasn't (other scripts, emoji) from the computer's, through cosmic-text.
+//! the edges of their cells, so they join. Letters come from the app's own fonts, and what
+//! they haven't (other scripts, emoji) from the computer's, through cosmic-text.
 
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -18,10 +18,16 @@ use ratatui::style::{Color, Modifier};
 use termamp::pixels::FIRST_MARK;
 use unicode_width::UnicodeWidthStr;
 
-/// The font, under the OFL (`assets/CascadiaMono-OFL.txt`).
-const FONT: &str = "Cascadia Mono";
-const FACES: [&[u8]; 2] =
-    [include_bytes!("../assets/CascadiaMono-Regular.ttf"), include_bytes!("../assets/CascadiaMono-Bold.ttf")];
+/// The font for text, and the app's symbols it hasn't, from another one, so they look the
+/// same on every computer. Their licences are in `assets/`.
+const FONT: &str = "JetBrains Mono NL";
+const SYMBOLS_FONT: &str = "termamp symbols";
+const SYMBOLS: &str = "★☆♥♡♪♫◷⚑❚";
+const FACES: [&[u8]; 3] = [
+    include_bytes!("../assets/JetBrainsMonoNL-Regular.ttf"),
+    include_bytes!("../assets/JetBrainsMonoNL-Bold.ttf"),
+    include_bytes!("../assets/symbols.ttf"),
+];
 /// A row is this many times as tall as the text.
 const ROW: f32 = 1.3;
 
@@ -202,8 +208,12 @@ impl Canvas {
         text: f32,
         read: impl FnOnce(&Buffer, &mut FontSystem, &mut SwashCache) -> T,
     ) -> T {
-        let weight = if bold { Weight::BOLD } else { Weight::NORMAL };
-        let look = Attrs::new().family(Family::Name(FONT)).weight(weight);
+        let (font, weight) = match (SYMBOLS.contains(symbol), bold) {
+            (true, _) => (SYMBOLS_FONT, Weight::NORMAL), // it has no bold ones
+            (false, true) => (FONT, Weight::BOLD),
+            (false, false) => (FONT, Weight::NORMAL),
+        };
+        let look = Attrs::new().family(Family::Name(font)).weight(weight);
         let mut buffer = Buffer::new(&mut self.fonts, Metrics::new(text, self.cell.1 as f32));
         buffer.set_wrap(Wrap::None);
         buffer.set_text(symbol, &look, Shaping::Advanced, None);
@@ -456,6 +466,22 @@ mod tests {
         assert!(plain[1] > 20 && plain[0] == 0 && plain[2] == 0, "{plain:?}");
         assert!(ink(" M ".bold().into())[1] > plain[1], "bold has more ink");
         assert!(ink(" ⠿ ".into())[1] > 0 && ink(" Ж ".into())[1] > 0);
+    }
+
+    #[test]
+    fn has_the_apps_symbols() {
+        let mut canvas = Canvas::new();
+        for symbol in format!("{SYMBOLS}←↑→↓↗‹›⏎▲▶◉●•·…✓✗−–—“”").chars().map(String::from)
+        {
+            for bold in [false, true] {
+                let font = canvas.shape(&symbol, bold, 20.0, |buffer, fonts, _| {
+                    let glyph = &buffer.layout_runs().next().unwrap().glyphs[0];
+                    (glyph.glyph_id > 0).then(|| fonts.db().face(glyph.font_id).unwrap().families[0].0.clone())
+                });
+                let own = font.as_deref().is_some_and(|font| font == FONT || font == SYMBOLS_FONT);
+                assert!(own, "{symbol} is from {font:?}: add it to SYMBOLS, and run scripts/symbols.py");
+            }
+        }
     }
 
     #[test]
