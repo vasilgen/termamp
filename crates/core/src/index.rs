@@ -183,7 +183,7 @@ impl Index {
         // 1. Every station that shares a tag, with a score: rarer tags say more ("80s"
         // more than "music"), and genres most.
         let mut scores: HashMap<u32, f32> = HashMap::new();
-        for tag in station.tag_list() {
+        for tag in station.describing_tags() {
             let Some(&i) = self.tag_lookup.get(&tag) else { continue };
             let members = &self.tags[i].1;
             let mut weight = 1.0 / (members.len() as f32).ln_1p();

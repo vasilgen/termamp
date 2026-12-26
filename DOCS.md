@@ -58,7 +58,7 @@ The first three know nothing about the screen: they never use ratatui. That keep
 
 ### `crates/core`: stations and the web
 
-- `station.rs`: a `Station`, as radio-browser describes it (name, country, tags, stream address, codec and so on). Short names for countries, such as "UK", are a data file, `assets/countries.txt`.
+- `station.rs`: a `Station`, as radio-browser describes it (name, country, tags, stream address, codec and so on). Short names for countries, such as "UK", are a data file, `assets/countries.txt`. Some tags say nothing about what a station plays: `hls`, `128 kbps`, `88.1 fm`, `radio`. `describing_tags` leaves them out, for the tags under the name and for More like this; the search and All tags still have them.
 - `api.rs`: talks to radio-browser: search, download the whole list, and report a play (radio-browser asks apps to, for its popularity list).
 - `index.rs`: the local copy of every station. It builds lookups for browsing by country and genre, ranks and filters stations, recommends some to a new user, and searches by name. It's saved to disk so the next start is fast.
 - `genres.rs` and `genres.toml`: the genre list. radio-browser's tags are free text, so one genre (say *Jazz*) covers several tags (`jazz`, `smooth jazz`, `bebop`…).

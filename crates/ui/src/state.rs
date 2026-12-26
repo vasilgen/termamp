@@ -299,7 +299,7 @@ impl State {
                 self.search.changed(now, local);
             }
             Action::SearchTag(number) => {
-                if let Some(tag) = self.player.station().and_then(|station| station.tag_list().nth(number)) {
+                if let Some(tag) = self.player.station().and_then(|station| station.describing_tags().nth(number)) {
                     return self.search_tag(&tag);
                 }
             }

@@ -191,7 +191,7 @@ pub fn star(ui: &mut Ui, at: Rect, favorite: bool) {
 pub fn tags(ui: &mut Ui, row: Rect, station: &Station, spot: Option<&Spot>) {
     let t = ui.t;
     let mut row = row;
-    let first = station.tag_list().next().map(|tag| tag.width() as u16);
+    let first = station.describing_tags().next().map(|tag| tag.width() as u16);
     let room = usize::from(first.map_or(row.width, |first| row.width.saturating_sub(first + 3).max(row.width / 2)));
     if let Some(place) = spot.and_then(|spot| place_line(spot, t, room, Caption::All)) {
         let width = place.width() as u16;
@@ -200,7 +200,7 @@ pub fn tags(ui: &mut Ui, row: Rect, station: &Station, spot: Option<&Spot>) {
     }
     let mut spans = Vec::new();
     let mut x = 0;
-    for (i, tag) in station.tag_list().enumerate() {
+    for (i, tag) in station.describing_tags().enumerate() {
         let gap = if i == 0 { 0 } else { 3 }; // " · "
         let width = tag.width() as u16;
         if x + gap + width > row.width {

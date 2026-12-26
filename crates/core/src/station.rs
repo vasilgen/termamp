@@ -73,6 +73,12 @@ impl Station {
         self.tags.split(',').map(|tag| tag.trim().to_lowercase()).filter(|tag| !tag.is_empty())
     }
 
+    /// The tags that say what the station plays: not those about its stream ("hls",
+    /// "128 kbit/s"), its frequency ("88.1 fm"), or true of any station ("radio").
+    pub fn describing_tags(&self) -> impl Iterator<Item = String> + '_ {
+        self.tag_list().filter(|tag| says_something(tag))
+    }
+
     /// The country without radio-browser's formal prefix ("The United States Of America").
     pub fn country_name(&self) -> &str {
         let name = self.country.trim();
@@ -215,6 +221,41 @@ fn describes_stream(words: &[String], i: usize) -> bool {
     is_unit(word) && is_number(before)
 }
 
+/// Words that say nothing about a station when a tag has no others: [`says_something`].
+const EMPTY_WORDS: [&str; 20] = [
+    "radio",
+    "webradio",
+    "station",
+    "estación",
+    "fm",
+    "am",
+    "dab",
+    "web",
+    "internet",
+    "online",
+    "live",
+    "stream",
+    "streaming",
+    "livestream",
+    "http",
+    "https",
+    "m3u",
+    "m3u8",
+    "video",
+    "test",
+];
+
+/// Whether a tag has a word about what the station plays. "80" does (the decade), but
+/// not "88.1" or "24/7".
+fn says_something(tag: &str) -> bool {
+    let words: Vec<String> = name_words(tag.trim_end_matches("/s")).collect(); // "128 kbit/s"
+    let empty = |i: usize| {
+        let word = words[i].as_str();
+        EMPTY_WORDS.contains(&word) || (is_number(word) && words.len() > 1) || describes_stream(&words, i)
+    };
+    !(0..words.len()).all(empty)
+}
+
 /// Digits only, at least one.
 fn is_number(word: &str) -> bool {
     !word.is_empty() && word.chars().all(|c| c.is_ascii_digit())
@@ -315,6 +356,15 @@ mod tests {
         assert_eq!(station.clickcount, 42);
         assert_eq!(station.geo_lat, None);
         assert_eq!(station.tag_list().collect::<Vec<_>>(), ["jazz", "smooth jazz"]);
+    }
+
+    #[test]
+    fn leaves_out_tags_that_say_nothing() {
+        let tags = "hls,m3u8,Musique,128 kbit/s,64kbps,MP3,aac+,128 aac,hls video,fm,88.1 FM,104.1,1030 am,24/7,\
+                    radio,online radio,estación,public radio,radio france,80,80s,8 bit,live music,#";
+        let station = Station { tags: tags.into(), ..Default::default() };
+        let left: Vec<String> = station.describing_tags().collect();
+        assert_eq!(left, ["musique", "public radio", "radio france", "80", "80s", "8 bit", "live music"]);
     }
 
     #[test]
