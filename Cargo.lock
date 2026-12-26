@@ -3800,7 +3800,6 @@ dependencies = [
  "termamp",
  "termamp-app",
  "termamp-audio",
- "unicode-width",
  "winit",
  "winresource",
 ]

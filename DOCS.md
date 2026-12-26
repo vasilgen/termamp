@@ -136,6 +136,7 @@ This crate builds `termamp-desktop`: termamp in a window of its own, for people 
   - Letters come from the font in the app, JetBrains Mono (`assets/`, under the OFL; the "NL" files, without the joined letters for code). It has Latin, Greek and Cyrillic. Other scripts and emoji come from the computer's own fonts. Each letter is drawn once and kept.
   - Nine of the app's symbols, such as ★ and ♥, aren't in JetBrains Mono. They come from another font, JuliaMono (OFL too), so they look the same on every computer. `assets/symbols.ttf` holds only those nine (2 KB), and `scripts/symbols.py` makes it. For a new symbol, add it to `SYMBOLS` and run the script.
   - The globe and the station's name are placed last (`place`).
+- `rtl.rs`: Arabic, Hebrew and other scripts written from right to left. The app puts letters in cells from left to right, one a cell, so these would read backwards, and Arabic's letters wouldn't join. Before the screen is drawn, `join` makes each stretch of them one cell, as wide as all of its cells, and cosmic-text puts its letters in order and joins them. A number after it, its brackets and the "…" of a name cut short go with it. Two spaces, a `·` or Latin letters end it, so columns stay columns and each tag stays its own button.
 
 It has no options, and it shares its files with the terminal app: the playlist, the settings and the rest.
 

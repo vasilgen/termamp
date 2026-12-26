@@ -12,11 +12,10 @@ use cosmic_text::fontdb::Source;
 use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping, SwashCache, SwashContent, Weight, Wrap};
 use image::RgbaImage;
 use ratatui::backend::{Backend, ClearType, WindowSize};
-use ratatui::buffer::Cell;
+use ratatui::buffer::{Cell, CellDiffOption, CellWidth};
 use ratatui::layout::{Position, Rect, Size};
 use ratatui::style::{Color, Modifier};
 use termamp::pixels::FIRST_MARK;
-use unicode_width::UnicodeWidthStr;
 
 /// The font for text, and the app's symbols it hasn't, from another one, so they look the
 /// same on every computer. Their licences are in `assets/`.
@@ -30,6 +29,10 @@ const FACES: [&[u8]; 3] = [
 ];
 /// A row is this many times as tall as the text.
 const ROW: f32 = 1.3;
+/// Arabic and Hebrew letters are this many times as large as the rest, if they have the
+/// room: they're narrower than their cells, and look small beside Latin ones. Larger, and
+/// a row cuts off their tails.
+const STRETCH: f32 = 1.15;
 
 type Rgb = [u8; 3];
 /// What a theme of yours calls the terminal's own colours: text, and what's behind it.
@@ -167,7 +170,7 @@ impl Canvas {
             return;
         }
         let ((w, h), (x, y)) = (self.cell, self.at(column, row));
-        let wide = w * symbol.width().max(1);
+        let wide = w * usize::from(cell.cell_width()).max(1);
         let (ink, paper) = (rgb(cell.fg, INK), rgb(cell.bg, PAPER));
         // At the window's edge, on to the edge itself.
         let (left, top) = (if column == 0 { 0 } else { x }, if row == 0 { 0 } else { y });
@@ -181,10 +184,13 @@ impl Canvas {
             return;
         }
         let bold = cell.modifier.contains(Modifier::BOLD);
+        // A stretch of text from [`crate::rtl`] isn't kept: there's no end to them.
+        let stretch = matches!(cell.diff_option, CellDiffOption::ForcedWidth(_));
         let glyphs = match self.letters[usize::from(bold)].get(symbol) {
+            _ if stretch => self.glyphs(symbol, bold, wide, stretch).into(),
             Some(glyphs) => glyphs.clone(),
             None => {
-                let glyphs: Rc<[Glyph]> = self.glyphs(symbol, bold, wide).into();
+                let glyphs: Rc<[Glyph]> = self.glyphs(symbol, bold, wide, false).into();
                 self.letters[usize::from(bold)].insert(symbol.to_string(), glyphs.clone());
                 glyphs
             }
@@ -221,15 +227,22 @@ impl Canvas {
         read(&buffer, &mut self.fonts, &mut self.swash)
     }
 
-    /// What a cell says, as pixels, in the middle of its `room`. Letters of another font
-    /// may be wider: those are made smaller.
-    fn glyphs(&mut self, symbol: &str, bold: bool, room: usize) -> Vec<Glyph> {
+    /// What a cell says, as pixels, in the middle of its `room`. Letters of another font may
+    /// be wider: those are made smaller. A `stretch` of right-to-left text starts at the
+    /// left, a little larger.
+    fn glyphs(&mut self, symbol: &str, bold: bool, room: usize, stretch: bool) -> Vec<Glyph> {
         let room = room as f32;
         let width = |buffer: &Buffer| buffer.layout_runs().next().map_or(0.0, |run| run.line_w);
         let wide = self.shape(symbol, bold, self.text, |buffer, _, _| width(buffer));
-        let text = if wide > room * 1.02 { self.text * room / wide } else { self.text };
+        let text = if stretch {
+            self.text * (room / wide).min(STRETCH)
+        } else if wide > room * 1.02 {
+            self.text * room / wide
+        } else {
+            self.text
+        };
         self.shape(symbol, bold, text, |buffer, fonts, swash| {
-            let start = (room - width(buffer)).max(0.0) / 2.0;
+            let start = if stretch { 0.0 } else { (room - width(buffer)).max(0.0) / 2.0 };
             let runs = buffer.layout_runs();
             let glyphs =
                 runs.flat_map(|run| run.glyphs.iter().map(move |glyph| glyph.physical((start, run.line_y), 1.0)));
@@ -466,6 +479,28 @@ mod tests {
         assert!(plain[1] > 20 && plain[0] == 0 && plain[2] == 0, "{plain:?}");
         assert!(ink(" M ".bold().into())[1] > plain[1], "bold has more ink");
         assert!(ink(" ⠿ ".into())[1] > 0 && ink(" Ж ".into())[1] > 0);
+    }
+
+    #[test]
+    fn right_to_left_text_leaves_nothing_behind() {
+        let mut terminal = window();
+        // The columns with something in them.
+        let mut inked = |text: &'static str| {
+            terminal
+                .draw(|frame| {
+                    frame.render_widget(Line::from(text).style(on_blue()), frame.area());
+                    crate::rtl::join(frame.buffer_mut());
+                })
+                .unwrap();
+            let canvas = terminal.backend();
+            let ((w, h), (left, top)) = (canvas.cell, canvas.corner);
+            let ink = |x: &usize| (top..top + h).any(|y| pixel(canvas, *x, y) != BLUE);
+            (left..left + 10 * w).filter(ink).map(|x| (x - left) / w).max()
+        };
+        assert!(inked("רדיו חיפה").unwrap() > 4, "several cells wide");
+        assert!(inked("רד").unwrap() < 2, "a shorter one: the rest is drawn over");
+        assert!(inked("רדיו חיפה").unwrap() > 4);
+        assert_eq!(inked("M    "), Some(0), "also where there were spaces, and are again");
     }
 
     #[test]

@@ -7,6 +7,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod canvas;
+mod rtl;
 
 use std::num::NonZeroU32;
 use std::path::Path;
@@ -183,7 +184,10 @@ impl Open {
     fn draw(&mut self) -> Result<()> {
         match &mut self.app {
             Ok(app) => {
-                self.terminal.draw(|frame| app.draw(frame))?;
+                self.terminal.draw(|frame| {
+                    app.draw(frame);
+                    rtl::join(frame.buffer_mut());
+                })?;
                 self.terminal.backend_mut().place(app.pictures());
             }
             Err(problem) => {
