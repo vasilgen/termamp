@@ -28,7 +28,7 @@ pub enum Caption {
 }
 
 /// `Munich, DE · 12:01 · 1° cloudy`: where the station playing is (its town, or its
-/// region, and its country's code), the time there and the weather; before anything
+/// region, and its country's code; its country when that's all there is), the time there and the weather; before anything
 /// plays, your city. In at most `room` columns: the weather's words go first, then the
 /// weather, the time and the town. `…` while the weather is on its way.
 pub fn place_line(spot: &Spot, t: &Theme, room: usize, caption: Caption) -> Option<Line<'static>> {

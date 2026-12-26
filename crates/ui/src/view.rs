@@ -208,7 +208,7 @@ fn search_rows(height: u16) -> u16 {
 }
 
 /// termamp's name in the middle. On the left the dot, pulsing slowly while the radio
-/// plays like a light on air, and how long the station has played or what's happening;
+/// plays like a light on air, red when the station won't play, and how long the station has played or what's happening;
 /// on the right the station count, ffmpeg and the clock.
 fn draw_header(ui: &mut Ui, area: Rect, state: &State) {
     let (t, frame) = (ui.t, &mut *ui.frame);
@@ -223,6 +223,7 @@ fn draw_header(ui: &mut Ui, area: Rect, state: &State) {
             let seconds = now.started.map_or(0.0, |started| started.elapsed().as_secs_f32());
             t.accent_toward_page((1.0 - (seconds * TAU / PULSE).cos()) / 2.0 * PULSE_DEPTH)
         }
+        Some(now) if matches!(now.playback, Playback::Failed(_)) => t.error,
         _ => t.accent,
     };
     // After the frame's corner and a stroke of it; two columns of it before the name. The

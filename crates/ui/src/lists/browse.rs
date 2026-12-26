@@ -145,6 +145,14 @@ impl Sort {
     }
 }
 
+/// What a search that finds nothing says, and what to try instead.
+pub fn no_match(query: &str) -> String {
+    match query.strip_prefix('#') {
+        Some(tag) => format!("No stations are tagged “{tag}”. Without the #, it searches their names."),
+        None => format!("No stations match “{query}”. Try fewer letters, or a tag: #jazz."),
+    }
+}
+
 pub fn sorted(mut stations: Vec<StationRef>, sort: Sort) -> Vec<StationRef> {
     match sort {
         Sort::Natural => {}
@@ -428,7 +436,7 @@ fn build(source: &Source, context: &Context) -> (String, Entries, String) {
         },
         Source::Search(query) => {
             let list = index.map(|index| index.search(query, RESULT_LIMIT, streams)).unwrap_or_default();
-            (format!("“{query}”"), (stations(list), format!("No stations match “{query}”.")))
+            (format!("“{query}”"), (stations(list), no_match(query)))
         }
         Source::Played => (
             "Played songs".to_string(),

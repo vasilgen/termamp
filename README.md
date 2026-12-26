@@ -136,7 +136,7 @@ Two rules keep the code small: `core`, `audio` and `app` never import anything a
 - On Windows, termamp can't download ffmpeg yet: stations that need it (AAC+, HLS, Ogg) play once you [install it](https://ffmpeg.org/download.html).
 - To select text with the mouse, hold Option (macOS) or Shift (most Linux terminals), or start with `--no-mouse`.
 - Keep one termamp open at a time, the desktop app or the terminal app: two would save their playlists over each other's.
-- The desktop app is used on macOS only so far. In its window, Arabic and Hebrew names read left to right, and typing Chinese, Japanese or Korean in the search doesn't work yet.
+- The desktop app is used on macOS only so far. In its window, typing Chinese, Japanese or Korean in the search doesn't work yet.
 - In a terminal, it looks best in Ghostty, iTerm2, WezTerm, kitty or Windows Terminal. Terminal.app gets 256 colours.
 
 ## Credits

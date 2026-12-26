@@ -22,7 +22,7 @@ use crate::player::state::Ffmpeg;
 use crate::shared::{
     LEFT_TITLED, LIST_PADDING, Ui, clickable, draw_scroll_thumb, framed, sides, truncate, window, wrapped_rows,
 };
-use crate::state::{PLAYED, Pane, RECENT, SIMILAR, State, thousands};
+use crate::state::{PLAYED, Pane, RECENT, SIMILAR, State, found, thousands};
 use crate::theme::Theme;
 use crate::view::GRID;
 
@@ -150,7 +150,8 @@ pub(crate) fn draw_column(ui: &mut Ui, area: Rect, state: &State, pane: Pane, pa
         None => title.push(Span::styled(name, style)),
     }
     if column.source != Source::Library && !column.is_empty() {
-        title.push(format!(" · {}", thousands(column.len())).fg(t.dim));
+        let count = if matches!(column.source, Source::Search(_)) { found } else { thousands };
+        title.push(format!(" · {}", count(column.len())).fg(t.dim));
     }
     // The sort and "best streams" only when they fit: a title mustn't run into the corner.
     let mut notes = Vec::new();

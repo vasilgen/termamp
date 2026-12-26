@@ -9,7 +9,7 @@ use termamp_app::jobs::Job;
 use termamp_core::Station;
 use termamp_core::index::StationRef;
 
-use crate::lists::browse::{Column, Section, Source};
+use crate::lists::browse::{Column, Section, Source, no_match};
 use crate::state::{Command, MINE, State, friendly_error};
 
 /// Wait this long after the last keystroke before searching the directory online
@@ -136,7 +136,7 @@ impl State {
                     self.lists.api_top = stations;
                     self.refresh_where(|source| *source == Source::Section(Section::Top));
                 } else if let Some(results) = &mut self.search.results {
-                    results.empty = format!("No stations match “{query}”.");
+                    results.empty = no_match(&query);
                     results.resort(&stations, self.lists.sort);
                     if !results.is_empty() {
                         results.table.select(Some(0));

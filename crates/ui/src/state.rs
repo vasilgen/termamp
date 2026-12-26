@@ -21,7 +21,7 @@ use crate::effects::Effects;
 use crate::globe::sphere::Sphere;
 use crate::globe::state::{Globe, Twinkle};
 use crate::globe::weather::Picture;
-use crate::lists::browse::{Section, Source};
+use crate::lists::browse::{RESULT_LIMIT, Section, Source};
 use crate::lists::state::Lists;
 use crate::look::Look;
 use crate::pixels::Pixels;
@@ -496,6 +496,11 @@ pub fn thousands(number: usize) -> String {
     let digits = number.to_string();
     let groups: Vec<_> = digits.as_bytes().rchunks(3).rev().map(String::from_utf8_lossy).collect();
     groups.join(",")
+}
+
+/// How many stations a search found: `2`, or `500+` when there are more than it shows.
+pub fn found(results: usize) -> String {
+    if results >= RESULT_LIMIT { format!("{RESULT_LIMIT}+") } else { thousands(results) }
 }
 
 /// Turns error chains into a short sentence, about a station or the station list.

@@ -73,11 +73,11 @@ pub fn view(ui: &mut Ui, state: &State) {
         blank(),
         heading("Mouse"),
         note("click to select, again to play"),
-        note("☆ to add to the playlist, ♡ to like"),
+        note("☆ adds to the playlist, ♡ likes"),
         note("‹ in a list's title to go back"),
         note("a tag under the name: its stations"),
-        note("click any key, here or at the bottom"),
-        note("wheel: scroll; on the player, volume"),
+        note("click a key, here or at the bottom"),
+        note("wheel: scroll, or volume (player)"),
     ];
     let right = vec![
         heading("Browse"),
@@ -150,7 +150,9 @@ pub fn view(ui: &mut Ui, state: &State) {
     let [columns, _, footer_area] =
         Layout::vertical([Constraint::Fill(1), Constraint::Length(1), Constraint::Length(footer.len() as u16)])
             .areas(inner);
-    let [left_area, right_area] = Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(columns);
+    let [left_area, _, right_area] =
+        Layout::horizontal([Constraint::Length(column_width), Constraint::Length(2), Constraint::Fill(1)])
+            .areas(columns);
     column(ui, left_area, left);
     column(ui, right_area, right);
     ui.text(footer_area, footer);

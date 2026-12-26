@@ -865,7 +865,10 @@ fn the_top_fits_wide_narrow_and_short_windows() {
         row(&wide, 5).starts_with("│  █▀▄ █▀▀ █▀▄") && row(&wide, 5).contains(" ☆ "),
         "the name, with room for another line of it on top, and the star after it"
     );
-    assert!(row(&wide, 8).starts_with("│  jazz  ") && row(&wide, 8).contains("DE    │"), "the tags under the name");
+    assert!(
+        row(&wide, 8).starts_with("│  jazz  ") && row(&wide, 8).contains("Germany    │"),
+        "the tags under the name"
+    );
     let player_blank = |y| row(&wide, y).chars().take(66).all(|ch| ch == '│' || ch == ' ');
     assert!((9..=10).all(player_blank) && row(&wide, 11).starts_with("│  ▁▁▁▁▁▁▁▁▁▁"), "the equalizer, 3 rows");
     assert!(player_blank(12), "room above the song");
@@ -1088,7 +1091,7 @@ fn the_globe_turns_to_the_station() {
         let rule = (map.bottom()..44).find(|&y| line(y).starts_with("───")).expect("a line between");
         [rule - 2, rule - 1, rule + 1, rule + 2].map(line)
     };
-    assert_eq!(caption(&text), ["JP", "…", "", ""], "while they're fetched");
+    assert_eq!(caption(&text), ["Japan", "…", "", ""], "the country until the town is known, … for the rest");
     let tokyo = termamp_app::places::town_key(35.68, 139.76);
     let asked =
         |commands: Vec<Command>| commands.iter().any(|command| matches!(command, Command::Run(Job::FindTown { .. })));
@@ -2090,4 +2093,53 @@ fn a_long_search_shows_its_end_as_you_type() {
         let text = screen(&mut state, width, height);
         assert!(text.contains("and its end▏"), "{width}x{height}:\n{text}");
     }
+}
+
+#[test]
+fn a_station_that_wont_play_turns_the_dot_red() {
+    let mut state = browsing();
+    playing(&mut state);
+    let dot = |state: &mut State| {
+        let buffer = render(state, 110, 40);
+        let at = find(&text_of(&buffer), "◉");
+        buffer[at].fg
+    };
+    let playing = dot(&mut state);
+    state.on_engine(Event::Failed("http status: 404".into()));
+    let error = state.look.theme.error;
+    assert!(dot(&mut state) == error && playing != error);
+}
+
+#[test]
+fn a_search_says_when_there_are_more_than_it_shows() {
+    let mut state = loaded();
+    let many = (0..700).map(|i| Station { clickcount: i, ..station(&format!("Radio {i}")) }).collect();
+    state.on_index(Index::build(many, Genres::builtin(), 0));
+    state.search.text = "radio".into();
+    state.search();
+    let text = screen(&mut state, 130, 40);
+    assert!(text.contains("500+ found") && text.contains("“radio” · 500+"), "{text}");
+    state.search.text = "zzzz".into();
+    state.search();
+    let text = screen(&mut state, 130, 40);
+    assert!(text.contains("0 found") && text.contains("letters, or a tag: #jazz."), "{text}");
+    state.search.text = "#zzzz".into();
+    state.search();
+    assert!(state.search.results.as_ref().unwrap().empty.contains("Without the #"), "a tag: its name instead");
+}
+
+#[test]
+fn the_helps_columns_stay_apart() {
+    let mut state = browsing();
+    state.on_key(key(KeyCode::Char('?')), Instant::now());
+    let text = screen(&mut state, 80, 40);
+    let line = text.lines().find(|line| line.contains("a tag under the name")).unwrap();
+    println!("{text}");
+    for (left, right) in
+        [("open in Spotify, YouTube…", "best stream only: off"), ("click a key, here or at the bottom", "│")]
+    {
+        assert!(text.lines().any(|line| line.contains(left)), "{left} is whole");
+        assert!(text.contains(right), "{right} is whole");
+    }
+    assert!(line.contains("its stations  "), "two columns of space at the least: {line}");
 }

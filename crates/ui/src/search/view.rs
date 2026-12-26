@@ -11,7 +11,7 @@ use unicode_width::UnicodeWidthStr;
 
 use super::state::Search;
 use crate::shared::{INDENT, LIST_PADDING, Ui, clickable, framed, sides, spinner, split_row};
-use crate::state::thousands;
+use crate::state::found;
 
 /// The search, in a box like the lists' (its line lights up while you type); in a short
 /// window, a line without one. On the right, how many it found, or a spinner while it
@@ -30,7 +30,7 @@ pub fn search_box(ui: &mut Ui, area: Rect, search: &Search, clock: Instant) {
     };
     let right = match &search.results {
         Some(_) if search.loading => Line::from(vec![spinner(clock).fg(t.accent), " searching".fg(t.dim)]),
-        Some(results) => Line::from(format!("{} found", thousands(results.len())).fg(t.dim)),
+        Some(results) => Line::from(format!("{} found", found(results.len())).fg(t.dim)),
         None => Line::default(),
     };
     let left = if search.active {

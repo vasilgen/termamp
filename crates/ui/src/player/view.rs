@@ -445,7 +445,8 @@ fn bars(ui: &mut Ui, area: Rect, meter: &Meter, segments: bool) -> Option<usize>
                 }
                 (BLOCKS[fill], t.equalizer(height))
             } else if peak_here {
-                (if peak - row * 8 >= 5 { "▔" } else { "▁" }, t.peak)
+                // High in the top row it would look like a line under the words above.
+                (if peak - row * 8 >= 5 && row + 1 < rows { "▔" } else { "▁" }, t.peak)
             } else if glow_fill > 0 {
                 (BLOCKS[glow_fill], t.afterglow(height, strength))
             } else if row == 0 {
