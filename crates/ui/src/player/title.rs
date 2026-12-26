@@ -1,8 +1,8 @@
 //! The station's name in pixels, where pictures can be shown: in a pixel font,
 //! Jersey 15 (`assets/title.txt`, under the OFL), one of its pixels to a block of the
-//! globe's grid, in the station's own case, and a star after it. Elsewhere, and under a
-//! popup, the name is in big letters ([`super::bigtext`]). Painted in the clock's tick,
-//! only when what it shows ([`Title`]) changes; drawing only places it.
+//! globe's grid, in the station's own case, and a small star at its top right.
+//! Elsewhere, and under a popup, the name is in big letters ([`super::bigtext`]). Painted
+//! in the clock's tick, only when what it shows ([`Title`]) changes; drawing only places it.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -25,14 +25,22 @@ const FONT: &str = include_str!("../../assets/title.txt");
 pub const LINE_ROWS: u16 = 3;
 const LINE: i32 = LINE_ROWS as i32 * BLOCKS.1 as i32;
 const FIRST_ROW: i32 = 1;
-/// Where the capitals start in a line, and how tall they are, in blocks.
-const CAPITALS: (i32, i32) = (5, 15);
-/// The star after the name: five dots wide and four tall, as after the big letters, a dot
-/// three blocks, so it's four fifths of the capitals; and the blocks before it.
-const STAR: [&str; 4] = ["..#..", "#####", ".###.", ".#.#."];
-const STAR_DOT: i32 = 3;
-const STAR_GAP: i32 = 8;
-const STAR_WIDTH: i32 = 5 * STAR_DOT;
+/// Where the capitals start in a line, in blocks. They're 15 tall.
+const CAPITALS: i32 = 5;
+/// The star at the name's top right, a little under half as tall as the capitals, and the
+/// blocks before it.
+#[rustfmt::skip]
+const STAR: [&str; 7] = [
+    "...#...",
+    "...#...",
+    "#######",
+    ".#####.",
+    "..###..",
+    ".##.##.",
+    ".#...#.",
+];
+const STAR_WIDTH: i32 = STAR[0].len() as i32;
+const STAR_GAP: i32 = 4;
 
 /// A character of the font: how far the next starts, where its pixels start (0, or left
 /// of that), and its rows of pixels, each with as many bits as it has pixels.
@@ -118,17 +126,15 @@ pub fn paint(shows: &Title, t: &Theme) -> Option<(RgbaImage, Rect)> {
             pen += glyph.advance;
         }
     }
-    let (x, y) = (width(&lines[0])? as i32 + STAR_GAP, first + CAPITALS.0);
+    let (x, y) = (width(&lines[0])? as i32 + STAR_GAP, first + CAPITALS);
     for (dy, row) in STAR.iter().enumerate() {
         for (dx, _) in row.bytes().enumerate().filter(|&(_, dot)| dot == b'#') {
-            for (sx, sy) in (0..STAR_DOT).flat_map(|sx| (0..STAR_DOT).map(move |sy| (sx, sy))) {
-                put(x + dx as i32 * STAR_DOT + sx, y + dy as i32 * STAR_DOT + sy, star);
-            }
+            put(x + dx as i32, y + dy as i32, star);
         }
     }
     let (across, down) = (i32::from(BLOCKS.0), i32::from(BLOCKS.1));
     let (left, top) = (x / across, y / down);
-    let (right, bottom) = ((x + STAR_WIDTH + across - 1) / across, (y + 4 * STAR_DOT + down - 1) / down);
+    let (right, bottom) = ((x + STAR_WIDTH + across - 1) / across, (y + STAR.len() as i32 + down - 1) / down);
     Some((blocks, Rect::new(left as u16, top as u16, (right - left) as u16, (bottom - top) as u16)))
 }
 
@@ -186,9 +192,10 @@ mod tests {
         let lit = |y: u32| (0..240).filter(|&x| blocks.get_pixel(x, y)[3] == 255).count();
         assert!((0..24).all(|y| lit(y) == 0), "nothing on the top line");
         assert!(lit(24 + 10) > 0, "the name on the bottom one");
-        // The star's 15 × 12 blocks, from the capitals' top (block 5 of the line): the
-        // cells it touches, to click.
-        assert_eq!((star.y, star.height, star.width), (3, 3, 5), "the star, a little after the name");
+        // The star's 7 × 7 blocks, from the capitals' top (block 5 of the line): the cells
+        // it touches, to click.
+        assert_eq!((star.y, star.height), (3, 2), "at the top");
+        assert!((2..=3).contains(&star.width), "{star:?}");
         let at = |x, y| blocks.get_pixel(x, y).0;
         let (Rgb(r, g, b), x) = (p.star, u32::from(star.x) * 4);
         assert!((x..x + 16).any(|x| at(x, 24 + 5) == [r, g, b, 255]), "lit, in the playlist");

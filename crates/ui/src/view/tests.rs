@@ -120,8 +120,7 @@ fn draws_the_main_screen() {
     let before: String = text.lines().nth(usize::from(y)).unwrap().chars().take(usize::from(x)).collect();
     assert_eq!(before.trim_matches(['│', '┃', ' ']), "", "nothing before the big letters: {before}");
     let tags = text.lines().nth(usize::from(y) + 2).unwrap().split("││").next().unwrap().trim_matches(['│', '┃', ' ']);
-    let star = crate::player::view::BIG_STAR;
-    assert!(text.contains(&format!("{}  {}", letters[0], star[0])), "a small star after the name, at the top: {text}");
+    assert!(text.contains(&format!("{} ☆", letters[0])), "a small star at the name's top right: {text}");
     assert!(tags.starts_with("ambient") && !tags.contains('☆'), "the name in big letters, its tags under it: {tags}");
     assert!(
         text.lines().any(|line| line.contains("♪ Clinic - Energies  ♡") && line.trim_end().ends_with("MP3 · 70 kbps")),
@@ -692,14 +691,14 @@ fn the_panel_buttons_act_on_the_station_playing() {
             .map(|&(area, _)| area)
             .unwrap()
     };
-    let _ = text;
     let at = star(&state);
     click(&mut state, (at.x, at.y), now); // the star after the name
     assert!(state.is_favorite("Berlin Jazz") && !state.is_favorite("Kamakura Wave"));
+    state.on_pointer((0, 0).into()); // under the pointer, it lights up
     let buffer = render(&mut state, 130, 30);
     let at = star(&state);
-    assert_eq!(buffer[(at.x + 2, at.y)].symbol(), "█", "the star, in the letters' dots");
-    assert_eq!(buffer[(at.x + 2, at.y)].fg, state.look.theme.star, "in the star colour");
+    assert_eq!(buffer[(at.x, at.y)].symbol(), "★", "in the playlist");
+    assert_eq!(buffer[(at.x, at.y)].fg, state.look.theme.star, "in the star colour");
     assert_eq!(click(&mut state, find(&text, "❚❚ Pause"), now), vec![Command::Stop]);
     let text = screen(&mut state, 130, 30);
     assert!(text.contains("▶ Play"));
@@ -863,7 +862,7 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     assert!(row(&wide, 16).contains("╭ Played songs · 1") && row(&wide, 16).contains("╭ More like Berlin Jazz"));
     assert!(row(&wide, 31).starts_with("╭ Library") && unlined(&wide, 38), "then 8");
     assert!(
-        row(&wide, 5).starts_with("│  █▀▄ █▀▀ █▀▄") && row(&wide, 5).contains("▄▄█▄▄"),
+        row(&wide, 5).starts_with("│  █▀▄ █▀▀ █▀▄") && row(&wide, 5).contains(" ☆ "),
         "the name, with room for another line of it on top, and the star after it"
     );
     assert!(row(&wide, 8).starts_with("│  jazz  ") && row(&wide, 8).contains("DE    │"), "the tags under the name");
@@ -933,10 +932,11 @@ fn the_top_fits_wide_narrow_and_short_windows() {
     );
     assert!(row(&narrow, 27).contains("Playlist") && narrow.contains("Press f on a station"), "{narrow}");
     assert!(unlined(&narrow, 46) && row(&narrow, 47).contains("Top stations"), "{narrow}");
-    for needle in ["▄▄█▄▄", "00:00", "DE", "♪ Clinic - Energies", "MP3 · 90 kbps", "❚❚ Pause", "vol ━"]
-    {
+    for needle in ["00:00", "DE", "♪ Clinic - Energies", "MP3 · 90 kbps", "❚❚ Pause", "vol ━"] {
         assert!(narrow.contains(needle), "{needle}");
     }
+    let star = state.hits.buttons.iter().any(|(_, action)| matches!(action, Action::ToggleFavoritePlaying));
+    assert!(star, "the star, to click");
 
     // Short: the player keeps its song and buttons, the lists their rows.
     let short = screen(&mut state, 60, 30);
@@ -1252,7 +1252,8 @@ fn the_name_in_pixels_where_images_show() {
     let title = state.hits.title;
     assert_eq!(title.height, 6, "the rows kept for the name");
     assert_eq!(state.hits.title_shown.as_ref().map(|shows| shows.name.as_str()), Some("Berlin Jazz"));
-    assert!(!text_of(&buffer).contains(crate::player::view::BIG_STAR[0]), "not in big letters");
+    let letters = bigtext::render("Berlin Jazz", 200, 1).unwrap();
+    assert!(!text_of(&buffer).contains(letters[0].trim_end()), "not in big letters");
     // What was drawn is what was painted: nothing more to draw for it (the equalizer
     // moves meanwhile, so the screen is drawn anyway).
     let shown =
