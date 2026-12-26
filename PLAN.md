@@ -104,8 +104,12 @@ Moved ahead of the QR picker, so the QR code and the web player can be tried liv
 
 termamp in its own window, for Windows and macOS: the same app, opened like any program, for people who never use a terminal. It keeps the TUI look: the screen is still text cells in one monospace font, drawn into the window, and the globe is a picture in it.
 
-- [ ] **A window for the app:** the same `State`, `update` and screen code; the window's keys, mouse and size go into the same `App::handle`. ratatui draws into the window instead of a terminal; the way to do it is to choose by trying (see the open questions). No web view (no Tauri, no Electron).
-- [ ] **A font in the app:** one monospace font with a licence that fits MIT (OFL is fine), so it looks the same everywhere.
+- [x] **A window for the app** (`crates/desktop`, `cargo desktop`): the same `State`, `update` and screen code; the window's keys, mouse and size go into the same `App::handle`. We draw the cells ourselves, with `winit` (the window), `softbuffer` (the pixels) and `cosmic-text` (the letters). No web view (no Tauri, no Electron).
+  - **Tried:** `soft_ratatui` (no letters outside its font, gaps in the lines), `egui_ratatui` (over twice the work for the processor, and the app froze while its window was covered) and `ratatui-wgpu` (an Arabic name turned its whole row around; 3 MB more). Ours shows every script and joined lines.
+  - **Numbers:** 10.3 MB to download, open in 0.3 s, about 15% of one processor core while the equalizer moves in a large window, and nothing drawn while it's covered.
+  - **Fixed on the way:** the introduction would have opened again at each change between the two apps. On Windows, ffmpeg would have opened a terminal window of its own.
+  - **Not yet:** it hasn't run on Windows or Linux. Arabic and Hebrew names read left to right, their letters not joined. Typing Chinese, Japanese or Korean in the search needs the system's input method.
+- [ ] **A font in the app:** one monospace font with a licence that fits MIT (OFL is fine), so it looks the same everywhere. Cascadia Mono is in now (1.2 MB); to compare with JetBrains Mono (0.6 MB).
 - [ ] **The app's look as an app:** its icon, its name in the menu bar and the Dock or the taskbar, the window's size remembered.
 
 ### 7. Installs
@@ -135,6 +139,7 @@ Nothing paid: no Apple Developer Program, no bought Windows certificate.
 | ------------ | -------- |
 | Stack        | Rust only; ratatui; threads, no async; no web runtime |
 | Interface    | The Elm architecture (as Redux), with no libraries |
+| Desktop app  | A crate of its own, so the terminal app stays small. We draw the cells ourselves; `unsafe` code only in its one function for a macOS setting |
 | Releases     | MIT; the terminal app, and the desktop app for Windows and macOS (installers). Unsigned or signed ad hoc: nothing paid to Apple or Microsoft |
 | Site         | Static, on GitHub Pages |
 | Server       | None (`ssh termamp.com` dropped) |
@@ -146,7 +151,6 @@ Nothing paid: no Apple Developer Program, no bought Windows certificate.
 
 - Two termamps open at once each save their own playlist over the other's: read the file again before saving, or leave it.
 - To check on Windows and Linux: when the speakers go away, the sound may not come back until termamp starts again.
-- How the desktop app draws its window: `soft_ratatui` or `egui_ratatui` (ratatui drawn into pixels, then shown with `winit`), `ratatui-wgpu`, or our own cell drawing. Chosen by trying each for size, speed and how text looks.
 - The desktop app on Linux too (an AppImage or a `.deb`): little more work, if the window works there.
 - Free signing for Windows: the SignPath Foundation signs open-source projects at no cost, which would take away SmartScreen's warning. To ask. Apple has no free way to notarize.
 - To check: whether winget and a Homebrew cask from our own tap open the apps without the warnings.

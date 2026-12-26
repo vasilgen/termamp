@@ -4,6 +4,7 @@ use termamp_audio::Event;
 
 use super::*;
 use crate::action::Action;
+use crate::pixels::Pixels;
 use crate::state::tests::{key, on_top_stations};
 use crate::view::tests::{browsing, click, find, playing, render, screen, text_of};
 
@@ -104,7 +105,7 @@ fn another_station_comes_in_through_static() {
 #[test]
 fn the_name_in_pixels_has_static_too() {
     let (mut state, start) = ready();
-    state.pixels = Some(Picker::halfblocks());
+    state.pixels = Some(Pixels::Terminal(Picker::halfblocks()));
     playing(&mut state);
     at(&mut state, start, 0); // the name's rows are noted
     let step = |state: &State| state.hits.title_shown.as_ref().map(|shows| shows.static_step);
@@ -117,7 +118,7 @@ fn the_name_in_pixels_has_static_too() {
 #[test]
 fn the_app_opens_and_a_key_skips_it() {
     let mut state = browsing();
-    state.pixels = Some(Picker::halfblocks());
+    state.pixels = Some(Pixels::Terminal(Picker::halfblocks()));
     state.boot();
     let start = Instant::now();
     let lines = text_of(&at(&mut state, start, 600));

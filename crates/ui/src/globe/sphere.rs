@@ -1,4 +1,4 @@
-//! The globe in pixels, for terminals that show images: a lit sphere, the sea and the
+//! The globe in pixels, where pictures can be shown: a lit sphere, the sea and the
 //! land, the night side dark, the station and your city as dots. [`paint`] makes the
 //! picture. `State::paint_globe` calls it in the clock's tick, only when what the globe
 //! shows ([`Sphere`]) changes; drawing only places it.
@@ -138,10 +138,10 @@ mod tests {
     use ratatui::buffer::Buffer;
     use ratatui::layout::Rect;
     use ratatui::widgets::Widget;
-    use ratatui_image::Image;
     use ratatui_image::picker::{Picker, ProtocolType};
 
     use super::*;
+    use crate::pixels::Pixels;
 
     #[test]
     fn paints_the_sea_the_land_the_night_and_the_dots() {
@@ -219,9 +219,9 @@ mod tests {
         for kind in [ProtocolType::Kitty, ProtocolType::Iterm2, ProtocolType::Sixel] {
             let mut picker = Picker::halfblocks(); // a 10 × 20 font
             picker.set_protocol_type(kind);
-            let picture = crate::pixels::picture(&picker, &paint(&shows, &t), (20, 10), &t).unwrap();
+            let picture = crate::pixels::picture(&Pixels::Terminal(picker), paint(&shows, &t), (20, 10), &t).unwrap();
             let mut buffer = Buffer::empty(Rect::new(0, 0, 30, 12));
-            Image::new(&picture).render(Rect::new(0, 0, 20, 10), &mut buffer);
+            picture.render(Rect::new(0, 0, 20, 10), &mut buffer);
             // The picture goes out with the first cell.
             assert!(buffer[(0, 0)].symbol().starts_with('\x1b') && buffer[(0, 0)].symbol().len() > 1_000, "{kind:?}");
         }

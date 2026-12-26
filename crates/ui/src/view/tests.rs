@@ -17,6 +17,7 @@ use crate::action::Action;
 use crate::globe::view::MAP_ROWS_MIN;
 use crate::lists::browse::Section;
 use crate::lists::view::format_cell;
+use crate::pixels::Pixels;
 use crate::player::view::{EQ_ROWS, Part, VOLUME_LABEL, big_letters, player_rows, song_spans};
 use crate::player::{bigtext, equalizer};
 use crate::popups::Popup;
@@ -321,10 +322,16 @@ fn introduces_the_app_after_an_update_over_a_faded_screen() {
     // Any key closes it, for good; `?` goes on to the help, still over a faded screen.
     assert_eq!(state.on_key(key(KeyCode::Char('?')), now), vec![Command::SaveSettings]);
     assert!(matches!(state.popup, Some(Popup::Help)) && state.settings().intro == Some(state.build.clone()));
-    // A new build shows it again, once.
-    let seen = Settings { intro: Some("an older build".into()), ..Settings::default() };
+    // A newer build shows it again, once. An older one doesn't: the terminal app and the
+    // desktop app share these settings, and are seldom built at the same moment.
+    state.build = "2".into();
+    let seen = Settings { intro: Some("1".into()), ..Settings::default() };
     state.apply_settings(&seen, Palette::builtin(), Depth::TrueColor);
     assert!(matches!(state.popup, Some(Popup::Intro(_))));
+    let newer = Settings { intro: Some("3".into()), ..Settings::default() };
+    state.apply_settings(&newer, Palette::builtin(), Depth::TrueColor);
+    assert!(state.popup.is_none() && state.settings().intro == newer.intro, "and the newer one stays the last seen");
+    state.build = "2".into();
     state.popup = Some(Popup::Help);
     assert_eq!(render(&mut state, 132, 40)[name].fg, faded.accent);
     state.popup = None;
@@ -1095,7 +1102,7 @@ fn the_globe_in_pixels_where_images_show() {
     // Half blocks stand in for the terminal's images: the same way through, but in
     // cells a test can read.
     let mut state = browsing();
-    state.pixels = Some(Picker::halfblocks());
+    state.pixels = Some(Pixels::Terminal(Picker::halfblocks()));
     // Pixels where there are no dots: braille's 256 letters.
     let dots = |buffer: &Buffer, map: Rect| {
         map.positions().filter(|&at| buffer[at].symbol().chars().all(|c| ('⠀'..='⣿').contains(&c))).count()
@@ -1133,7 +1140,7 @@ fn the_name_in_pixels_where_images_show() {
     use ratatui_image::picker::Picker;
 
     let mut state = browsing();
-    state.pixels = Some(Picker::halfblocks());
+    state.pixels = Some(Pixels::Terminal(Picker::halfblocks()));
     playing(&mut state);
     state.message = None;
     render(&mut state, 132, 44); // the name's rows are noted, the name in big letters

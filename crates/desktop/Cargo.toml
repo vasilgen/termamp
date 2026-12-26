@@ -1,0 +1,25 @@
+[package]
+name = "termamp-desktop"
+description = "termamp in a window of its own: internet radio, no terminal needed"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.89" # cosmic-text's
+license.workspace = true
+
+[dependencies]
+termamp.workspace = true
+termamp-audio.workspace = true
+termamp-app.workspace = true
+anyhow.workspace = true
+ratatui.workspace = true
+image.workspace = true
+unicode-width.workspace = true
+winit.workspace = true
+softbuffer.workspace = true
+cosmic-text.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit.workspace = true
+
+[lints]
+workspace = true

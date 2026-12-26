@@ -43,7 +43,7 @@ const MOST: usize = 5;
 const SPARE: usize = 45;
 /// The width inside the steps with rows to tick: the welcome fits on a line.
 const WIDTH: u16 = 64;
-const WELCOME: &str = "Radio stations from all over the world, free, in your terminal.";
+const WELCOME: &str = "Radio stations from all over the world, free.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {

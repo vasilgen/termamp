@@ -32,12 +32,13 @@ result ("The Elm architecture").
 
 - **Crates:** `core` (stations, the directory, weather, towns), `audio` (playing a
   stream), `app` (everything but the screen: library, settings, places, background
-  jobs), `ui` (the terminal app, package and command `termamp`). `web/` is the website,
-  termamp.com: the home page, the player phones open (`session/`), and one shared
-  stylesheet. Static files, no build step, no server. The player's link format must
-  match `crates/app/src/share.rs`.
+  jobs), `ui` (the screen, and the
+  terminal app: package and command `termamp`), `desktop` (the same app in a window of
+  its own: `termamp-desktop`). `web/` is the website, termamp.com: the home page, the
+  player phones open (`session/`), and one shared stylesheet. Static files, no build
+  step, no server. The player's link format must match `crates/app/src/share.rs`.
 - **The brain has no UI.** `core`, `audio` and `app` never import ratatui. `ui` holds
-  only what's on screen (cursor, scroll, hover, popups).
+  only what's on screen (cursor, scroll, hover, popups), `desktop` only the window.
 - **`State` is pure:** keys, clicks and events go in, `Command`s come out, and `App`
   carries them out (`Command::Run(Job)` for background work). Keep it testable that way.
 - **No bloat, but no line limits either.** A new part can take the lines it needs.
@@ -47,4 +48,4 @@ result ("The Elm architecture").
 - **Assets live in the crate that uses them** (`crates/<crate>/assets/`), so the crates
   can be published.
 - **Check:** `cargo test --workspace`, `cargo clippy --workspace --all-targets`, and run
-  it (`cargo radio`) to see a change working, not just the tests.
+  it (`cargo radio`, `cargo desktop`) to see a change working, not just the tests.

@@ -2,8 +2,6 @@
 //! beside it. And the player's box, which hands each of its components (see
 //! `player::view`) its part of the state. Before anything plays, a greeting.
 
-use ratatui_image::Image;
-
 use super::*;
 use crate::action::Action;
 use crate::effects::Effect;
@@ -167,7 +165,7 @@ pub(super) fn draw_player(ui: &mut Ui, area: Rect, state: &State, rows: &[Part],
                     .filter(|painted| state.pictures() && painted.shows.cells == (title.width, title.height));
                 ui.hits.title_shown = painted.map(|painted| painted.shows.clone());
                 if let Some((picture, star)) = painted.and_then(|painted| painted.picture.as_ref()) {
-                    ui.frame.render_widget(Image::new(picture), title);
+                    ui.frame.render_widget(picture, title);
                     let star = Rect { x: title.x + star.x, y: title.y + star.y, ..*star }.intersection(title);
                     ui.hits.buttons.push((star, Action::ToggleFavoritePlaying));
                     continue;

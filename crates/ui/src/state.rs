@@ -16,7 +16,6 @@ use termamp_core::Station;
 use termamp_core::index::{Index, StationRef};
 
 use crate::action::Action;
-use ratatui_image::picker::Picker;
 
 use crate::effects::Effects;
 use crate::globe::sphere::Sphere;
@@ -25,6 +24,7 @@ use crate::globe::weather::Picture;
 use crate::lists::browse::{Section, Source};
 use crate::lists::state::Lists;
 use crate::look::Look;
+use crate::pixels::Pixels;
 use crate::player::state::{Ffmpeg, Player};
 use crate::player::title::Title;
 use crate::popups::Popup;
@@ -162,8 +162,8 @@ pub struct State {
     pub library: Library,
     /// The Finder columns and the boxes, where the keys are, and how they're sorted.
     pub lists: Lists,
-    /// This build, from `App` (see `app::build_stamp`): the introduction opens once in
-    /// each. A test's is empty.
+    /// This build, from `App` (see `app::build_stamp`), or a newer one whose introduction
+    /// was seen: it opens once in each. A test's is empty.
     pub build: String,
     /// What's typed in the search box, and the results.
     pub search: Search,
@@ -181,9 +181,9 @@ pub struct State {
     pub look: Look,
     /// Where the globe faces, and the weather's picture under it.
     pub globe: Globe,
-    /// The terminal shows images, and how to send them: the globe and the station's name
-    /// are drawn in pixels ([`crate::pixels`]). None: in braille dots and block letters.
-    pub pixels: Option<Picker>,
+    /// Where pictures are shown: the globe and the station's name are drawn in pixels
+    /// ([`crate::pixels`]). None: in braille dots and block letters.
+    pub pixels: Option<Pixels>,
     /// How many times as tall as it's wide a cell is ([`crate::pixels::cell_aspect`]).
     pub cell_aspect: f64,
 

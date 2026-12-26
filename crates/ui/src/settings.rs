@@ -21,7 +21,7 @@ pub struct Settings {
     pub units: Option<Units>,
     /// Motion off (`x`): nothing moves but what shows the sound.
     pub still: bool,
-    /// The build whose introduction was seen last: a new build shows it again (see
+    /// The build whose introduction was seen last: a newer build shows it again (see
     /// `app::build_stamp`).
     pub intro: Option<String>,
 }

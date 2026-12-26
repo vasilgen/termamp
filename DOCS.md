@@ -6,7 +6,7 @@ For what the app does and how to use it, see the [README](README.md).
 
 ## The big picture
 
-termamp is an internet radio player that runs in a terminal. Everything happens on your computer; it gets what it needs from a few free web services:
+termamp is an internet radio player that runs in a terminal, or as a desktop app in a window of its own. Everything happens on your computer; it gets what it needs from a few free web services:
 
 - **[radio-browser.info](https://www.radio-browser.info):** the list of stations, and their stream addresses.
 - **The stations themselves:** the audio, which termamp downloads and plays as it arrives.
@@ -19,7 +19,7 @@ When it starts, termamp loads a copy of the whole station list that it saved bef
 
 | What | Used for |
 | --- | --- |
-| [Rust](https://www.rust-lang.org) 1.88 or newer, edition 2024 | The language. |
+| [Rust](https://www.rust-lang.org) 1.88 or newer (1.89 for the desktop app), edition 2024 | The language. |
 | [ratatui](https://ratatui.rs) with crossterm | Drawing the screen in the terminal, and reading keys and the mouse. |
 | [symphonia](https://github.com/pdeljanov/Symphonia) | Decoding MP3, AAC, Ogg Vorbis and FLAC in pure Rust. |
 | [ffmpeg](https://ffmpeg.org), as a separate program | Decoding the rest: AAC+, HLS, Opus. Downloaded if you don't have it. |
@@ -31,6 +31,9 @@ When it starts, termamp loads a copy of the whole station list that it saved bef
 | [jiff](https://github.com/BurntSushi/jiff) | Your time zone and local time. |
 | [qrcode](https://github.com/kennytm/qrcode-rust) | The QR code that takes stations to your phone (`c`), drawn as text. |
 | [ratatui-image](https://github.com/ratatui/ratatui-image), with [image](https://github.com/image-rs/image) | Pictures in the terminal, for the globe and the station's name in pixels: it asks the terminal what it can show, and sends a picture its way (kitty's, iTerm2's or sixel). `image` holds the pixels. |
+| [winit](https://github.com/rust-windowing/winit) | The desktop app's window: opening it, and its keys and mouse, on every system. |
+| [softbuffer](https://github.com/rust-windowing/softbuffer) | Showing pixels in that window. |
+| [cosmic-text](https://github.com/pop-os/cosmic-text) | Drawing letters in it, and finding a font on the computer for the ones the app's font hasn't. |
 | [dirs](https://github.com/dirs-dev/dirs-rs) | Where each system keeps app data and caches. |
 | [open](https://github.com/Byron/open-rs), with percent-encoding | Opening a song's search in your browser, and writing its title so it's safe in a link. |
 | base64 | The stations' IDs in the QR code's link. |
@@ -41,13 +44,14 @@ Anything slow (a download, a web request, playing a stream) runs on a thread of 
 
 ## The crates
 
-A Rust project can be split into *crates*: libraries and programs that depend on each other. termamp is a *workspace* of four crates, in `crates/`. Each one only uses the ones above it in this list:
+A Rust project can be split into *crates*: libraries and programs that depend on each other. termamp is a *workspace* of five crates, in `crates/`. Each one only uses the ones above it in this list:
 
 ```
 core    stations, the station list, weather and towns     (uses none of the others)
 audio   playing a stream                                   (uses core)
 app     your library, settings, places, background jobs   (uses core and audio)
 ui      the terminal app: the screen, keys and the mouse   (uses all three)
+desktop the same app in a window of its own                (uses all four)
 ```
 
 The first three know nothing about the screen: they never use ratatui. That keeps them simple to test, and lets other programs use them as they are.
@@ -85,6 +89,8 @@ The first three know nothing about the screen: they never use ratatui. That keep
 
 This crate builds the `termamp` command. It follows the Elm architecture (see [The Elm architecture](#the-elm-architecture)): the state is in parts, and each part of the screen has a folder with its state, what changes it, and its drawing.
 
+It's a library as well as a program: `lib.rs` lists its files, and what the desktop app may use of them (`App`, the pictures, the themes).
+
 - `main.rs`: reads the command-line options, opens the audio output and the terminal, asks the terminal whether it shows images, and starts the `App`.
 - `app.rs`: `App`, which runs everything (see [The main loop](#the-main-loop)).
 - `action.rs`: `Action`, everything a key or click can ask the app to do.
@@ -92,7 +98,7 @@ This crate builds the `termamp` command. It follows the Elm architecture (see [T
 - `keys.rs` and `mouse.rs`: which `Action` each key and click sends. While a popup is open (`State::modal`), keys and clicks go to it.
 - `view.rs`: the screen. The layout (which box goes where), the header (a dot that pulses while the radio plays, how long the station has played or what's happening, and termamp's name in the middle), the keys at the bottom (the box you're in's, then `? help`, which always shows), and the light under the mouse pointer. `view/top.rs` lays out the top of the screen (the player, the search over the playlist, the globe) and draws the player's box: it reads what the player's components need from `State` and hands it to them, row by row.
 - `shared.rs`: what drawing components share. `Ui`: the screen, the theme and the list of what can be clicked; its `button` draws a button and notes its `Action`. The boxes' frames (`framed`, `sides`), the key hints (`key_hints`), lists that scroll (`window`, `draw_scroll_thumb`), and text that has to fit (`truncate` cuts it with "…", `marquee` scrolls a long song title).
-- `pixels.rs`: pictures in the terminal, where it shows them: the globe and the station's name are pixel art in blocks of 4 × 8 a cell, made the size of their cells and sent the terminal's way (`picture`). `State::pixels` is how, if the terminal shows images at all. `cell_aspect` works out how tall a cell of the terminal's font is for its width (about twice, but fonts differ), so the globe is round in any font.
+- `pixels.rs`: pictures: the globe and the station's name are pixel art in blocks of 4 × 8 a cell (`picture`). `State::pixels` says where they're shown (`Pixels`), if they can be. A terminal that shows images gets them the size of their cells, sent its way. The desktop app's window draws them itself (`App::pictures`): their cells hold a character that stands for the picture, a new one each time it's painted, so ratatui sees that those cells changed. `cell_aspect` works out how tall a cell of the font is for its width (about twice, but fonts differ), so the globe is round in any font.
 - `look.rs`: `Look`: the theme, the globe on or off, °C or °F, and motion on or off. The keys that change the look (`t`, `e`, `m`, `w`, `x`), and the settings kept between runs (`settings.rs` is their file). With motion off (`Look::still`), nothing moves but the equalizer: the globe jumps instead of turning, the header's dot stays lit, a long song title is cut with "…", the weather's pictures rest, and there are no effects. What moves checks it.
 - `effects.rs`: what moves for a moment, 150 to 400 ms, when something happens: the columns slide, a new song's title types itself in, and another station's name comes in through static, on its letters only (some of their dots dim, some out). Popups are just there. And the app opens and closes like an old television: a few lines about it, then the screen opens from a line in the middle (a second in all; any key skips it); on `q` the sound stops and the screen collapses, then `Command::Quit` goes out. How it works:
   - The tick starts and ends them (`move_effects`): it compares what's on screen (the station, the song, the first column in view) with the tick before, so the code that plays a station doesn't know about effects. `Effects` keeps which effect began when; `progress` says how far one has come, from 0 to 1.
@@ -119,6 +125,18 @@ This crate builds the `termamp` command. It follows the Elm architecture (see [T
   - `view.rs`: the globe's box: at the bottom, where the station is and the time there, and under a faint line the weather; the globe in the middle of what's left. At night there, stars around it: a braille dot in some of the empty cells, always the same ones (a number made from each cell's place picks them).
   - `weather.rs`: the weather's little pictures under the globe, in braille dots. A picture moves for a few seconds when a station starts or the weather changes, then rests; the screen is drawn again only when its next frame is due.
 - `popups/`: one popup at a time (`Popup`, in `mod.rs`); a new one replaces the old one. A file for each, with what opens it, its keys and what they do, and its drawing: `intro.rs`, `help.rs`, `song_menu.rs`, `qr.rs` (the QR picker for your phone) and `ffmpeg.rs`. Behind a popup the screen is drawn in faded colours (`Theme::faded`): a terminal can't make things see-through, so the colours go most of the way to the background's. The introduction has three steps: what you like, up to five stations for it to begin the playlist with, and how the app works. `Index::recommend` picks the stations: the most played of each genre you ticked, in turn, where a station with many tags counts for less, because it isn't really about any of them. Only stations that play without ffmpeg, so the first one plays right away. With a playlist already, only the last step opens, once in each build: `app::build_stamp` names the build by when the program file was written, and the `intro` setting keeps the one whose introduction you closed.
+
+### `crates/desktop`: the desktop app
+
+This crate builds `termamp-desktop`: termamp in a window of its own, for people who never use a terminal. The screen, the keys and the state are all `crates/ui`'s. This crate only plays the terminal's part: it gives the app its keys and mouse, and shows the cells it draws. It has two files:
+
+- `main.rs`: the window, with winit. It turns the window's keys, clicks and size into the same events a terminal sends, and calls `App`'s methods, 30 times a second (see [The main loop](#the-main-loop)). When the window is covered, nothing is drawn. If there are no speakers, the window says so.
+- `canvas.rs`: `Canvas` draws the cells. To ratatui it's a *backend*, as a terminal is: ratatui compares each screen with the last one and hands over the cells that changed.
+  - Lines, blocks and braille dots are drawn as shapes, to the edges of their cells, so frames have no gaps.
+  - Letters come from the font in the app, Cascadia Mono (`assets/`, under the OFL). It has Latin, Greek and Cyrillic. Other scripts, emoji and some symbols come from the computer's own fonts. Each letter is drawn once and kept.
+  - The globe and the station's name are placed last (`place`).
+
+It has no options, and it shares its files with the terminal app: the playlist, the settings and the rest.
 
 ## The Elm architecture
 
@@ -185,7 +203,7 @@ This makes `State` easy to test: a test presses keys and checks the commands tha
 - `needs_draw()`: true if anything changed, or something moves (the equalizer, the globe turning, a star twinkling, an effect).
 - `draw(frame)`: draws the screen.
 
-`App::run` is the terminal's loop. About 30 times a second, it waits up to 33 milliseconds for an event and calls `handle`, then `update`, then `draw` if `needs_draw`. `handle` and `update` return true when it's time to quit.
+The desktop app calls the same four, and `App::pictures` after `draw` (see [`crates/desktop`](#cratesdesktop-the-desktop-app)). `App::run` is the terminal's loop. About 30 times a second, it waits up to 33 milliseconds for an event and calls `handle`, then `update`, then `draw` if `needs_draw`. `handle` and `update` return true when it's time to quit.
 
 ## Drawing the screen
 
@@ -237,6 +255,7 @@ The files are JSON, readable and editable. If the playlist or another of your li
 
 ```sh
 cargo radio                          # build and run it (an alias for cargo run --release -p termamp)
+cargo desktop                        # the same for the desktop app (-p termamp-desktop)
 cargo test --workspace               # run every test
 cargo clippy --workspace --all-targets
 cargo fmt                            # format the code
@@ -245,9 +264,9 @@ cargo machete                        # crates we list but don't use
 scripts/loc.sh                       # lines of code in each crate
 ```
 
-`cargo deny` and `cargo machete` are extra tools: `cargo install cargo-deny cargo-machete`. What `cargo deny` allows is in `deny.toml`. The rules clippy checks on top of its usual ones are in the main `Cargo.toml`, under `[workspace.lints]`; `unsafe` code is forbidden there. On every push, GitHub runs all of this but `cargo machete` (`.github/workflows/ci.yml`).
+`cargo deny` and `cargo machete` are extra tools: `cargo install cargo-deny cargo-machete`. What `cargo deny` allows is in `deny.toml`. The rules clippy checks on top of its usual ones are in the main `Cargo.toml`, under `[workspace.lints]`. `unsafe` code (which the compiler can't check) isn't allowed there, except in one small function of the desktop app, for a setting of macOS. On every push, GitHub runs all of this but `cargo machete` (`.github/workflows/ci.yml`).
 
-There are two builds for real use. `cargo radio` makes the release build, which is quick to rebuild. `scripts/package.sh` makes the one people download (`--profile dist`): 7 MB instead of 10, but slower to build.
+There are two builds for real use. `cargo radio` makes the release build, which is quick to rebuild. `scripts/package.sh` makes the one people download (`--profile dist`): 7 MB instead of 10, but slower to build. The desktop app, built like that, is 10 MB.
 
 On Linux, install the ALSA headers first (`sudo apt install libasound2-dev` on Debian and Ubuntu).
 
@@ -259,6 +278,7 @@ Tests live at the bottom of the file they test, in a `#[cfg(test)] mod tests` bl
 - **Change how something looks:** the matching component, in the `view.rs` of its folder (`player/`, `lists/`, `globe/`, `search/`), or in its popup's file; where the boxes go is in `view.rs` and `view/top.rs`; the colours are in `theme.rs`.
 - **Add a theme:** a TOML file. Copy one from `crates/ui/assets/themes/` (`phosphor.toml` says what each colour is for). To build it in, add it to `BUILT_IN` in `theme.rs`, in the order `t` goes through them (the light one last). Classic is the one you start with (`default_index`); a theme file without a `base` starts from Phosphor, whose file sets every colour.
 - **Change what gets saved:** `crates/app/src/files.rs`.
+- **Change how the desktop app draws text, lines or pictures:** `crates/desktop/src/canvas.rs`. What's on the screen is `crates/ui`'s, for both apps.
 - **Change how a station plays:** `crates/audio/src/engine.rs`.
 - **Change what's in a list:** `crates/ui/src/lists/browse.rs`, and the station list in `crates/core/src/index.rs`.
 

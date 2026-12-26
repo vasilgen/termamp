@@ -80,7 +80,7 @@ pub struct Player {
     pub meter: Meter,
     /// How many bars the equalizer has room for, as last drawn.
     pub eq_bars: usize,
-    /// The station's name in pixels, as last painted (where the terminal shows images).
+    /// The station's name in pixels, as last painted (where pictures can be shown).
     pub title: Option<PaintedTitle>,
 }
 

@@ -58,7 +58,12 @@ impl State {
         self.lists.best_streams = settings.best_streams;
         // With nothing in the playlist yet, it asks what you like first.
         let new = self.library.favorites.is_empty();
-        self.popup = (settings.intro.as_deref() != Some(self.build.as_str())).then(|| Popup::Intro(Intro::new(new)));
+        // The introduction, unless this build's was seen, or a newer one's: the terminal app
+        // and the desktop app share these settings. Its number is a time, so it's in order.
+        match &settings.intro {
+            Some(seen) if *seen >= self.build => (self.popup, self.build) = (None, seen.clone()),
+            _ => self.popup = Some(Popup::Intro(Intro::new(new))),
+        }
         if let Some(volume) = settings.volume {
             self.player.volume = volume.clamp(0.0, 1.0);
         }

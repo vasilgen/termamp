@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/audio", "crates/app", "crates/ui"]
+members = ["crates/core", "crates/audio", "crates/app", "crates/ui", "crates/desktop"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,6 +13,7 @@ license = "MIT"
 termamp-core = { path = "crates/core" }
 termamp-audio = { path = "crates/audio" }
 termamp-app = { path = "crates/app" }
+termamp = { path = "crates/ui" }
 anyhow = "1.0.105"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -41,6 +42,13 @@ ratatui-image = { version = "12.0.0", default-features = false, features = ["cro
 image = { version = "0.25.6", default-features = false, features = ["png"] }
 # The QR code that takes a station to your phone. No image support: it's drawn as text.
 qrcode = { version = "0.15.0", default-features = false }
+# The desktop app's window, showing pixels in it, and drawing letters (cosmic-text also
+# finds the computer's fonts, for what ours hasn't).
+winit = "0.30.13"
+softbuffer = { version = "0.4.8", default-features = false, features = ["wayland", "wayland-dlopen", "x11", "x11-dlopen"] }
+cosmic-text = { version = "0.19.0", default-features = false, features = ["std", "swash", "fontconfig"] }
+# On a Mac, one setting winit hasn't: the window's colours. The version winit uses.
+objc2-app-kit = { version = "0.2.2", features = ["NSColorSpace", "NSResponder", "NSView", "NSWindow"] }
 symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "aac", "ogg", "vorbis", "flac"] }
 # Downloading ffmpeg for people who don't have it: check the file, then unzip it.
 sha2 = "0.10.9"
@@ -49,7 +57,7 @@ zip = { version = "9.7.3", default-features = false, features = ["deflate-flate2
 # On top of what Rust and clippy check anyway. Each crate takes them with
 # `[lints] workspace = true`.
 [workspace.lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 unused_qualifications = "warn"
 
 [workspace.lints.clippy]

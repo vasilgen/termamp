@@ -1,14 +1,13 @@
 //! The main loop: reads keys and clicks, runs [`Command`]s, feeds engine events and
 //! what the background jobs bring back into [`State`], and redraws.
 
-use ratatui_image::picker::Picker;
-
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use image::RgbaImage;
 use ratatui::crossterm::event::{self, Event as TermEvent, KeyEventKind, MouseEventKind};
-use ratatui::layout::Position;
+use ratatui::layout::{Position, Rect};
 use ratatui::{DefaultTerminal, Frame};
 use serde::de::DeserializeOwned;
 use termamp_app::config;
@@ -18,7 +17,7 @@ use termamp_audio::{Analyzer, Engine, download};
 use termamp_core::Station;
 use termamp_core::genres::Genres;
 
-use crate::pixels::cell_aspect;
+use crate::pixels::{Picture, Pixels, cell_aspect};
 use crate::settings::Settings;
 use crate::state::{Command, State};
 use crate::theme::{self, Depth};
@@ -36,7 +35,7 @@ fn load<T: DeserializeOwned>(path: &Path, what: &str, problems: &mut Vec<String>
 
 /// How often the loop wakes up when nothing happens. Also the animation frame rate:
 /// about 30 a second, and only while something moves.
-const TICK: Duration = Duration::from_millis(33);
+pub const TICK: Duration = Duration::from_millis(33);
 
 pub struct App {
     state: State,
@@ -52,8 +51,8 @@ pub struct App {
 }
 
 impl App {
-    /// `pixels`: the terminal shows images, and how to send them (see `main`).
-    pub fn new(mut engine: Engine, paths: Paths, depth: Depth, pixels: Option<Picker>) -> Self {
+    /// `pixels`: where pictures are shown, if they can be.
+    pub fn new(mut engine: Engine, paths: Paths, depth: Depth, pixels: Option<Pixels>) -> Self {
         let mut problems: Vec<String> = Vec::new();
         let favorites: Vec<Station> = load(&paths.favorites, "stations", &mut problems);
         let recent: Vec<Station> = load(&paths.recent, "recently played list", &mut problems);
@@ -120,9 +119,9 @@ impl App {
         self.state.now_unix.div_euclid(60) != minute
     }
 
-    /// The terminal's loop. A window drives the app the same way: [`App::handle`] for
-    /// each event, [`App::update`] about 30 times a second, and [`App::draw`] when
-    /// [`App::needs_draw`].
+    /// The terminal's loop. The desktop app's window drives the app the same way:
+    /// [`App::handle`] for each event, [`App::update`] about 30 times a second, and
+    /// [`App::draw`] when [`App::needs_draw`], and then the [`App::pictures`].
     pub fn run(mut self, terminal: &mut DefaultTerminal) -> Result<()> {
         self.start();
         loop {
@@ -211,6 +210,25 @@ impl App {
     pub fn draw(&mut self, frame: &mut Frame) {
         view::draw(frame, &mut self.state);
         self.dirty = false;
+    }
+
+    /// The pictures on screen and where they are, for a window to draw: the globe and the
+    /// station's name. In a terminal they're sent with the rest.
+    pub fn pictures(&self) -> impl Iterator<Item = (Rect, &RgbaImage)> {
+        let State { globe, player, hits, .. } = &self.state;
+        let globe = globe.painted.as_ref().map(|painted| (hits.map, &painted.picture));
+        let name = player.title.as_ref().and_then(|painted| painted.picture.as_ref());
+        let name = name.map(|(picture, _)| (hits.title, picture));
+        globe.into_iter().chain(name).filter_map(|(area, picture)| match picture {
+            Picture::Window { blocks, .. } => Some((area, blocks)),
+            Picture::Terminal(_) => None,
+        })
+    }
+
+    /// The window's cells have another shape: it's on a display with other pixels.
+    pub fn set_pixels(&mut self, pixels: Pixels) {
+        self.state.pixels = Some(pixels);
+        self.handle(TermEvent::Resize(0, 0));
     }
 
     /// Carries out commands. Returns true when it's time to quit.

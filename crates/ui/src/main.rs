@@ -1,29 +1,14 @@
 //! termamp: internet radio in the terminal. Stations from radio-browser.info.
 
-mod action;
-mod app;
-mod effects;
-mod globe;
-mod keys;
-mod lists;
-mod look;
-mod mouse;
-mod pixels;
-mod player;
-mod popups;
-mod search;
-mod settings;
-mod shared;
-mod state;
-mod theme;
-mod view;
-
 use std::io::stdout;
 
 use anyhow::{Context, Result};
 use ratatui::crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use ratatui::crossterm::execute;
 use ratatui_image::picker::{Picker, ProtocolType};
+use termamp::app::App;
+use termamp::pixels::Pixels;
+use termamp::theme::Depth;
 
 const HELP: &str = "\
 termamp: internet radio in the terminal
@@ -51,9 +36,9 @@ fn main() -> Result<()> {
     }
     let mouse = !args.iter().any(|arg| arg == "--no-mouse");
     let depth = match args.iter().position(|arg| arg == "--colors").map(|i| args.get(i + 1).map(String::as_str)) {
-        None => theme::Depth::detect(|name| std::env::var(name).ok()),
-        Some(Some("256")) => theme::Depth::Ansi256,
-        Some(Some("truecolor" | "24bit")) => theme::Depth::TrueColor,
+        None => Depth::detect(|name| std::env::var(name).ok()),
+        Some(Some("256")) => Depth::Ansi256,
+        Some(Some("truecolor" | "24bit")) => Depth::TrueColor,
         Some(_) => anyhow::bail!("--colors takes 256 or truecolor"),
     };
 
@@ -67,7 +52,8 @@ fn main() -> Result<()> {
     let pixels = if args.iter().any(|arg| arg == "--no-pixels") {
         None
     } else {
-        Picker::from_query_stdio().ok().filter(|picker| picker.protocol_type() != ProtocolType::Halfblocks)
+        let picker = Picker::from_query_stdio().ok();
+        picker.filter(|picker| picker.protocol_type() != ProtocolType::Halfblocks).map(Pixels::Terminal)
     };
     let _ = terminal.clear(); // anything the question left on screen
     if mouse {
@@ -79,7 +65,7 @@ fn main() -> Result<()> {
             restore(info);
         }));
     }
-    let result = app::App::new(engine, paths, depth, pixels).run(&mut terminal);
+    let result = App::new(engine, paths, depth, pixels).run(&mut terminal);
     if mouse {
         let _ = execute!(stdout(), DisableMouseCapture);
     }

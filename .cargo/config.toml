@@ -1,3 +1,5 @@
 [alias]
 # `cargo radio` builds and starts the app.
 radio = "run --release -p termamp --"
+# `cargo desktop` does the same with the desktop app: termamp in its own window.
+desktop = "run --release -p termamp-desktop"

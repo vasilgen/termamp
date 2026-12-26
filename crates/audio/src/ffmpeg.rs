@@ -115,6 +115,9 @@ impl FfmpegDecoder {
             .args(["-vn", "-f", "f32le", "-ac", &channels, "-ar", &rate, "pipe:1"])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        // Windows would open a terminal for it behind the desktop app, which has none.
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // CREATE_NO_WINDOW
         // Since version 9, ffmpeg checks the certificate of every https address. The
         // ffmpeg the app downloads has OpenSSL built in, which looks for the trusted
         // certificates in a folder of the computer it was built on. Point it at this

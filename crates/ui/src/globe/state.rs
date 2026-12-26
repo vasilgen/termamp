@@ -2,7 +2,7 @@
 //! under it. And [`Spot`]: where the station playing is (or your city), with the time,
 //! the weather and the sun there, which the globe's components and the player's get.
 //! At night there, stars by the globe, and now and then one twinkles ([`Twinkle`]).
-//! Where the terminal shows images, the globe in pixels ([`Painted`]).
+//! Where pictures can be shown, the globe in pixels ([`Painted`]).
 
 use std::time::{Duration, Instant};
 
@@ -10,12 +10,10 @@ use termamp_app::config::Clock;
 use termamp_core::index::Location;
 use termamp_core::weather::clock;
 
-use ratatui_image::protocol::Protocol;
-
 use super::sphere::{Sphere, paint};
 use super::weather::Showing;
 use super::{Turn, View, is_day, subsolar};
-use crate::pixels::picture;
+use crate::pixels::{self, picture};
 use crate::state::State;
 
 /// How often a star twinkles, and for how long, in milliseconds: brighter for a moment,
@@ -38,14 +36,14 @@ pub struct Globe {
     pub turn: Option<Turn>,
     /// The weather's picture under it.
     pub weather: Option<Showing>,
-    /// The globe in pixels, as last painted (where the terminal shows images).
+    /// The globe in pixels, as last painted (where pictures can be shown).
     pub painted: Option<Painted>,
 }
 
-/// The globe in pixels: what it shows, and the picture, ready for the terminal.
+/// The globe in pixels: what it shows, and the picture, ready for the screen.
 pub struct Painted {
     pub shows: Sphere,
-    pub picture: Protocol,
+    pub picture: pixels::Picture,
 }
 
 /// Where the station playing is, or before anything plays your city; the time and the
@@ -159,12 +157,12 @@ impl State {
         self.globe.turn.map_or_else(|| self.globe_target(), |turn| turn.at(now))
     }
 
-    /// Where the terminal shows images, the globe in pixels the size it was last drawn,
+    /// Where pictures can be shown, the globe in pixels the size it was last drawn,
     /// painted again only when what it shows changes (it turns, the sun moves on a
     /// minute, the station, your city or the theme change, or the window's size). A
     /// terminal that can't take it after all gets the globe in dots.
     fn paint_globe(&mut self, now: Instant) {
-        let Some(picker) = &self.pixels else { return };
+        let Some(pixels) = &self.pixels else { return };
         let map = self.hits.map;
         let shows = Sphere {
             cells: (map.width, map.height),
@@ -178,7 +176,7 @@ impl State {
         if self.globe.painted.as_ref().is_some_and(|painted| painted.shows == shows) {
             return;
         }
-        match picture(picker, &paint(&shows, &self.look.theme), shows.cells, &self.look.theme) {
+        match picture(pixels, paint(&shows, &self.look.theme), shows.cells, &self.look.theme) {
             Some(picture) => self.globe.painted = Some(Painted { shows, picture }),
             None => (self.pixels, self.globe.painted) = (None, None),
         }

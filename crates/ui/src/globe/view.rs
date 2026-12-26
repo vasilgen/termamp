@@ -9,8 +9,6 @@ use ratatui::symbols::Marker;
 use ratatui::text::Line;
 use ratatui::widgets::canvas::{Canvas, Circle, Line as CanvasLine, Points};
 
-use ratatui_image::Image;
-
 use super::state::{Painted, Spot, Twinkle};
 use super::weather::Picture;
 use super::{View, coastline, is_day, project};
@@ -138,7 +136,7 @@ pub fn map_box(
     ui.hits.map = map;
     match painted.filter(|painted| painted.shows.cells == (map.width, map.height)) {
         Some(painted) => {
-            ui.frame.render_widget(Image::new(&painted.picture), map);
+            ui.frame.render_widget(&painted.picture, map);
             ui.hits.sphere = Some(painted.shows.clone());
         }
         None => globe(ui, map, view, aspect, spot),

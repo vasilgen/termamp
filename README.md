@@ -36,6 +36,7 @@ That installs the `termamp` command. Or, from a clone of this repository:
 ```sh
 cargo install --path crates/ui     # installs the `termamp` command
 cargo radio                        # or build and run it without installing
+cargo desktop                      # termamp in a window of its own (needs Rust 1.89)
 ```
 
 On Linux, building needs ALSA's development files (`libasound2-dev` on Debian and Ubuntu).
@@ -110,6 +111,7 @@ Looking a song up opens the service you pick in your browser (or the Spotify app
 - **`crates/audio`:** plays a stream with symphonia or ffmpeg, through rodio, and feeds the equalizer.
 - **`crates/app`:** everything but the screen: your stations and songs, settings, the weather and towns, and the work done in the background.
 - **`crates/ui`:** the terminal app: what's on screen, and how keys and clicks change it.
+- **`crates/desktop`:** the same app in a window of its own: the window, and drawing the screen's cells in it.
 - **`web/`:** the website, [termamp.com](https://termamp.com): the home page, and the player phones open from the QR codes. Static files, published on GitHub Pages.
 
 `cargo test --workspace` runs the tests. [DOCS.md](DOCS.md) explains the code from the start.
@@ -124,7 +126,7 @@ cargo clippy --workspace --all-targets
 cargo test --workspace
 ```
 
-Two rules keep the code small: `core`, `audio` and `app` never import anything about the screen (that's `ui`'s job), and a new dependency needs a good reason.
+Two rules keep the code small: `core`, `audio` and `app` never import anything about the screen (that's the job of `ui` and `desktop`), and a new dependency needs a good reason.
 
 ## Limitations
 
@@ -132,7 +134,8 @@ Two rules keep the code small: `core`, `audio` and `app` never import anything a
 - HLS stations show no song title.
 - On Windows, termamp can't download ffmpeg yet: stations that need it (AAC+, HLS, Ogg) play once you [install it](https://ffmpeg.org/download.html).
 - To select text with the mouse, hold Option (macOS) or Shift (most Linux terminals), or start with `--no-mouse`.
-- It looks best in Ghostty, iTerm2, WezTerm, kitty or Windows Terminal. Terminal.app gets 256 colours.
+- The desktop app is used on macOS only so far. In its window, Arabic and Hebrew names read left to right, and typing Chinese, Japanese or Korean in the search doesn't work yet.
+- In a terminal, it looks best in Ghostty, iTerm2, WezTerm, kitty or Windows Terminal. Terminal.app gets 256 colours.
 
 ## Credits
 
@@ -142,6 +145,7 @@ Towns: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors 
 Coastlines: copied from [ratatui](https://ratatui.rs)'s world map (MIT), which takes them from [gnuplotting.org](http://www.gnuplotting.org/plotting-the-world-revisited).
 Land, for the globe in pixels: made with [Natural Earth](https://www.naturalearthdata.com) (public domain).
 The station's name in pixels: [Jersey 15](https://github.com/scfried/soft-type-jersey) by Sarah Cadigan-Fried, under the [SIL Open Font License](crates/ui/assets/title-font-OFL.txt).
+The desktop app's text: [Cascadia Mono](https://github.com/microsoft/cascadia-code) by Microsoft, under the [SIL Open Font License](crates/desktop/assets/CascadiaMono-OFL.txt).
 
 ## Licence
 

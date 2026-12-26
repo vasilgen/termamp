@@ -1,4 +1,4 @@
-//! The station's name in pixels, where the terminal shows images: in a pixel font,
+//! The station's name in pixels, where pictures can be shown: in a pixel font,
 //! Jersey 15 (`assets/title.txt`, under the OFL), one of its pixels to a block of the
 //! globe's grid, in the station's own case, and a star after it. Elsewhere, and under a
 //! popup, the name is in big letters ([`super::bigtext`]). Painted in the clock's tick,
@@ -9,11 +9,10 @@ use std::sync::LazyLock;
 
 use image::{Rgba, RgbaImage};
 use ratatui::layout::Rect;
-use ratatui_image::protocol::Protocol;
 
 use super::bigtext::fit;
 use crate::effects::noise;
-use crate::pixels::{BLOCKS, picture};
+use crate::pixels::{BLOCKS, Picture, picture};
 use crate::player::state::Playback;
 use crate::state::State;
 use crate::theme::{Rgb, Theme};
@@ -82,7 +81,7 @@ pub struct Title {
 /// there's no room: then it's in big letters.
 pub struct PaintedTitle {
     pub shows: Title,
-    pub picture: Option<(Protocol, Rect)>,
+    pub picture: Option<(Picture, Rect)>,
 }
 
 /// The name in blocks, as many lines as the rows hold (one if it fits, else two), at
@@ -134,12 +133,12 @@ pub fn paint(shows: &Title, t: &Theme) -> Option<(RgbaImage, Rect)> {
 }
 
 impl State {
-    /// Where the terminal shows images, the station's name in pixels, the size of the
+    /// Where pictures can be shown, the station's name in pixels, the size of the
     /// rows last kept for it, painted again only when what it shows changes (another
     /// station, with its static, stopped or playing, the star, the theme, the window's size).
     pub(crate) fn paint_title(&mut self) {
         let area = self.hits.title;
-        let (Some(picker), Some(now)) = (&self.pixels, &self.player.now) else { return };
+        let (Some(pixels), Some(now)) = (&self.pixels, &self.player.now) else { return };
         if area.is_empty() {
             return;
         }
@@ -155,7 +154,7 @@ impl State {
             return;
         }
         let picture = paint(&shows, &self.look.theme)
-            .and_then(|(blocks, star)| Some((picture(picker, &blocks, shows.cells, &self.look.theme)?, star)));
+            .and_then(|(blocks, star)| Some((picture(pixels, blocks, shows.cells, &self.look.theme)?, star)));
         self.player.title = Some(PaintedTitle { shows, picture });
     }
 }

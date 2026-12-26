@@ -136,8 +136,8 @@ impl State {
         Some(Vec::new())
     }
 
-    /// Whether the globe and the station's name show in pixels, where the terminal shows
-    /// images: not under a popup, as they fade with the rest, nor while the whole screen
+    /// Whether the globe and the station's name show in pixels, where pictures can be
+    /// shown: not under a popup, as they fade with the rest, nor while the whole screen
     /// moves.
     pub fn pictures(&self) -> bool {
         !self.modal() && !self.effects.on_whole_screen()
