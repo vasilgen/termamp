@@ -17,6 +17,7 @@ use termamp_audio::{Analyzer, Engine, download};
 use termamp_core::Station;
 use termamp_core::genres::Genres;
 
+use crate::action::Action;
 use crate::pixels::{Picture, Pixels, cell_aspect};
 use crate::settings::Settings;
 use crate::state::{Command, State};
@@ -165,6 +166,14 @@ impl App {
             _ => return false,
         };
         self.dirty = true;
+        self.execute(commands)
+    }
+
+    /// As `q` does, whatever has the keys: silence at once, then the screen turns off.
+    /// Returns true when it's time to quit: right away with motion off, or the second time.
+    pub fn quit(&mut self) -> bool {
+        self.dirty = true;
+        let commands = self.state.update(Action::Quit);
         self.execute(commands)
     }
 

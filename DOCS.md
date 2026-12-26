@@ -130,7 +130,7 @@ It's a library as well as a program: `lib.rs` lists its files, and what the desk
 
 This crate builds `termamp-desktop`: termamp in a window of its own, for people who never use a terminal. The screen, the keys and the state are all `crates/ui`'s. This crate only plays the terminal's part: it gives the app its keys and mouse, and shows the cells it draws. It has two files:
 
-- `main.rs`: the window, with winit. It turns the window's keys, clicks and size into the same events a terminal sends, and calls `App`'s methods, 30 times a second (see [The main loop](#the-main-loop)). When the window is covered, nothing is drawn. If there are no speakers, the window says so.
+- `main.rs`: the window, with winit. It turns the window's keys, clicks and size into the same events a terminal sends, and calls `App`'s methods, 30 times a second (see [The main loop](#the-main-loop)). When the window is covered, nothing is drawn. If there are no speakers, the window says so. The window's size is kept in `window.json`, beside the settings, for the next time. However you close it (the red button, Cmd+W, Cmd+Q), the screen turns off first, as with `q`. For Cmd+Q that takes a change to the Mac's menu (`set_up_mac`): its Quit item ends a program at once, so termamp makes it a click on the red button.
 - `canvas.rs`: `Canvas` draws the cells. To ratatui it's a *backend*, as a terminal is: ratatui compares each screen with the last one and hands over the cells that changed.
   - Lines, blocks and braille dots are drawn as shapes, to the edges of their cells, so frames have no gaps.
   - Letters come from the font in the app, JetBrains Mono (`assets/`, under the OFL; the "NL" files, without the joined letters for code). It has Latin, Greek and Cyrillic. Other scripts and emoji come from the computer's own fonts. Each letter is drawn once and kept.
@@ -138,6 +138,8 @@ This crate builds `termamp-desktop`: termamp in a window of its own, for people 
   - The globe and the station's name are placed last (`place`).
 
 It has no options, and it shares its files with the terminal app: the playlist, the settings and the rest.
+
+The icon is `assets/icon.png`, which `scripts/icon.py` draws: the app's globe in pixels, half in the night, with a station on it. On Windows and Linux the window gets it from the program. A Mac wants an *app bundle*: a folder named `termamp.app`, which Finder shows as one program, with the program, its icon and a file that says its name (`Info.plist`). `scripts/app.sh` makes it, as `target/termamp.app`. Run with `cargo desktop`, it's the bare program, so the Dock shows a plain icon and the name `termamp-desktop`.
 
 ## The Elm architecture
 
@@ -262,6 +264,7 @@ cargo clippy --workspace --all-targets
 cargo fmt                            # format the code
 cargo deny check                     # the crates we use: security notices and licences
 cargo machete                        # crates we list but don't use
+scripts/app.sh                       # make termamp.app, the desktop app for a Mac
 scripts/loc.sh                       # lines of code in each crate
 ```
 

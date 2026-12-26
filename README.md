@@ -37,6 +37,7 @@ That installs the `termamp` command. Or, from a clone of this repository:
 cargo install --path crates/ui     # installs the `termamp` command
 cargo radio                        # or build and run it without installing
 cargo desktop                      # termamp in a window of its own (needs Rust 1.89)
+scripts/app.sh                     # on a Mac, make target/termamp.app to open like any app
 ```
 
 On Linux, building needs ALSA's development files (`libasound2-dev` on Debian and Ubuntu).

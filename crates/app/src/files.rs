@@ -5,8 +5,8 @@
 //!   on macOS, `~/.local/share/termamp` on Linux)
 //! - the downloaded station list and other caches in the cache folder; the genre list
 //!   override (`genres.toml`) in the data folder
-//! - settings the app remembers (`settings.json`), and your own themes in `themes/`,
-//!   both in the data folder
+//! - settings the app remembers (`settings.json`), the size of the desktop app's window
+//!   (`window.json`) and your own themes in `themes/`, all in the data folder
 //!
 //! `TERMAMP_HOME` puts everything in one folder instead (handy for testing).
 
@@ -32,6 +32,8 @@ pub struct Paths {
     /// Optional: replaces the built-in genre list when present.
     pub genres: PathBuf,
     pub settings: PathBuf,
+    /// How big the desktop app's window was: its width and height.
+    pub window: PathBuf,
     /// Your own themes, as `*.toml` files.
     pub themes: PathBuf,
     /// Settings you write by hand (see [`crate::config`]).
@@ -67,6 +69,7 @@ impl Paths {
             stations: cache.join("stations.json"),
             genres: data.join("genres.toml"),
             settings: data.join("settings.json"),
+            window: data.join("window.json"),
             themes: data.join("themes"),
             config: data.join("config.toml"),
             home: cache.join("home.json"),
