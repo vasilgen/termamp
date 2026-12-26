@@ -165,7 +165,7 @@ mod tests {
         assert_eq!(ffmpeg_in(&folder), None);
         let path = unpack(&zip, &folder).unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"not really ffmpeg");
-        assert_eq!(ffmpeg_in(&folder), Some(path.clone()));
+        assert_eq!(ffmpeg_in(&folder).as_ref(), Some(&path));
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
