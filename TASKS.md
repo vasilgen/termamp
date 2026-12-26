@@ -3,7 +3,7 @@
 One at a time. Details are in `PLAN.md`.
 
 - [x] Small screen fixes
-- [ ] **Videos and GIFs** (now)
+- [x] Videos and GIFs
 - [x] Text size: Cmd + and −
 - [ ] New site, with download buttons
 - [ ] README with the GIFs

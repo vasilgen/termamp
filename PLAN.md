@@ -133,7 +133,7 @@ Nothing paid: no Apple Developer Program, no bought Windows certificate.
 
 ### 8. The launch
 
-- [ ] A GIF and a short video, recorded in Ghostty or WezTerm.
+- [x] **Videos and GIFs** (`web/media/`): a tour of the app (18 s), the globe, browsing, and the six themes. As built: the desktop app's own drawing, saved frame by frame with no window, so no frame is lost; real stations and songs. An MP4 and a still picture of each for the site; GIFs, and a picture of all six themes, for the README.
 - [ ] A newsletter sign-up on the site (Buttondown or Kit), linked from the README and the help. The app collects nothing.
 - [ ] **Counting users, from outside the app:** the app stays without telemetry. A cookieless counter on termamp.com (no cookies, no banner, nothing personal; it must ignore the part of the link after `#`, which holds the stations), so `/session` shows how often QR codes are opened. GitHub Pages gives no logs, so a counter script is the only way to count the site. The rest from the download numbers: GitHub's per release file, and crates.io's. The README's privacy section says what the site counts.
 - [ ] The first release.

@@ -240,6 +240,7 @@ The whole website is the `web/` folder:
 - `session/index.html`: the phone player, termamp.com/session. HTML with its script inside.
 - `style.css`: the look both pages share, like termamp's: one monospace font, boxes with their title in the top border, and termamp's six themes in the app's order, Classic, the default, first. A test in `theme.rs` checks that their colours match the theme files.
 - `favicon.svg`: the icon in the browser tab.
+- `media/`: videos of the app (MP4), a still picture of each (WebP) to show while it loads, and GIFs and a picture of the six themes for the README.
 
 On every push to `main` that changes `web/`, GitHub Actions publishes the folder as it is on GitHub Pages (`.github/workflows/pages.yml`).
 
