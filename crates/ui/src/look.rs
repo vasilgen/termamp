@@ -69,6 +69,17 @@ impl State {
         }
     }
 
+    /// `0` in the help: the settings as on the first start, and the introduction from its
+    /// beginning. The playlist, the songs and the volume stay.
+    pub(crate) fn start_over(&mut self) -> Vec<Command> {
+        let settings = Settings { volume: Some(self.player.volume), ..Settings::default() };
+        let themes = std::mem::take(&mut self.look.themes);
+        self.apply_settings(&settings, themes, self.look.depth);
+        self.popup = Some(Popup::Intro(Intro::new(true)));
+        self.refresh(); // it may have shown only the best streams
+        vec![Command::SaveSettings]
+    }
+
     /// What's kept for next time.
     pub fn settings(&self) -> Settings {
         Settings {

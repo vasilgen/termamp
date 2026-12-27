@@ -323,6 +323,7 @@ impl State {
             Action::ToggleMotion => return self.toggle_motion(),
             Action::OpenHelp => return self.open_help(),
             Action::OpenPage(page) => return self.open_page(page),
+            Action::StartOver => return self.start_over(),
             Action::ClosePopup => return self.close_popup(),
             Action::RetryFfmpeg => return self.player.get_ffmpeg(),
             Action::Quit => return self.quit(),

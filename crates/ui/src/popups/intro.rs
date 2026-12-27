@@ -1,7 +1,7 @@
 //! The introduction, on the first start, in four steps: what you like, local radio if you
 //! want some, stations for them to begin the playlist with, and how to use the app. With a
-//! playlist already, only the last one. Closing it is remembered (see
-//! [`State::close_popup`]).
+//! playlist already, only the last one, unless you start over (see [`State::start_over`]).
+//! Closing it is remembered (see [`State::close_popup`]).
 
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -47,6 +47,8 @@ const ROWS: u16 = MOST as u16;
 /// Narrower than this, the genres are in one column, not two.
 const TWO_COLUMNS: usize = 50;
 const WELCOME: &str = "Radio stations from all over the world, free.";
+/// Instead of it, when you start over with a playlist.
+const RESET: &str = "Settings reset. Your playlist and songs are still here.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
@@ -71,7 +73,7 @@ enum Local {
 #[derive(Debug)]
 pub struct Intro {
     pub step: Step,
-    /// The playlist was empty: all the steps, not only the last.
+    /// The playlist was empty, or you start over: all the steps, not only the last.
     new: bool,
     /// The row with the cursor, and how many rows are scrolled out of sight.
     pub cursor: usize,
@@ -263,6 +265,7 @@ impl State {
         let (country, near) = intro.local.as_ref().map_or((None, false), |(code, near)| (Some(code.as_str()), *near));
         let city = home(&self.places).filter(|_| near);
         let mut found = index.recommend(&genres, country, city, MOST + SPARE);
+        found.retain(|found| !self.library.is_favorite(&found.station.stationuuid));
         intro.spare = found.split_off(found.len().min(MOST));
         intro.offered = found.into_iter().map(|suggestion| (suggestion, true)).collect();
     }
@@ -305,9 +308,10 @@ pub fn view(ui: &mut Ui, state: &State, intro: &Intro) {
     match intro.step {
         Step::Tastes => {
             let rows = TASTES.into_iter().zip(intro.liked).map(|(name, on)| (Some(on), name.into())).collect();
+            let welcome = if state.library.favorites.is_empty() { WELCOME } else { RESET };
             let ask = "What do you like? Tick a few, and get stations to begin with.";
             let keys = [("space", "tick"), ("⏎", "next"), ("esc", "skip"), ("↑↓←→", "move")];
-            step(ui, &title, [WELCOME.fg(t.dim).into(), ask.into()], rows, intro, &keys);
+            step(ui, &title, [welcome.fg(t.dim).into(), ask.into()], rows, intro, &keys);
         }
         Step::Local => {
             let rows = answers(home(&state.places)).into_iter().map(|(_, answer)| (None, answer.into())).collect();
@@ -340,7 +344,7 @@ pub fn view(ui: &mut Ui, state: &State, intro: &Intro) {
             let (head, note) = if rows.is_empty() {
                 (waiting(), "")
             } else {
-                let head = "To begin your playlist with. Untick the ones you don't want.";
+                let head = "For your playlist. Untick the ones you don't want.";
                 (head.to_string(), "Press s to swap the one under the cursor for another like it.")
             };
             let keys =

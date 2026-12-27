@@ -89,7 +89,7 @@ Six themes, and your own if you write one. `t` goes to the next:
 | w                     | Weather in °C or °F                      |
 | x                     | Motion off or on: the globe, the title and the weather's pictures keep still, and there are no effects |
 | Cmd + −, Cmd 0        | Larger or smaller text, and as it was at first: in the desktop app (Ctrl on Windows) |
-| ?                     | All the keys; there, `!` reports a problem |
+| ?                     | All the keys; there, `!` reports a problem, and `0` resets the settings and shows the introduction again |
 | q                     | Quit                                     |
 
 The line at the bottom shows the keys of the box you're in, then `? help` for the rest. Every key hint on screen is also a button.

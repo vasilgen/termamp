@@ -32,12 +32,14 @@ static REPORT: LazyLock<String> = LazyLock::new(|| {
 /// Where you can star termamp.
 const STAR: &str = "https://github.com/vasilgen/termamp";
 
-/// esc, ⏎, q or ? close it, ! and * open a page; other keys do nothing while it's open.
+/// esc, ⏎, q or ? close it, ! and * open a page, 0 starts over; other keys do nothing while
+/// it's open.
 pub fn action_for(code: KeyCode) -> Option<Action> {
     match code {
         KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | '?') => Some(Action::ClosePopup),
         KeyCode::Char('!') => Some(Action::OpenPage(&REPORT)),
         KeyCode::Char('*') => Some(Action::OpenPage(STAR)),
+        KeyCode::Char('0') => Some(Action::StartOver),
         _ => None,
     }
 }
@@ -55,8 +57,8 @@ impl State {
     pub(crate) fn on_help_click(&mut self, key: Option<KeyCode>, now: Instant) -> Vec<Command> {
         self.popup = None;
         let Some(code) = key else { return Vec::new() };
-        if let Some(Action::OpenPage(page)) = action_for(code) {
-            return self.open_page(page);
+        if let Some(action @ (Action::OpenPage(_) | Action::StartOver)) = action_for(code) {
+            return self.update(action);
         }
         let commands = self.on_hint(code, now);
         if matches!(code, KeyCode::Char('e' | 'm' | 'w' | 'x' | 't' | 's' | 'b')) {
@@ -127,6 +129,7 @@ pub fn view(ui: &mut Ui, state: &State) {
         key("t", format!("theme: {}", t.name)),
         key("w", format!("weather: {}", state.units().label())),
         key("x", format!("motion: {}", if state.look.still { "off" } else { "on" })),
+        key("0", "reset and start over".into()),
         key("q", "quit".into()),
     ];
     // In its own window; a terminal has its own. The window sees to it, so not a button.

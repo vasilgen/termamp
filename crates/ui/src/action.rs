@@ -63,6 +63,7 @@ pub enum Action {
     ToggleMotion,
     OpenHelp,
     OpenPage(&'static str),
+    StartOver,
     ClosePopup,
     RetryFfmpeg,
     Quit,

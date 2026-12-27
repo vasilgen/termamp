@@ -466,6 +466,46 @@ fn a_new_user_chooses_where_local_radio_is_from() {
 }
 
 #[test]
+fn starting_over_resets_the_settings_and_keeps_your_stations() {
+    let now = Instant::now();
+    let mut state = first_start();
+    state.on_key(key(KeyCode::Esc), now);
+    state.on_key(key(KeyCode::Enter), now);
+    state.on_index(sample_index());
+    let jazz = state.index.as_ref().unwrap().recommend(&["Jazz"], None, None, 1).remove(0).station;
+    state.toggle_favorite(jazz.clone());
+    let first = state.settings();
+    for code in ['t', 'e', 'm', 'w', 'x', 'b', '+'] {
+        state.on_key(key(KeyCode::Char(code)), now);
+    }
+    let volume = state.settings().volume;
+    assert!(volume != first.volume && state.settings().theme != first.theme);
+
+    // Only in the help. There, by key or by click: the settings go back, and are saved.
+    assert!(state.on_key(key(KeyCode::Char('0')), now).is_empty() && state.popup.is_none());
+    state.on_key(key(KeyCode::Char('?')), now);
+    let help = screen(&mut state, 100, 40);
+    let commands = click(&mut state, find(&help, "reset and start over"), now);
+    assert_eq!(commands, vec![Command::SaveSettings]);
+    let reset = Settings { volume, intro: None, ..first.clone() };
+    assert_eq!(state.settings(), reset, "all but the volume, and the introduction isn't seen");
+    let text = screen(&mut state, 100, 30);
+    println!("{text}");
+    assert!(text.contains("1 of 4") && text.contains("Your playlist and songs are still here."));
+
+    // What it offers isn't in the playlist yet, so adding it takes nothing out.
+    state.on_key(key(KeyCode::Enter), now);
+    state.on_key(key(KeyCode::Esc), now);
+    let offered = screen(&mut state, 100, 30);
+    assert!(offered.contains("3 of 4") && !offered.contains(&format!("✓ {}", jazz.name)), "{offered}");
+    state.on_key(key(KeyCode::Enter), now);
+    assert!(state.library.favorites.len() > 1 && state.library.favorites[0].name == jazz.name);
+    // Closed, it's seen: it doesn't open again at the next start.
+    state.on_key(key(KeyCode::Char('x')), now);
+    assert_eq!(state.settings(), Settings { volume, ..first });
+}
+
+#[test]
 fn a_new_user_can_skip_and_swap() {
     let now = Instant::now();
     let new = || {
@@ -1926,7 +1966,7 @@ fn a_very_narrow_window_gives_the_volume_a_row() {
 fn help_fits_narrow_windows() {
     let mut state = browsing();
     state.on_key(key(KeyCode::Char('?')), Instant::now());
-    let text = screen(&mut state, 60, 50);
+    let text = screen(&mut state, 60, 51);
     println!("{text}");
     assert!(find(&text, "Browse").1 > find(&text, "Mouse").1, "one column");
     assert!(text.contains("open-meteo.com") && !text.contains("Help termamp"));
@@ -1943,6 +1983,8 @@ fn help_fits_narrow_windows() {
     {
         assert!(wide.contains(part), "{part} in {wide}");
     }
+    let report = click(&mut state, find(&wide, "report a problem"), Instant::now());
+    assert!(matches!(report[..], [Command::Run(Job::OpenPage(_))]), "a click does what the key does: {report:?}");
 }
 
 #[test]

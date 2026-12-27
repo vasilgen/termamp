@@ -16,6 +16,7 @@ One at a time. Details are in `PLAN.md`.
 - [x] Try all the installers on GitHub
 - [x] "Report a problem": in the app's help, on the site and in the README (before the release)
 - [x] The licences of everything in the app, in every download
+- [x] Reset the settings and start over: `0` in the help
 - [ ] First release, then Homebrew (`scripts/tap.sh`), then take "the downloads come soon" off the site and the README
 - [ ] Announce it: X, LinkedIn, Hacker News
 
