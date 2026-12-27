@@ -40,8 +40,8 @@ const RADIUS = SIZE / 2;
 const TURN = 1200;
 /** Where the day meets the night, a pattern of blocks instead of a hard line. */
 const DITHER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
-/** The world's land, white on black, a pixel a degree: crates/ui/assets/land.pbm, smaller. */
-const LAND = "data:image/png;base64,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";
+/** The world's land, a bit a degree: crates/ui/assets/land.pbm, smaller, and compressed. */
+const LAND = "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";
 
 const pen = $("#globe").getContext("2d");
 const radians = (degrees) => (degrees * Math.PI) / 180;
@@ -125,7 +125,7 @@ function paint() {
       const light = Math.sin(latitude) * sunSin + Math.cos(latitude) * sunCos * Math.cos(radians(longitude - overhead.longitude));
       const day = light > ((DITHER[row % 4][column % 4] + 0.5) / 16 - 0.5) * 0.15;
       const at = Math.floor(90 - degrees(latitude)) * 360 + Math.floor(around(longitude) + 180);
-      if (land[at]) put(column, row, day ? ground : nightGround);
+      if (land[at >> 3] & (128 >> (at & 7))) put(column, row, day ? ground : nightGround);
       else put(column, row, day ? sea : nightSea);
     }
   }
@@ -214,15 +214,13 @@ for (const station of stations) {
 }
 $(".listen ul").addEventListener("pointerleave", () => playing && face(playing));
 
-const world = new Image();
-world.addEventListener("load", () => {
-  const canvas = Object.assign(document.createElement("canvas"), { width: world.width, height: world.height });
-  const map = canvas.getContext("2d");
-  map.drawImage(world, 0, 0);
-  land = map.getImageData(0, 0, world.width, world.height).data.filter((_, i) => i % 4 === 0);
+// The land, unpacked. Not a picture read back from a canvas: Safari changes those pixels a
+// little, against tracking, and the seas fill with specks.
+const packed = Uint8Array.from(atob(LAND), (letter) => letter.charCodeAt(0));
+new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer().then((bits) => {
+  land = new Uint8Array(bits);
   paint();
 });
-world.src = LAND;
 $("#listen").hidden = false;
 caption();
 // The time, and the night moving on.
