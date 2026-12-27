@@ -3726,7 +3726,7 @@ checksum = "55937e1799185b12863d447f42597ed69d9928686b8d88a1df17376a097d8369"
 
 [[package]]
 name = "termamp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "image",
@@ -3746,7 +3746,7 @@ dependencies = [
 
 [[package]]
 name = "termamp-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -3762,7 +3762,7 @@ dependencies = [
 
 [[package]]
 name = "termamp-audio"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "rodio",
@@ -3775,7 +3775,7 @@ dependencies = [
 
 [[package]]
 name = "termamp-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "csv",
@@ -3788,7 +3788,7 @@ dependencies = [
 
 [[package]]
 name = "termamp-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "cosmic-text",
