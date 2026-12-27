@@ -1,7 +1,8 @@
 "use strict";
-// The home page of termamp.com: the sections, the videos, the globe with its six stations,
-// the themes and the downloads. The page reads fine without it. The globe is the app's own
-// drawing (crates/ui/src/globe/), in JavaScript.
+// The home page of termamp.com and "How to use termamp" (how-to/): the sections, the headings
+// and the videos. Then, in home(), what only the home page has: the globe with its six
+// stations, the themes and the downloads. The pages read fine without it. The globe is the
+// app's own drawing (crates/ui/src/globe/), in JavaScript.
 
 const root = document.documentElement;
 const $ = (selector) => document.querySelector(selector);
@@ -19,7 +20,7 @@ function whenSeen(element, then, options) {
 
 // The sections: the one in the middle of the screen is marked in the top line.
 const sections = $(".sections");
-$(".sections [hidden]").hidden = false;
+for (const link of $$(".sections [hidden]")) link.hidden = false; // its section needs this script
 const middle = new IntersectionObserver((entries) => {
   for (const { target, isIntersecting } of entries) {
     const link = sections.querySelector(`[href="#${target.id}"]`);
@@ -93,6 +94,10 @@ for (const video of $$("video")) {
   seen.observe(video);
 }
 
+if ($("#globe")) home();
+
+/** The rest is only the home page's (not indented, as it's the rest of the file). */
+function home() {
 // The globe.
 
 /** Its width and height, in blocks. */
@@ -367,3 +372,4 @@ for (const code of $$(".commands code")) {
   });
   code.after(button);
 }
+} // home

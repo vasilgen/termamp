@@ -49,11 +49,12 @@ take() {
     record $work/$name "$@" cut
 }
 
-# video NAME: the take as a video (MP4), and its first picture (WebP), for the site.
+# video NAME [SECONDS]: the take as a video (MP4), and a picture of it (WebP) to show before
+# it plays, for the site: its first, or the one after so many seconds.
 video() {
     $ffmpeg -i $work/$1.mkv -an -vf "format=yuv420p" -c:v libx264 -preset slow -crf 21 \
         -tune animation -movflags +faststart $media/$1.mp4
-    $ffmpeg -i $work/$1.mkv -frames:v 1 -c:v libwebp -lossless 1 $media/$1.webp
+    $ffmpeg -ss ${2:-0} -i $work/$1.mkv -frames:v 1 -c:v libwebp -lossless 1 $media/$1.webp
 }
 
 # gif NAME CROP WIDTH FRAMES: the take as a GIF, for the README.
@@ -105,26 +106,27 @@ themes() {
     done
 }
 
-# The pictures of "How to use termamp" (web/how-to/).
+# "How to use termamp" (web/how-to/), a video for each step but the first: what someone new
+# is asked; the player; the playlist and the globe; a search; the code for a phone.
 howto() {
-    # The first question, as someone new sees it.
     rm -rf $work/fresh && mkdir $work/fresh && cp $work/home/stations.json $work/home/home.json $work/fresh/
-    record $work/fresh text:28 size:1800x1300 see:ffmpeg wait:1 to:Rock click to:Alternative click to:Jazz click \
-        off wait:0.3 rec:$work/how-pick.mkv wait:0.2 cut
-    take how-listen text:28 size:2160x2160 $ready key:1 song wait:3 rec:$work/how-listen.mkv wait:0.2
-    take how-find text:28 size:1120x1400 see:ffmpeg wait:1 key:esc key:1 song wait:2 to:search_stations click \
-        wait:0.2 type:radio_paradse wait:1 off rec:$work/how-find.mkv wait:0.2
-    take how-phone text:28 size:1800x1300 $ready key:1 song wait:2 key:c wait:0.6 rec:$work/how-phone.mkv wait:0.2
-    picture pick pick 1190:644:312:322
-    picture listen listen 1054:700:36:135
-    picture keep listen 1054:700:1086:125
-    picture find find 1120:640:0:556
-    picture phone phone 1664:1176:76:56
-}
-
-# picture NAME TAKE CROP: a part of a take's first picture, for "How to use termamp".
-picture() {
-    $ffmpeg -i $work/how-$2.mkv -frames:v 1 -vf "crop=$3" -c:v libwebp -lossless 1 $media/how-$1.webp
+    record $work/fresh text:42 size:2700x1950 crop:462,494,1774,998 see:ffmpeg wait:1 rec:$work/how-pick.mkv wait:0.5 \
+        to:Rock click wait:0.3 to:Alternative click wait:0.3 to:Jazz click wait:0.8 key:enter wait:1.3 key:esc wait:1.2 \
+        key:down wait:0.2 key:down wait:0.5 key:s wait:0.9 key:s wait:1.2 cut
+    take how-listen text:42 size:3240x3240 crop:60,250,1550,984 $ready key:2 song key:1 song wait:3 \
+        rec:$work/how-listen.mkv wait:1.2 to:›› click wait:3.2 to:Pause click wait:1.2 click wait:2
+    take how-keep text:42 size:3240x3240 crop:1640,225,1540,1000 $ready key:5 song key:1 song wait:3 \
+        rec:$work/how-keep.mkv wait:0.6 to:★#3 click wait:1.4 key:u wait:1.2 off key:5 wait:3.4
+    take how-find text:42 size:1680x2100 crop:0,856,1680,740 see:ffmpeg wait:1 key:esc key:1 song wait:2 \
+        rec:$work/how-find.mkv wait:0.4 to:search_stations click off wait:0.2 type:radio_paradse wait:2 \
+        key:esc key:esc wait:0.4 key:/ type:#jazz wait:2
+    take how-phone text:28 size:1800x1300 crop:76,56,1664,1176 $ready key:1 song wait:2 key:c wait:0.8 \
+        rec:$work/how-phone.mkv wait:1.2 to:ESKA_ROCK click wait:1.2 to:KINK click wait:1.6 off wait:0.6
+    video how-pick 3
+    video how-listen
+    video how-keep
+    video how-find 3.5
+    video how-phone
 }
 
 for name in "${@:-all}"; do
