@@ -11,6 +11,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -49,6 +50,9 @@ const SAME_LANGUAGE: f32 = 1.5;
 
 /// Local radio: stations this near your city come before the rest of the country.
 const NEAR_KM: f64 = 50.0;
+
+/// Good stations to begin with, by genre: see [`Index::recommend`].
+const FIRST_STATIONS: &str = include_str!("../assets/first-stations.txt");
 
 /// A tag, and the stations that have it (their positions).
 type Tag = (String, Vec<u32>);
@@ -240,10 +244,11 @@ impl Index {
     }
 
     /// Stations to begin with, for someone who likes these `genres` (by name), and local
-    /// ones from their `country` if it's given, near their `city` first if that is too: the
-    /// best of each, in turn. The local ones come second, so they're there however many
-    /// genres there are. With neither, or none to be found, the most played. Only stations
-    /// that play without ffmpeg, so they play right away.
+    /// ones from their `country` if it's given, near their `city` first if that is too: some
+    /// of each, in turn. The local ones come second, so they're there however many genres
+    /// there are. Those chosen by hand come first, in another order for each user, then the
+    /// most played. With no wishes, or none to be found, any of them. Only stations that
+    /// play without ffmpeg, so they play right away.
     pub fn recommend(
         &self,
         genres: &[&str],
@@ -252,6 +257,7 @@ impl Index {
         limit: usize,
     ) -> Vec<Suggestion> {
         let mut lists: Vec<Vec<u32>> = Vec::new();
+        let mut chosen = HashSet::new();
         for (genre, members) in self.genres.list.iter().zip(&self.genre_members) {
             if genres.contains(&genre.name.as_str()) {
                 // The most played, but one with sixty tags isn't about any of them: its
@@ -263,17 +269,44 @@ impl Index {
                     let of_genre = tags.iter().filter(|tag| genre.tags.contains(tag)).count() as i64;
                     std::cmp::Reverse(station.clickcount * 100 * of_genre / tags.len() as i64)
                 });
-                lists.push(members);
+                let mut list = self.first_stations(Some(&genre.name));
+                chosen.extend(list.iter().copied());
+                list.append(&mut members);
+                lists.push(list);
             }
         }
         if let Some(mut local) = country.and_then(|code| self.by_country.get(code)).cloned() {
-            if let Some(city) = city {
-                local.sort_by_cached_key(|&position| !is_near(&self.stations[position as usize], city));
-            }
+            // Near you first, and there and elsewhere the ones for the genres you like.
+            local.sort_by_cached_key(|position| {
+                let far = city.is_some_and(|city| !is_near(&self.stations[*position as usize], city));
+                (far, !chosen.contains(position))
+            });
             lists.insert(lists.len().min(1), local);
         }
         let found = self.best_in_turn(&lists, limit);
-        if found.is_empty() { self.best_in_turn(&[(0..self.stations.len() as u32).collect()], limit) } else { found }
+        if !found.is_empty() {
+            return found;
+        }
+        let mut any = self.first_stations(None);
+        any.extend(0..self.stations.len() as u32);
+        self.best_in_turn(&[any], limit)
+    }
+
+    /// The stations chosen by hand for a genre, or for all of them, that the directory still
+    /// has. Mixed by when the station list was downloaded: another order for each user, but
+    /// the same one when they go back a step in the introduction.
+    fn first_stations(&self, genre: Option<&str>) -> Vec<u32> {
+        let lines = FIRST_STATIONS.lines().filter_map(|line| line.split_once(" | "));
+        let mut found: Vec<u32> = lines
+            .filter(|(of, _)| genre.is_none_or(|genre| genre == *of))
+            .filter_map(|(_, station)| self.by_uuid.get(station.split(' ').next()?).copied())
+            .collect();
+        found.sort_by_cached_key(|position| {
+            let mut hasher = DefaultHasher::new();
+            (self.fetched_at, position).hash(&mut hasher);
+            hasher.finish()
+        });
+        found
     }
 
     /// The first of each of `lists`, then the next of each, and so on, up to `limit`: each
@@ -882,6 +915,45 @@ mod tests {
             index.recommend(&["Jazz", "Rock"], Some("BG"), None, 9).iter().map(|found| found.wish).collect();
         assert_eq!(wishes, [0, 1, 2, 0, 2], "rock, local, jazz, rock, jazz: what each is for");
         assert_eq!(picks(&[], Some("AD"), 1), ["Everything"], "none there that plays without ffmpeg");
+    }
+
+    #[test]
+    fn the_chosen_stations_have_a_genre_and_an_id() {
+        let genres = Genres::builtin();
+        let mut seen = HashSet::new();
+        for line in FIRST_STATIONS.lines().filter(|line| !line.starts_with('#')) {
+            let [genre, id, name] = line.splitn(3, " | ").collect::<Vec<_>>()[..] else { panic!("{line}") };
+            assert!(genres.list.iter().any(|known| known.name == genre), "no such genre: {line}");
+            assert!(id.len() == 36 && !name.is_empty() && seen.insert((genre, id)), "{line}");
+        }
+    }
+
+    #[test]
+    fn recommends_the_chosen_stations_first_in_another_order_for_each_user() {
+        let chosen = |genre: &str| -> Vec<&str> {
+            let lines = FIRST_STATIONS.lines().filter_map(|line| line.strip_prefix(genre)?.strip_prefix(" | "));
+            lines.map(|line| &line[..36]).collect()
+        };
+        let (rock, jazz) = (chosen("Rock"), chosen("Jazz"));
+        let mut stations = vec![
+            station("played", "Most Played", "JP", "rock", 9000),
+            station("local", "Local News", "JP", "news", 8000),
+            station(jazz[0], "Chosen Jazz", "JP", "", 1),
+        ];
+        stations.extend(rock[..20].iter().map(|id| station(id, id, "DE", "", 1)));
+        let picks = |downloaded, genres: &[&str], country, limit| -> Vec<String> {
+            let index = Index::build(stations.clone(), Genres::builtin(), downloaded);
+            let found = index.recommend(genres, country, None, limit);
+            found.into_iter().map(|found| found.station.stationuuid.clone()).collect()
+        };
+        let mine = picks(1, &["Rock"], None, 21);
+        assert!(mine[..20].iter().all(|id| rock.contains(&id.as_str())), "before the most played");
+        assert_eq!(mine[20], "played");
+        assert_eq!(mine, picks(1, &["Rock"], None, 21), "the same ones for one user");
+        assert_ne!(mine[..10], picks(2, &["Rock"], None, 10), "others for another");
+        assert_eq!(picks(1, &["Jazz"], Some("JP"), 2), [jazz[0], "played"], "a local one is another one");
+        assert_eq!(picks(1, &["Jazz", "Rock"], Some("JP"), 2)[1], jazz[0], "local: of the genres you like first");
+        assert!(!picks(1, &[], None, 21).contains(&"played".to_string()), "no wishes: any of the chosen");
     }
 
     #[test]
