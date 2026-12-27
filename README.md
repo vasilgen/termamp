@@ -190,4 +190,4 @@ The desktop app's text: [JetBrains Mono](https://github.com/JetBrains/JetBrainsM
 
 ## Licence
 
-MIT: see [LICENSE](LICENSE).
+MIT: see [LICENSE](LICENSE). termamp is built with the work of others: their licences are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt), which comes with every download.

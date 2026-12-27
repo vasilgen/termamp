@@ -36,6 +36,7 @@ trap 'rm -rf "$stage"' EXIT
 contents="$stage/termamp.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$stage/icon.iconset"
 lipo -create $programs -output "$contents/MacOS/termamp" # one file for both
+cp LICENSE THIRD-PARTY-LICENSES.txt "$contents/Resources/"
 
 # The icon; @2x is for sharp displays. macOS makes the smaller sizes from these: given
 # ours, it puts them on a grey plate.

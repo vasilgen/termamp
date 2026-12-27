@@ -5,7 +5,7 @@
 #     scripts/package.sh x86_64-apple-darwin      for another system
 #
 # It makes dist/termamp-<system>.tar.gz (a .zip for Windows) and its SHA-256 beside it. The
-# archive holds a folder, termamp, with the program and the licence. The install scripts
+# archive holds a folder, termamp, with the program and the licences. The install scripts
 # (web/install.sh, web/install.ps1), Homebrew and Scoop download these by name.
 set -eu
 cd "$(dirname "$0")/.."
@@ -20,7 +20,7 @@ cargo build --profile dist --locked -p termamp --target "$target"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p dist "$stage/termamp"
-cp LICENSE "$stage/termamp/"
+cp LICENSE THIRD-PARTY-LICENSES.txt "$stage/termamp/"
 case $target in
 *windows*)
     cp "target/$target/dist/termamp.exe" "$stage/termamp/"

@@ -278,6 +278,7 @@ cargo machete                        # crates we list but don't use
 scripts/app.sh                       # make termamp.app, the desktop app for a Mac
 scripts/app.sh dmg                   # make the disk image people download (see Installers)
 scripts/package.sh                   # pack the terminal app as people download it
+scripts/licences.py                  # write THIRD-PARTY-LICENSES.txt again, when the crates change
 scripts/loc.sh                       # lines of code in each crate
 scripts/videos.sh                    # record the videos of the site and the README (mute the computer first)
 ```
@@ -309,6 +310,8 @@ People who like the terminal get the `termamp` command with one line. `scripts/p
 - **Scoop,** for Windows, reads a file like it, `termamp.json`, from the newest release.
 
 `scripts/formula.sh` writes the last two files, with the version and the SHA-256s in them.
+
+Every download also holds two texts: `LICENSE`, termamp's own licence, and `THIRD-PARTY-LICENSES.txt`, with the licences of the crates and the fonts in it, whose authors ask for that. (In the Mac app they're inside it, in `Contents/Resources`.) `scripts/licences.py` writes the second one: it asks cargo which crates are in the programs, and copies the licence files they come with. Run it after you add, remove or update a crate, or change the README's credits. If you forget, GitHub's checks fail and say so. It also stops at a crate that comes without a licence, and says what to do.
 
 GitHub makes all of them (`.github/workflows/release.yml`) when a *version tag* is pushed: a name for a commit, such as `v0.1.1`, the same as the version in `Cargo.toml`. It installs each one on a new machine, in every way above, and checks that the app starts. Then it puts them in a draft of a release, which nobody sees until you publish it. To make them without a release: Actions > Release > Run workflow, on GitHub. That works for any branch, so a change can be tried before it's on `main`, where a push also publishes the site. Name the branch `try-` and something, and the tests run on it as well. GitHub is sometimes short of Macs: a job that gets none in 15 minutes is cancelled. That's no fault of the code: press "Re-run failed jobs", which keeps the finished ones.
 

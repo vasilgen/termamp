@@ -53,6 +53,7 @@ class Termamp < Formula
 
   def install
     bin.install "termamp"
+    prefix.install "THIRD-PARTY-LICENSES.txt"
   end
 
   test do

@@ -40,6 +40,9 @@ jobs:
       # What it checks is in deny.toml. A new security notice fails this without any
       # change of ours: update the crate it names.
       - uses: EmbarkStudios/cargo-deny-action@v2
+      # If this fails, run scripts/licences.py: the crates or the README's credits changed.
+      - name: The licences in the downloads are up to date
+        run: scripts/licences.py && git diff --exit-code
 
   size:
     name: Lines of code
