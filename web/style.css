@@ -177,11 +177,11 @@ footer strong { color: var(--text); }
 /* A key of termamp's, or something typed in it. */
 .key { color: var(--accent); }
 
-/* A button: a flat block, like the app's Pause. */
-.button, .get a:first-child {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 24px;
-  background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none; white-space: nowrap;
-}
+/* A button: a flat block as high as a line of text, like the app's Pause. What a finger
+   can press (::after) is higher than what you see. */
+.button, .get a:first-child, .choose button { position: relative; padding: 0 1.5ch; line-height: 32px; font-weight: 700; white-space: nowrap; }
+.button::after, .get a:first-child::after, .choose button::after { content: ""; position: absolute; inset: -8px 0; }
+.button, .get a:first-child { display: inline-block; background: var(--accent); color: var(--on-accent); text-decoration: none; }
 .button:hover, .get a:first-child:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); text-decoration: none; }
 .button:active, .get a:first-child:active { background: color-mix(in srgb, var(--accent) 80%, var(--page)); }
 
@@ -191,8 +191,9 @@ footer strong { color: var(--text); }
 .hero h1 { margin-bottom: 28px; }
 .get { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; }
 .get a:not(:first-child) { padding: 10px 0; }
-.get a:first-child { flex: 1 1 100%; }
-.get a:first-child span { margin-right: 1ch; }
+/* On a phone, the button has a line of its own. */
+.get a:first-child { order: -2; }
+.get::before { content: ""; order: -1; flex-basis: 100%; }
 /* Only the first is a button that says it all; the others say it to screen readers. */
 .get a:not(:first-child) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .home .hero .get { margin: 28px 0 0; max-width: none; }
@@ -218,7 +219,7 @@ footer strong { color: var(--text); }
 .listen ul { list-style: none; margin: 32px 0 0; padding: 0; }
 .listen li:nth-child(odd) { background: var(--box); }
 .listen button {
-  width: 100%; min-height: 52px; padding: 0 16px; text-align: left;
+  width: 100%; min-height: 40px; padding: 0 16px; text-align: left;
   display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 14px; align-items: center;
 }
 .listen button::before { content: "▶"; color: var(--weak); }
@@ -243,10 +244,9 @@ footer strong { color: var(--text); }
 .keys b { color: var(--accent); font-weight: 400; }
 
 /* The themes: each button in its own theme's colours. */
-.choose { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
+.choose { display: flex; flex-wrap: wrap; gap: 16px 8px; margin-bottom: 24px; }
 .choose button {
-  min-height: 56px; background: var(--page); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line);
-  font: 27px/1 "Jersey 15", monospace;
+  background: var(--page); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line);
 }
 .choose button:active { background: var(--selection); }
 .choose button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
@@ -267,7 +267,7 @@ footer strong { color: var(--text); }
 .commands { margin: 0 0 24px; }
 .commands dt { margin-top: 20px; font-size: 14px; color: var(--weak); }
 .commands dd { display: flex; margin: 6px 0 0; background: var(--box); }
-.commands code { flex: 1; min-width: 0; padding: 14px 16px; overflow-x: auto; white-space: nowrap; font: inherit; font-size: 15px; user-select: all; }
+.commands code { flex: 1; min-width: 0; padding: 7px 16px; overflow-x: auto; white-space: nowrap; font: inherit; font-size: 15px; user-select: all; }
 .commands button { min-width: 96px; padding: 0 16px; color: var(--accent); }
 .commands button:active { background: var(--press); }
 
@@ -280,9 +280,10 @@ footer strong { color: var(--text); }
 @media (min-width: 640px) {
   .home > * { padding: 0 32px; max-width: calc(1280px + 64px); }
   .home h1 { font-size: 81px; }
-  .get a:first-child { flex: none; }
-  .choose { grid-template-columns: repeat(3, 1fr); }
-  .app [src*="browse"], #worn { aspect-ratio: auto; }
+  .get::before { content: none; }
+  /* Not "auto": it would take no room until it has loaded, and the page would jump. */
+  .app [src*="browse"] { aspect-ratio: 2000 / 540; }
+  #worn { aspect-ratio: 2560 / 690; }
 }
 @media (min-width: 960px) {
   .home { --apart: 176px; }
@@ -295,7 +296,6 @@ footer strong { color: var(--text); }
   .listen, .phone { grid-template-columns: 5fr 7fr; }
   #globe { width: 500px; height: 500px; }
   .keys { grid-template-columns: 5fr 7fr; }
-  .choose { grid-template-columns: repeat(6, 1fr); }
   .phone { grid-template-columns: 7fr 5fr; }
   .code { justify-self: end; }
   .ways > section { grid-template-columns: 3fr 4fr 5fr; }
@@ -314,6 +314,11 @@ footer strong { color: var(--text); }
   .listen button:hover::before { color: var(--accent); }
   .choose button:not([aria-pressed="true"]):hover { background: var(--selection); }
   .commands button:hover { background: var(--hover); }
+}
+/* Rows a finger can hit. */
+@media (pointer: coarse) {
+  .listen button, .commands dd { min-height: 48px; align-items: center; }
+  .commands button { min-height: 48px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   html:has(.home) { scroll-behavior: smooth; }

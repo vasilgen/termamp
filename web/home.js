@@ -253,13 +253,17 @@ new IntersectionObserver(([entry], observer) => {
   for (const { dataset } of choices) new Image().src = `media/theme-${dataset.theme}.webp`;
 }, { rootMargin: "50%" }).observe($(".choose"));
 
-// The downloads: the visitor's own system first. A phone can't run termamp: the stations here.
-const get = $(".get");
+// The downloads and the commands: the visitor's own system first. The page has the Mac first.
+// A phone can't run termamp: the stations here.
 const agent = navigator.userAgent;
 if (/iPhone|iPad|Android/.test(agent) || (/Mac/.test(agent) && navigator.maxTouchPoints > 1)) {
-  get.prepend(Object.assign(document.createElement("a"), { href: "#listen", textContent: "Try a station here" }));
-} else if (/Windows/.test(agent)) get.prepend($('.get [data-system="windows"]'));
-else if (/Linux|X11/.test(agent)) get.prepend($('.get [data-system="linux"]'));
+  $(".get").prepend(Object.assign(document.createElement("a"), { href: "#listen", textContent: "Try a station here" }));
+} else {
+  const system = /Windows/.test(agent) ? "windows" : /Linux|X11/.test(agent) ? "linux" : "mac";
+  for (const list of $$(".get, .ways, .commands")) {
+    list.prepend(...list.querySelectorAll(`:scope > [data-system="${system}"]`));
+  }
+}
 
 // Both systems stop an app without a paid certificate, once: say so when it matters.
 const firstOpen = {
