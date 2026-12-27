@@ -1664,6 +1664,11 @@ fn the_mouse_does_everything_the_keys_do() {
     render(&mut state, 132, 40);
     click(&mut state, (0, 0), later);
     assert!(state.popup.is_none(), "so does a click anywhere else");
+    state.popup = Some(Popup::Help);
+    let text = screen(&mut state, 132, 40);
+    let star = click(&mut state, find(&text, "star it on GitHub"), later);
+    assert_eq!(star, vec![Command::Run(Job::OpenPage("https://github.com/vasilgen/termamp"))]);
+    assert!(state.popup.is_none(), "you're in the browser now");
 
     // The ffmpeg popup's keys too.
     state.on_key(key(KeyCode::Char('/')), later);
@@ -1924,7 +1929,9 @@ fn help_fits_narrow_windows() {
     let text = screen(&mut state, 60, 50);
     println!("{text}");
     assert!(find(&text, "Browse").1 > find(&text, "Mouse").1, "one column");
-    assert!(text.contains("open-meteo.com"));
+    assert!(text.contains("open-meteo.com") && !text.contains("Like termamp?"));
+    let tall = screen(&mut state, 60, 54);
+    assert!(tall.contains("Mouse") && tall.contains("$         buy me a coffee"), "{tall}");
     // Short too: the mouse notes make way, then the credits; every key stays.
     let short = screen(&mut state, 60, 40);
     println!("{short}");

@@ -253,7 +253,7 @@ pub fn label_keys(label: &str) -> Vec<(u16, u16, KeyCode)> {
                             '↑' => KeyCode::Up,
                             '↓' => KeyCode::Down,
                             '−' => KeyCode::Char('-'),
-                            ch if ch.is_ascii_alphabetic() || "/?+-".contains(ch) => KeyCode::Char(ch),
+                            ch if ch.is_ascii_alphabetic() || "/?+-*$".contains(ch) => KeyCode::Char(ch),
                             _ => continue, // digits: 1–9 is a range, not a key
                         };
                         keys.push((x + i as u16, 1, code));

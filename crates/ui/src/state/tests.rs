@@ -505,6 +505,14 @@ fn help_opens_and_closes() {
     assert!(matches!(state.popup, Some(Popup::Help)));
     assert!(state.on_key(key(KeyCode::Char('q')), now).is_empty(), "q closes help instead of quitting");
     assert!(state.popup.is_none());
+
+    // * and $ open a page, but only in the help: a slip of the finger opens no browser.
+    assert!(state.on_key(key(KeyCode::Char('$')), now).is_empty());
+    state.on_key(key(KeyCode::Char('?')), now);
+    let coffee = state.on_key(key(KeyCode::Char('$')), now);
+    assert_eq!(coffee, vec![Command::Run(Job::OpenPage("https://termamp.com/coffee/"))]);
+    assert_eq!(state.message.as_ref().unwrap().0, "Opening termamp.com/coffee in your browser…");
+    assert!(state.popup.is_none());
 }
 
 #[test]

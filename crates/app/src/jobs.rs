@@ -55,6 +55,8 @@ pub enum Job {
         service: Service,
         query: String,
     },
+    /// Open a web page in the browser.
+    OpenPage(&'static str),
 }
 
 /// What a job brings back.
@@ -128,6 +130,7 @@ impl Jobs {
             }
             Job::CountClick(uuid) => _ = thread::spawn(move || api::count_click(&uuid)),
             Job::OpenSong { service, query } => _ = thread::spawn(move || open_song(service, &query)),
+            Job::OpenPage(page) => _ = thread::spawn(move || open::that(page)),
         }
     }
 

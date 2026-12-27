@@ -8,6 +8,7 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
+use termamp_app::jobs::Job;
 
 use super::{POPUP_EDGES, Popup, open, popup_block};
 use crate::action::Action;
@@ -20,9 +21,20 @@ use crate::state::{Command, State, thousands};
 /// A line of the help, and the keys in it that can be clicked (`""` for none).
 type HelpLine = (Line<'static>, &'static str);
 
-/// esc, ⏎, q or ? close it; other keys do nothing while it's open.
+/// Where you can star termamp.
+const STAR: &str = "https://github.com/vasilgen/termamp";
+/// Where you can buy its author a coffee: a page of the website (`web/coffee/`) that goes
+/// on to a service for tips. The service can change; a program you have can't.
+const COFFEE: &str = "https://termamp.com/coffee/";
+
+/// esc, ⏎, q or ? close it, * and $ open a page; other keys do nothing while it's open.
 pub fn action_for(code: KeyCode) -> Option<Action> {
-    matches!(code, KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | '?')).then_some(Action::ClosePopup)
+    match code {
+        KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | '?') => Some(Action::ClosePopup),
+        KeyCode::Char('*') => Some(Action::OpenPage(STAR)),
+        KeyCode::Char('$') => Some(Action::OpenPage(COFFEE)),
+        _ => None,
+    }
 }
 
 impl State {
@@ -38,11 +50,21 @@ impl State {
     pub(crate) fn on_help_click(&mut self, key: Option<KeyCode>, now: Instant) -> Vec<Command> {
         self.popup = None;
         let Some(code) = key else { return Vec::new() };
+        if let Some(Action::OpenPage(page)) = action_for(code) {
+            return self.open_page(page);
+        }
         let commands = self.on_hint(code, now);
         if matches!(code, KeyCode::Char('e' | 'm' | 'w' | 'x' | 't' | 's' | 'b')) {
             self.popup = Some(Popup::Help);
         }
         commands
+    }
+
+    /// Opens a page in the browser, and closes the help.
+    pub(crate) fn open_page(&mut self, page: &'static str) -> Vec<Command> {
+        self.popup = None;
+        self.say(format!("Opening {} in your browser…", page.trim_start_matches("https://").trim_end_matches('/')));
+        vec![Command::Run(Job::OpenPage(page))]
     }
 }
 
@@ -106,6 +128,8 @@ pub fn view(ui: &mut Ui, state: &State) {
         let keys = if cfg!(target_os = "macos") { "cmd + −" } else { "ctrl + −" };
         right.insert(right.len() - 1, (key(keys, "text size, 0: default".into()).0, ""));
     }
+    let thanks =
+        [blank(), heading("Like termamp?"), key("*", "star it on GitHub".into()), key("$", "buy me a coffee".into())];
     let count =
         state.station_count().map_or_else(|| "Stations".into(), |count| format!("{} stations", thousands(count)));
     let ffmpeg = match &state.player.ffmpeg {
@@ -128,13 +152,16 @@ pub fn view(ui: &mut Ui, state: &State) {
     }
     footer.push(Line::from(vec!["esc".fg(t.accent), " close".fg(t.dim)]));
     let column_width = 36;
-    // Too narrow for two columns: one. When it's too short as well, the mouse notes
-    // make way, then the credits.
+    // Too narrow for two columns: one. When it's too short as well, "Like termamp?" makes
+    // way, then the mouse notes, then the credits.
     if narrow {
         let room = usize::from(screen.height.saturating_sub(2));
-        let keys_only = left.len() + 1 + right.len() + 1;
+        let with_mouse = left.len() + mouse.len() + 1 + right.len() + 1 + footer.len();
         let mut lines = left;
-        if keys_only + mouse.len() + footer.len() <= room {
+        if with_mouse + thanks.len() <= room {
+            right.extend(thanks);
+        }
+        if with_mouse <= room {
             lines.extend(mouse);
         }
         if lines.len() + 1 + right.len() + 1 + footer.len() > room {
@@ -149,6 +176,7 @@ pub fn view(ui: &mut Ui, state: &State) {
         return;
     }
     let left: Vec<HelpLine> = left.into_iter().chain(mouse).collect();
+    right.extend(thanks);
     let height = left.len().max(right.len()) as u16 + 1 + footer.len() as u16 + 2;
     let inner = open(ui, column_width * 2 + POPUP_EDGES, height, popup_block("termamp · keys", t));
     let [columns, _, footer_area] =
