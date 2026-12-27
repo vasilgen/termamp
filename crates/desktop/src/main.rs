@@ -127,10 +127,10 @@ impl Open {
         let (size, text) = last(&load_json::<Vec<f64>>(&Paths::locate().window));
         // It shows once it's drawn, so it doesn't flash.
         let look = Window::default_attributes()
-            .with_title("termamp")
+            .with_title("Termamp")
             .with_inner_size(on_display(events, size))
             .with_min_inner_size(SMALLEST)
-            // A Mac takes the icon from termamp.app (`scripts/app.sh`).
+            // A Mac takes the icon from Termamp.app (`scripts/app.sh`).
             .with_window_icon(if cfg!(target_os = "macos") { None } else { Some(icon()?) })
             .with_visible(false);
         let window = Arc::new(events.create_window(look)?);

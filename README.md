@@ -144,7 +144,7 @@ From a clone of this repository:
 ```sh
 cargo radio               # build and run the terminal app
 cargo desktop             # the same in a window of its own (needs Rust 1.89)
-scripts/app.sh            # on a Mac, make target/termamp.app, to open like any app
+scripts/app.sh            # on a Mac, make target/Termamp.app, to open like any app
 cargo test --workspace    # run the tests
 ```
 

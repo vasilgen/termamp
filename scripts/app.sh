@@ -1,7 +1,8 @@
 #!/bin/sh
-# Makes the desktop app for a Mac, with its name and its icon:
+# Makes the desktop app for a Mac, with its icon and its name, "Termamp" there, as other
+# apps start with a capital letter too:
 #
-#     scripts/app.sh        target/termamp.app, for this Mac, to open like any other app
+#     scripts/app.sh        target/Termamp.app, for this Mac, to open like any other app
 #     scripts/app.sh dmg    dist/termamp-macos.dmg, for people to download: the app for
 #                           every Mac (Apple Silicon and Intel), to drag into Applications
 #
@@ -33,9 +34,9 @@ done
 # Put it together in a scratch folder, then move it.
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-contents="$stage/termamp.app/Contents"
+contents="$stage/Termamp.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$stage/icon.iconset"
-lipo -create $programs -output "$contents/MacOS/termamp" # one file for both
+lipo -create $programs -output "$contents/MacOS/Termamp" # one file for both
 cp LICENSE THIRD-PARTY-LICENSES.txt "$contents/Resources/"
 
 # The icon; @2x is for sharp displays. macOS makes the smaller sizes from these: given
@@ -54,9 +55,9 @@ cat > "$contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>termamp</string>
+    <key>CFBundleName</key><string>Termamp</string>
     <key>CFBundleIdentifier</key><string>com.termamp.desktop</string>
-    <key>CFBundleExecutable</key><string>termamp</string>
+    <key>CFBundleExecutable</key><string>Termamp</string>
     <key>CFBundleIconFile</key><string>icon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
@@ -68,7 +69,7 @@ cat > "$contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-codesign --force --sign - "$stage/termamp.app"
+codesign --force --sign - "$stage/Termamp.app"
 
 if [ "${1:-}" = dmg ]; then
     rm -r "$stage/icon.iconset"
@@ -77,10 +78,10 @@ if [ "${1:-}" = dmg ]; then
     cp crates/desktop/assets/dmg.DS_Store "$stage/.DS_Store" # how it looks: scripts/dmg.py
     mkdir -p dist
     made=dist/termamp-macos.dmg
-    hdiutil create -quiet -ov -volname termamp -srcfolder "$stage" -fs HFS+ -format ULMO "$made"
+    hdiutil create -quiet -ov -volname Termamp -srcfolder "$stage" -fs HFS+ -format ULMO "$made"
 else
-    made=target/termamp.app
+    made=target/Termamp.app
     rm -rf "$made"
-    mv "$stage/termamp.app" "$made"
+    mv "$stage/Termamp.app" "$made"
 fi
 echo "$made: $(du -sh "$made" | cut -f1 | tr -d ' ')"

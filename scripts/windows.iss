@@ -13,7 +13,7 @@
 [Setup]
 ; How Windows knows it's the same app the next time: never change it.
 AppId={{2440240A-92EF-48F2-8203-C3466F8079F5}
-AppName=termamp
+AppName=Termamp
 AppVersion={#GetStringFileInfo(Program, "ProductVersion")}
 AppPublisher=termamp
 AppPublisherURL=https://termamp.com
@@ -42,8 +42,8 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreve
 Source: "..\THIRD-PARTY-LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\termamp"; Filename: "{app}\termamp.exe"
-Name: "{autodesktop}\termamp"; Filename: "{app}\termamp.exe"; Tasks: desktop
+Name: "{autoprograms}\Termamp"; Filename: "{app}\termamp.exe"
+Name: "{autodesktop}\Termamp"; Filename: "{app}\termamp.exe"; Tasks: desktop
 
 [Run]
-Filename: "{app}\termamp.exe"; Description: "{cm:LaunchProgram,termamp}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\termamp.exe"; Description: "{cm:LaunchProgram,Termamp}"; Flags: nowait postinstall skipifsilent

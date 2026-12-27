@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Makes assets/dmg.DS_Store: how the Mac's disk image looks when it's opened. Finder keeps
-that in a hidden file, .DS_Store: here a small window with large icons, termamp.app on the
+that in a hidden file, .DS_Store: here a small window with large icons, Termamp.app on the
 left and Applications on the right, to drag one onto the other. `scripts/app.sh dmg` puts
 the file in the disk image.
 
@@ -41,5 +41,5 @@ with DSStore.open(str(ASSETS / "dmg.DS_Store"), "w+") as view:
         "backgroundColorGreen": 1.0,
         "backgroundColorBlue": 1.0,
     }
-    view["termamp.app"]["Iloc"] = (WIDTH // 4 + 5, 130)
+    view["Termamp.app"]["Iloc"] = (WIDTH // 4 + 5, 130)
     view["Applications"]["Iloc"] = (WIDTH * 3 // 4 - 5, 130)

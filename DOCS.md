@@ -141,7 +141,7 @@ This crate builds `termamp-desktop`: termamp in a window of its own, for people 
 
 It has no options, and it shares its files with the terminal app: the playlist, the settings and the rest.
 
-The icon is `assets/icon.png`, which `scripts/icon.py` draws: the app's globe in pixels, half in the night, with a station on it. On Windows and Linux the window gets it from the program. The program file on Windows has an icon too, `assets/icon.ico` (the same script makes it): `build.rs`, which Cargo runs before it builds the crate, puts it in, with the name and the version. A Mac wants an *app bundle*: a folder named `termamp.app`, which Finder shows as one program, with the program, its icon and a file that says its name (`Info.plist`). `scripts/app.sh` makes it, as `target/termamp.app`. Run with `cargo desktop`, it's the bare program, so the Dock shows a plain icon and the name `termamp-desktop`.
+The icon is `assets/icon.png`, which `scripts/icon.py` draws: the app's globe in pixels, half in the night, with a station on it. On Windows and Linux the window gets it from the program. The program file on Windows has an icon too, `assets/icon.ico` (the same script makes it): `build.rs`, which Cargo runs before it builds the crate, puts it in, with the name and the version. A Mac wants an *app bundle*: a folder named `Termamp.app`, which Finder shows as one program, with the program, its icon and a file that says its name (`Info.plist`). `scripts/app.sh` makes it, as `target/Termamp.app`. Run with `cargo desktop`, it's the bare program, so the Dock shows a plain icon and the name `termamp-desktop`. The system's lists of apps (Applications, the Dock, the Start menu) say "Termamp", as other apps start with a capital letter too; everywhere else it's "termamp".
 
 ## The Elm architecture
 
@@ -275,7 +275,7 @@ cargo clippy --workspace --all-targets
 cargo fmt                            # format the code
 cargo deny check                     # the crates we use: security notices and licences
 cargo machete                        # crates we list but don't use
-scripts/app.sh                       # make termamp.app, the desktop app for a Mac
+scripts/app.sh                       # make Termamp.app, the desktop app for a Mac
 scripts/app.sh dmg                   # make the disk image people download (see Installers)
 scripts/package.sh                   # pack the terminal app as people download it
 scripts/licences.py                  # write THIRD-PARTY-LICENSES.txt again, when the crates change
@@ -297,8 +297,8 @@ Tests live at the bottom of the file they test, in a `#[cfg(test)] mod tests` bl
 
 People who never use a terminal get the desktop app as a file to download and open:
 
-- **On a Mac, a disk image** (`dist/termamp-macos.dmg`). It opens as a small window with two icons, `termamp.app` and Applications, to drag one onto the other. `scripts/app.sh dmg` makes it. It builds the app twice, for Apple's chips and for Intel's, and joins the two in one program, so there's one download for every Mac. How the window looks is in a hidden file, `assets/dmg.DS_Store`, which `scripts/dmg.py` makes.
-- **On Windows, a setup program** (`dist\termamp-windows-setup.exe`). It puts termamp in the Start menu, and in the list of apps that Settings can remove. `scripts/windows.iss` describes it, and Inno Setup, a free tool, makes it from that. Everything the app needs is in its one file: `.cargo/config.toml` asks for that, or a new computer could miss a file of Visual C++'s.
+- **On a Mac, a disk image** (`dist/termamp-macos.dmg`). It opens as a small window with two icons, `Termamp.app` and Applications, to drag one onto the other. `scripts/app.sh dmg` makes it. It builds the app twice, for Apple's chips and for Intel's, and joins the two in one program, so there's one download for every Mac. How the window looks is in a hidden file, `assets/dmg.DS_Store`, which `scripts/dmg.py` makes.
+- **On Windows, a setup program** (`dist\termamp-windows-setup.exe`). It puts Termamp in the Start menu, and in the list of apps that Settings can remove. `scripts/windows.iss` describes it, and Inno Setup, a free tool, makes it from that. Everything the app needs is in its one file: `.cargo/config.toml` asks for that, or a new computer could miss a file of Visual C++'s.
 
 Neither is signed with a paid certificate, so macOS and Windows each warn about it once.
 

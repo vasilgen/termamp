@@ -44,9 +44,9 @@ jobs:
       - name: Copy it to Applications and open it
         run: |
           hdiutil attach -nobrowse termamp-macos.dmg
-          cp -R /Volumes/termamp/termamp.app /Applications/
-          codesign --verify --deep --strict /Applications/termamp.app
-          /Applications/termamp.app/Contents/MacOS/termamp &
+          cp -R /Volumes/Termamp/Termamp.app /Applications/
+          codesign --verify --deep --strict /Applications/Termamp.app
+          /Applications/Termamp.app/Contents/MacOS/Termamp &
           sleep 10
           kill $! # fails if it has closed by itself
 
