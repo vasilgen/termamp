@@ -270,11 +270,14 @@ cargo machete                        # crates we list but don't use
 scripts/app.sh                       # make termamp.app, the desktop app for a Mac
 scripts/app.sh dmg                   # make the disk image people download (see Installers)
 scripts/loc.sh                       # lines of code in each crate
+scripts/videos.sh                    # record the videos of the site and the README (mute the computer first)
 ```
 
 `cargo deny` and `cargo machete` are extra tools: `cargo install cargo-deny cargo-machete`. What `cargo deny` allows is in `deny.toml`. The rules clippy checks on top of its usual ones are in the main `Cargo.toml`, under `[workspace.lints]`. `unsafe` code (which the compiler can't check) isn't allowed there, except in one small function of the desktop app, for a setting of macOS. On every push, GitHub runs all of this but `cargo machete` (`.github/workflows/ci.yml`).
 
 There are two builds for real use. `cargo radio` makes the release build, which is quick to rebuild. `scripts/package.sh` makes the one people download (`--profile dist`): 7 MB instead of 10, but slower to build. The desktop app, built like that, is 10 MB.
+
+The videos are made by `crates/desktop/examples/record/`, a small program that isn't in the app. It runs the real app with no window, presses keys and moves a pointer as it's told, and hands each frame to ffmpeg. `scripts/videos.sh` says what happens in each video.
 
 On Linux, install the ALSA headers first (`sudo apt install libasound2-dev` on Debian and Ubuntu).
 

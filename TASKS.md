@@ -6,6 +6,7 @@ One at a time. Details are in `PLAN.md`.
 - [x] Videos and GIFs
 - [x] Text size: Cmd + and −
 - [x] KEXP starts faster, London has its name
+- [x] The video recorder in the repo
 - [ ] New site, with download buttons
 - [ ] README with the GIFs
 - [ ] Buy me a coffee, and "Star on GitHub" in the app
