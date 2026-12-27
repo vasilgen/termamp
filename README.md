@@ -53,7 +53,7 @@ To update, use `brew upgrade termamp` or `scoop update termamp`, or run the same
 - **More like this:** stations that share the playing one's genres and tags.
 - **Your stations on your phone.** `c` shows a QR code, and up to five stations play in the phone's browser.
 - **The mouse for everything.** Whatever you can click lights up under the pointer.
-- **A friendly start.** Tick the music you like, add local radio if you want it, and get up to ten stations to begin with.
+- **A friendly start.** Tick the music you like, and get up to ten stations to begin with: good ones chosen by hand, a different mix for everyone, and local radio if you want it.
 - **Nearly every format.** MP3 and AAC by itself, the rest with ffmpeg. If you don't have ffmpeg, termamp downloads it when a station needs it (not on Windows yet).
 
 ![Browsing: Alternative, then Australia, then a station in Melbourne](web/media/browse.gif)
@@ -72,7 +72,8 @@ Six themes, and your own if you write one. `t` goes to the next:
 | n p                   | Next or previous of the playlist (in the playlist, ← → too) |
 | Space                 | Pause or play (before anything has played: the station you played last) |
 | /                     | Search; `#jazz` searches tags            |
-| f                     | Add to or remove from the playlist        |
+| f, u                  | Add to or remove from the playlist; undo a removal |
+| J K                   | Move a station down or up the playlist   |
 | 1 – 9                 | Play one of your first nine              |
 | a y i d r             | To the Library, Playlist, Recent, Played songs, More like this (the underlined letters) |
 | L, o                  | Like the song; look it up                |
