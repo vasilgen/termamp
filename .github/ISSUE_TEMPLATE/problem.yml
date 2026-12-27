@@ -1,0 +1,36 @@
+# The form behind "report a problem": in the app's help (crates/ui/src/popups/help.rs, which
+# fills in the version and the system by their ids here), on the site and in the README.
+name: Report a problem
+description: Something in termamp doesn't work, or looks wrong.
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: And what did you expect? If it's about one station, say which. A screenshot helps too.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - The app in its own window
+        - The app in a terminal
+        - The player on a phone
+        - The website
+        - Installing it
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The app fills it in when you come from its help. In a terminal, `termamp --version` says it.
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      description: And in a terminal, which one.
+      placeholder: Windows 11, or Ubuntu 24.04 with kitty

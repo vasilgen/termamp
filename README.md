@@ -89,7 +89,7 @@ Six themes, and your own if you write one. `t` goes to the next:
 | w                     | Weather in °C or °F                      |
 | x                     | Motion off or on: the globe, the title and the weather's pictures keep still, and there are no effects |
 | Cmd + −, Cmd 0        | Larger or smaller text, and as it was at first: in the desktop app (Ctrl on Windows) |
-| ?                     | All the keys                             |
+| ?                     | All the keys; there, `!` reports a problem |
 | q                     | Quit                                     |
 
 The line at the bottom shows the keys of the box you're in, then `? help` for the rest. Every key hint on screen is also a button.
@@ -154,7 +154,9 @@ cargo test --workspace    # run the tests
 
 ## Contributing
 
-Bug reports and ideas are welcome: open an issue, and say which terminal and system you use. Pull requests too, small and focused. Before sending one, run:
+Something doesn't work? Press `?` and then `!` in termamp, or [report it on GitHub](https://github.com/vasilgen/termamp/issues/new?template=problem.yml), which needs an account there. The link in the app also fills in termamp's version and your system, nothing else.
+
+[Ideas](https://github.com/vasilgen/termamp/issues/new) are welcome too, and pull requests, small and focused. Before sending one, run:
 
 ```sh
 cargo fmt

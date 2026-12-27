@@ -506,13 +506,23 @@ fn help_opens_and_closes() {
     assert!(state.on_key(key(KeyCode::Char('q')), now).is_empty(), "q closes help instead of quitting");
     assert!(state.popup.is_none());
 
-    // * and $ open a page, but only in the help: a slip of the finger opens no browser.
+    // !, * and $ open a page, but only in the help: a slip of the finger opens no browser.
     assert!(state.on_key(key(KeyCode::Char('$')), now).is_empty());
     state.on_key(key(KeyCode::Char('?')), now);
     let coffee = state.on_key(key(KeyCode::Char('$')), now);
     assert_eq!(coffee, vec![Command::Run(Job::OpenPage("https://termamp.com/coffee/"))]);
     assert_eq!(state.message.as_ref().unwrap().0, "Opening termamp.com/coffee in your browser…");
     assert!(state.popup.is_none());
+    // The form for a problem has the version and the system filled in.
+    state.on_key(key(KeyCode::Char('?')), now);
+    let report = state.on_key(key(KeyCode::Char('!')), now);
+    let [Command::Run(Job::OpenPage(page))] = report[..] else { panic!("{report:?}") };
+    let version = env!("CARGO_PKG_VERSION");
+    assert!(
+        page.contains(&format!("template=problem.yml&version={version}&system={}", std::env::consts::OS)),
+        "{page}"
+    );
+    assert_eq!(state.message.as_ref().unwrap().0, "Opening github.com/vasilgen/termamp/issues/new in your browser…");
 }
 
 #[test]

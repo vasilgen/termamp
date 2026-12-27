@@ -1,6 +1,8 @@
 //! The help (`?`): every key, in two columns, with the settings as they are now. Every
 //! key in it can be clicked, as if pressed.
 
+use std::env::consts::{ARCH, OS};
+use std::sync::LazyLock;
 use std::time::Instant;
 
 use ratatui::crossterm::event::KeyCode;
@@ -21,16 +23,23 @@ use crate::state::{Command, State, thousands};
 /// A line of the help, and the keys in it that can be clicked (`""` for none).
 type HelpLine = (Line<'static>, &'static str);
 
+/// Where you can report a problem: a form on GitHub (`.github/ISSUE_TEMPLATE/problem.yml`),
+/// with termamp's version and the system filled in.
+static REPORT: LazyLock<String> = LazyLock::new(|| {
+    let version = env!("CARGO_PKG_VERSION");
+    format!("{STAR}/issues/new?template=problem.yml&version={version}&system={OS}+{ARCH}")
+});
 /// Where you can star termamp.
 const STAR: &str = "https://github.com/vasilgen/termamp";
 /// Where you can buy its author a coffee: a page of the website (`web/coffee/`) that goes
 /// on to a service for tips. The service can change; a program you have can't.
 const COFFEE: &str = "https://termamp.com/coffee/";
 
-/// esc, ⏎, q or ? close it, * and $ open a page; other keys do nothing while it's open.
+/// esc, ⏎, q or ? close it, !, * and $ open a page; other keys do nothing while it's open.
 pub fn action_for(code: KeyCode) -> Option<Action> {
     match code {
         KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | '?') => Some(Action::ClosePopup),
+        KeyCode::Char('!') => Some(Action::OpenPage(&REPORT)),
         KeyCode::Char('*') => Some(Action::OpenPage(STAR)),
         KeyCode::Char('$') => Some(Action::OpenPage(COFFEE)),
         _ => None,
@@ -63,7 +72,8 @@ impl State {
     /// Opens a page in the browser, and closes the help.
     pub(crate) fn open_page(&mut self, page: &'static str) -> Vec<Command> {
         self.popup = None;
-        self.say(format!("Opening {} in your browser…", page.trim_start_matches("https://").trim_end_matches('/')));
+        let short = page.split('?').next().unwrap_or(page);
+        self.say(format!("Opening {} in your browser…", short.trim_start_matches("https://").trim_end_matches('/')));
         vec![Command::Run(Job::OpenPage(page))]
     }
 }
@@ -128,8 +138,13 @@ pub fn view(ui: &mut Ui, state: &State) {
         let keys = if cfg!(target_os = "macos") { "cmd + −" } else { "ctrl + −" };
         right.insert(right.len() - 1, (key(keys, "text size, 0: default".into()).0, ""));
     }
-    let thanks =
-        [blank(), heading("Like termamp?"), key("*", "star it on GitHub".into()), key("$", "buy me a coffee".into())];
+    let support = [
+        blank(),
+        heading("Help termamp"),
+        key("!", "report a problem".into()),
+        key("*", "star it on GitHub".into()),
+        key("$", "buy me a coffee".into()),
+    ];
     let count =
         state.station_count().map_or_else(|| "Stations".into(), |count| format!("{} stations", thousands(count)));
     let ffmpeg = match &state.player.ffmpeg {
@@ -139,7 +154,8 @@ pub fn view(ui: &mut Ui, state: &State) {
     };
     let source = format!("{count} from radio-browser.info");
     let screen = ui.frame.area();
-    let narrow = screen.width < 36 * 2 + 6;
+    let column_width = 36;
+    let narrow = screen.width < column_width * 2 + POPUP_EDGES + 2; // with a column free at each side
     // One line in two columns; in one, two lines, so it isn't cut off.
     let mut footer = if narrow {
         vec![Line::from(ffmpeg), Line::from(format!("{count}: radio-browser.info").fg(t.dim))]
@@ -147,19 +163,22 @@ pub fn view(ui: &mut Ui, state: &State) {
         vec![Line::from(vec![ffmpeg, format!(" · {source}").fg(t.dim)])]
     };
     if state.config.weather {
-        footer.push(Line::from("Weather: open-meteo.com (CC BY 4.0)".fg(t.dim)));
-        footer.push(Line::from("Towns: © OpenStreetMap contributors".fg(t.dim)));
+        let credits: &[&str] = if narrow {
+            &["Weather: open-meteo.com (CC BY 4.0)", "Towns: © OpenStreetMap contributors"]
+        } else {
+            &["Weather: open-meteo.com (CC BY 4.0), towns: © OpenStreetMap contributors"]
+        };
+        footer.extend(credits.iter().map(|&credit| Line::from(credit.fg(t.dim))));
     }
     footer.push(Line::from(vec!["esc".fg(t.accent), " close".fg(t.dim)]));
-    let column_width = 36;
-    // Too narrow for two columns: one. When it's too short as well, "Like termamp?" makes
+    // Too narrow for two columns: one. When it's too short as well, "Help termamp" makes
     // way, then the mouse notes, then the credits.
     if narrow {
         let room = usize::from(screen.height.saturating_sub(2));
         let with_mouse = left.len() + mouse.len() + 1 + right.len() + 1 + footer.len();
         let mut lines = left;
-        if with_mouse + thanks.len() <= room {
-            right.extend(thanks);
+        if with_mouse + support.len() <= room {
+            right.extend(support);
         }
         if with_mouse <= room {
             lines.extend(mouse);
@@ -176,7 +195,7 @@ pub fn view(ui: &mut Ui, state: &State) {
         return;
     }
     let left: Vec<HelpLine> = left.into_iter().chain(mouse).collect();
-    right.extend(thanks);
+    right.extend(support);
     let height = left.len().max(right.len()) as u16 + 1 + footer.len() as u16 + 2;
     let inner = open(ui, column_width * 2 + POPUP_EDGES, height, popup_block("termamp · keys", t));
     let [columns, _, footer_area] =

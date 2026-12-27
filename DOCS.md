@@ -250,6 +250,8 @@ On every push to `main` that changes `web/`, GitHub Actions publishes the folder
 
 The download buttons point at the newest release on GitHub, so they work once there is one.
 
+"Report a problem", in the footer, the README and the app's help, opens a form on GitHub. What it asks is in `.github/ISSUE_TEMPLATE/problem.yml`. The app adds its version and your system to the link (`REPORT` in `help.rs`), and GitHub fills them in.
+
 To try the site on your computer, serve the folder with `python3 -m http.server -d web` and open `http://localhost:8000`. For the player, open `http://localhost:8000/session#` followed by the part after `#` of a link termamp shows.
 
 ## Your files
