@@ -2,7 +2,7 @@
 # Records the videos of the website and the README, in web/media/:
 #
 #     scripts/videos.sh                 all of them (about 5 minutes)
-#     scripts/videos.sh tour globe      only these: tour, globe, browse, themes
+#     scripts/videos.sh tour globe      only these: tour, globe, browse, themes, howto
 #
 # The app plays real stations while it records, aloud: mute the computer. It needs ffmpeg.
 # What it does is in the steps below; what each step means is in
@@ -105,10 +105,32 @@ themes() {
     done
 }
 
+# The pictures of "How to use termamp" (web/how-to/).
+howto() {
+    # The first question, as someone new sees it.
+    rm -rf $work/fresh && mkdir $work/fresh && cp $work/home/stations.json $work/home/home.json $work/fresh/
+    record $work/fresh text:28 size:1800x1300 see:ffmpeg wait:1 to:Rock click to:Alternative click to:Jazz click \
+        off wait:0.3 rec:$work/how-pick.mkv wait:0.2 cut
+    take how-listen text:28 size:2160x2160 $ready key:1 song wait:3 rec:$work/how-listen.mkv wait:0.2
+    take how-find text:28 size:1120x1400 see:ffmpeg wait:1 key:esc key:1 song wait:2 to:search_stations click \
+        wait:0.2 type:radio_paradse wait:1 off rec:$work/how-find.mkv wait:0.2
+    take how-phone text:28 size:1800x1300 $ready key:1 song wait:2 key:c wait:0.6 rec:$work/how-phone.mkv wait:0.2
+    picture pick pick 1190:644:312:322
+    picture listen listen 1054:700:36:135
+    picture keep listen 1054:700:1086:125
+    picture find find 1120:640:0:556
+    picture phone phone 1664:1176:76:56
+}
+
+# picture NAME TAKE CROP: a part of a take's first picture, for "How to use termamp".
+picture() {
+    $ffmpeg -i $work/how-$2.mkv -frames:v 1 -vf "crop=$3" -c:v libwebp -lossless 1 $media/how-$1.webp
+}
+
 for name in "${@:-all}"; do
     case $name in
-    all) tour && globe && browse && themes ;;
-    tour | globe | browse | themes) $name ;;
+    all) tour && globe && browse && themes && howto ;;
+    tour | globe | browse | themes | howto) $name ;;
     *) echo "No such video: $name" >&2 && exit 1 ;;
     esac
 done

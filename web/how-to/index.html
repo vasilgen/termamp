@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#101018">
+<title>How to use termamp</title>
+<meta name="description" content="How to use termamp, the radio app: open it, pick your music, keep the stations you like, find more, and take them to your phone.">
+<link rel="canonical" href="https://termamp.com/how-to/">
+<meta property="og:title" content="How to use termamp">
+<meta property="og:description" content="Open it, pick your music, keep the stations you like, find more, and take them to your phone.">
+<meta property="og:url" content="https://termamp.com/how-to/">
+<meta property="og:type" content="article">
+<meta property="og:image" content="https://termamp.com/media/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preload" href="../fonts/jersey-15.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<!-- How to use termamp, step by step. Only text and pictures: scripts/videos.sh makes the
+     pictures. The keys are those of the app's help (crates/ui/src/popups/help.rs). -->
+</head>
+<body class="home guide">
+<header class="top">
+  <a class="brand" href="../"><span class="term">◉ term</span>amp</a>
+  <a class="end" href="../#download">Download</a>
+</header>
+
+<main>
+  <section class="intro hero">
+    <h1>How to use termamp</h1>
+    <p>Use the mouse or the keys, whichever you like. The bottom line of the window shows the keys for where you are, and each one is a button too.</p>
+  </section>
+
+  <section class="step">
+    <div>
+      <h2><span class="term">1</span> Open it</h2>
+      <p>On a Mac or on Windows, termamp is with your other apps. If you got it for the terminal, type <span class="key">termamp</span> there.</p>
+    </div>
+    <div>
+      <p>The first time, your system may stop it, because termamp isn't signed with a paid certificate. That's once only:</p>
+      <dl class="answers">
+        <div><dt>Mac</dt><dd>Go to System Settings, then Privacy &amp; Security, and press Open Anyway.</dd></div>
+        <div><dt>Windows</dt><dd>Press More info, then Run anyway.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="step">
+    <div>
+      <h2><span class="term">2</span> Pick your music</h2>
+      <p>termamp asks what you like. Click a few genres and press <span class="key">Enter</span>, then say if you want local radio too.</p>
+      <p>You get up to ten stations to begin with. Untick the ones you don't want, or press <span class="key">s</span> to swap one for another like it. <span class="key">Enter</span> puts them in your playlist.</p>
+    </div>
+    <figure class="app"><img src="../media/how-pick.webp" width="1190" height="644" alt="The first question: 16 genres to tick, with Rock, Alternative and Jazz ticked"></figure>
+  </section>
+
+  <section class="step">
+    <div>
+      <h2><span class="term">3</span> Listen</h2>
+      <p>Click a station twice, or go to it with <span class="key">↑ ↓</span> and press <span class="key">Enter</span>. <span class="key">Space</span> pauses, and <span class="key">+</span> and <span class="key">-</span> change the volume.</p>
+      <p><span class="key">n</span> and <span class="key">p</span> play the next and the previous station of your playlist, like the buttons of a car radio.</p>
+    </div>
+    <figure class="app"><img src="../media/how-listen.webp" width="1054" height="700" loading="lazy" alt="The player: KEXP in big letters, its equalizer, the song, and the buttons for pause and volume"></figure>
+  </section>
+
+  <section class="step">
+    <div>
+      <h2><span class="term">4</span> Keep what you like</h2>
+      <p><span class="key">f</span>, or a click on the star by a station's name, puts it in your playlist. The same again takes it out, and <span class="key">u</span> brings it back. <span class="key">1</span> to <span class="key">9</span> play your first nine.</p>
+      <p>A good song? <span class="key">L</span>, or the heart beside it, likes it. termamp also remembers every song it has played for you, and <span class="key">o</span> looks one up on Spotify, Apple Music, YouTube, Bandcamp or SoundCloud.</p>
+    </div>
+    <figure class="app"><img src="../media/how-keep.webp" width="1054" height="700" loading="lazy" alt="The playlist: twelve stations, each with a yellow star. Beside it the globe, turned to Seattle, with the time and the weather there"></figure>
+  </section>
+
+  <section class="step">
+    <div>
+      <h2><span class="term">5</span> Find more</h2>
+      <p>Press <span class="key">/</span> and type a name. Typos are fine: "radio paradse" finds Radio Paradise. <span class="key">#jazz</span> finds the stations tagged jazz.</p>
+      <p>Or browse the Library, at the bottom: a genre, then a country. And <span class="key">r</span> takes you to stations like the one that's playing.</p>
+    </div>
+    <figure class="app"><img src="../media/how-find.webp" width="1120" height="640" loading="lazy" alt="A search for radio paradse, and Radio Paradise's stations found"></figure>
+  </section>
+
+  <section class="step">
+    <div>
+      <h2><span class="term">6</span> Take it with you</h2>
+      <p>Press <span class="key">c</span> and tick up to five stations. Point your phone's camera at the code, and they play in its browser. Nothing to install there.</p>
+    </div>
+    <figure class="app"><img src="../media/how-phone.webp" width="1664" height="1176" loading="lazy" alt="The code for your phone, and beside it the stations of the playlist, five of them ticked"></figure>
+  </section>
+
+  <section class="step">
+    <h2>Make it yours</h2>
+    <dl class="answers">
+      <div><dt class="key">t</dt><dd>Goes to the next of the six themes.</dd></div>
+      <div><dt class="key">e</dt><dd>Changes the equalizer.</dd></div>
+      <div><dt class="key">w</dt><dd>Shows the weather in °C or °F.</dd></div>
+      <div><dt class="key">x</dt><dd>Stops what moves: the globe, the effects.</dd></div>
+      <div><dt class="key">⌘ +, ⌘ -</dt><dd>Makes the text larger or smaller, when termamp has a window of its own. <span class="key">Ctrl</span> on Windows.</dd></div>
+      <div><dt class="key">?</dt><dd>Shows every key.</dd></div>
+    </dl>
+  </section>
+
+  <section class="step">
+    <h2>If something's wrong</h2>
+    <dl class="answers">
+      <div><dt>A station won't play</dt><dd>The dot at the top left turns red. Stations go off the air now and then: play another, and try this one later.</dd></div>
+      <div><dt>It needs ffmpeg</dt><dd>Some stations need this free audio tool. On a Mac and on Linux, termamp downloads it by itself. On Windows, <a href="https://ffmpeg.org/download.html" target="_blank" rel="noopener">install it</a>, then open termamp again.</dd></div>
+      <div><dt>You want to start over</dt><dd>Press <span class="key">?</span> and then <span class="key">0</span>. The settings go back to how they were at first, and the questions of step 2 come again. Your playlist and your songs stay.</dd></div>
+      <div><dt>There's a newer termamp</dt><dd>Install it over the old one, the same way as the first time. Your playlist and your songs stay.</dd></div>
+      <div><dt>Something else</dt><dd>Press <span class="key">?</span> and then <span class="key">!</span>, or <a href="https://github.com/vasilgen/termamp/issues/new?template=problem.yml" target="_blank" rel="noopener">report it on GitHub</a>.</dd></div>
+    </dl>
+  </section>
+</main>
+
+<footer>
+  <p>Don't have it yet? <a href="../#download">Download termamp</a>, for Mac, Windows and Linux. It's free.</p>
+</footer>
+</body>
+</html>

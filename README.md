@@ -4,7 +4,7 @@ Radio from everywhere: a free, open source app for Mac, Windows and Linux, drawn
 
 ![A tour of termamp: playing two stations, liking a song, searching for grunge, and changing the theme](web/media/tour.gif)
 
-More pictures, and six stations to try in your browser: [termamp.com](https://termamp.com).
+More pictures, and six stations to try in your browser: [termamp.com](https://termamp.com). New to it? [How to use termamp](https://termamp.com/how-to/), step by step.
 
 ## Install
 
@@ -139,7 +139,7 @@ termamp is written in Rust, with [ratatui](https://ratatui.rs).
 - **`crates/app`:** everything but the screen: your stations and songs, settings, the weather and towns, and the work done in the background.
 - **`crates/ui`:** the terminal app: what's on screen, and how keys and clicks change it.
 - **`crates/desktop`:** the same app in a window of its own: the window, and drawing the screen's cells in it.
-- **`web/`:** the website, [termamp.com](https://termamp.com): the home page, and the player phones open from the QR codes. Static files, published on GitHub Pages.
+- **`web/`:** the website, [termamp.com](https://termamp.com): the home page, how to use termamp, and the player phones open from the QR codes. Static files, published on GitHub Pages.
 
 From a clone of this repository:
 

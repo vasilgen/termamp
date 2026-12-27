@@ -1,5 +1,5 @@
-/* termamp.com: the home page (index.html) and the phone player (session/index.html), both
-   in termamp's colours. The accent marks what you can press, and "term" in termamp's
+/* termamp.com: the home page (index.html), how to use termamp (how-to/index.html) and the
+   phone player (session/index.html), all in termamp's colours. The accent marks what you can press, and "term" in termamp's
    name, as in the app. Written for phones first: wider screens get the @media parts. */
 
 /* The colours: termamp's six themes, as in its theme files (crates/ui/assets/themes/; a
@@ -169,6 +169,7 @@ footer strong { color: var(--text); }
 .home figure { margin: 0; }
 .home [id] { scroll-margin-top: 48px; }
 .home .end { padding: 10px 0; }
+.home .end + .end { margin-left: 16px; }
 .home h1, .home h2, .home h3 { font-family: "Jersey 15", "JetBrains Mono", monospace; font-weight: 400; margin: 0; text-wrap: balance; }
 .home h1 { font-size: 54px; line-height: 0.9; }
 .home h2 { font-size: 54px; line-height: 0.9; margin-bottom: 20px; }
@@ -274,6 +275,18 @@ footer strong { color: var(--text); }
 .commands button { min-width: 96px; padding: 0 16px; color: var(--accent); }
 .commands button:active { background: var(--press); }
 
+/* How to use termamp: a step is its text, and a picture beside it when there's room. */
+.guide { --apart: 72px; }
+.step { display: grid; gap: 28px var(--gap); align-items: center; }
+.step > * { min-width: 0; }
+.home .step h2 { font-size: 54px; line-height: 0.9; }
+.home .step .app { display: block; }
+/* What to do when, or what a key does: the question, then the answer. */
+.answers { margin: 0; }
+.answers > div { padding: 14px 0; border-top: 1px solid var(--line); }
+.answers dt { font-weight: 700; }
+.answers dd { margin: 0; max-width: 58ch; text-wrap: pretty; }
+
 .home > footer { margin-top: var(--apart); padding-bottom: 40px; border: 0; }
 .home footer p { max-width: 78ch; margin-bottom: 8px; }
 
@@ -318,6 +331,10 @@ footer strong { color: var(--text); }
   .code { justify-self: end; }
   .ways > section { grid-template-columns: 3fr 4fr 5fr; }
   .ways .wide { grid-column: 2 / -1; }
+  .guide { --apart: 112px; }
+  .step { grid-template-columns: 5fr 7fr; gap: 64px; }
+  .step:has(.answers) { align-items: start; }
+  .answers > div { display: grid; grid-template-columns: 2fr 5fr; gap: 24px; }
 }
 @media (min-width: 1180px) {
   .home h1 { font-size: 108px; line-height: 0.85; }
@@ -329,12 +346,12 @@ footer strong { color: var(--text); }
    doesn't. Not with a mouse's wheel (.notches, from home.js). */
 @media (min-width: 960px) and (min-height: 700px) {
   /* As high as the window, the 64px under the top line too: Page Down goes to the next. */
-  .home main > section:not(.hero) {
+  .home:not(.guide) main > section:not(.hero) {
     min-height: 100svh; margin-top: 0; padding: 112px 0 48px; scroll-margin-top: -64px; align-content: center;
   }
 }
 @media (min-width: 960px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
-  html:has(.home):not(.notches) { scroll-snap-type: y mandatory; }
+  html:has(.home:not(.guide)):not(.notches) { scroll-snap-type: y mandatory; }
   .home main > *, #terminal { scroll-snap-align: start; }
   .home main > .hero { scroll-margin-top: 56px; } /* the top of the page */
   .home main > .app { scroll-margin-top: 24px; }
