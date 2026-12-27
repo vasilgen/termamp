@@ -8,8 +8,6 @@ More pictures, and six stations to try in your browser: [termamp.com](https://te
 
 ## Install
 
-> The downloads come with the first release, soon. Until then, install it with Rust: the last command here.
-
 **In its own window:** [download it for Mac](https://github.com/vasilgen/termamp/releases/latest/download/termamp-macos.dmg) or [for Windows](https://github.com/vasilgen/termamp/releases/latest/download/termamp-windows-setup.exe). Neither is signed with a paid certificate, so the first time, your system stops it. On a Mac, go to System Settings, then Privacy & Security, and press Open Anyway. On Windows, press More info, then Run anyway.
 
 **In a terminal,** one line installs the `termamp` command. On a Mac with [Homebrew](https://brew.sh):

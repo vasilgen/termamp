@@ -18,7 +18,7 @@ One at a time. Details are in `PLAN.md`.
 - [x] The licences of everything in the app, in every download
 - [x] Reset the settings and start over: `0` in the help
 - [x] A friendly how-to on the site
-- [ ] First release, then Homebrew (`scripts/tap.sh`), then take "the downloads come soon" off the site and the README
+- [x] First release, then Homebrew
 - [ ] Announce it: X, LinkedIn, Hacker News
 
 Later: the coffee links (2027, if termamp does well), winget, the phone player's fixes, paste in the desktop app, a newsletter, a visitor counter.

@@ -198,9 +198,6 @@ footer strong { color: var(--text); }
 .get a:not(:first-child) span, .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .home .hero .get { margin: 28px 0 0; max-width: none; }
 .home .hero .after:empty { display: none; }
-/* Until the first release. */
-.home .hero .soon { margin: 16px 0 0; }
-.home .download > .soon { margin-bottom: 32px; }
 .home .hero .after { margin-top: 16px; color: var(--weak); }
 
 /* The app: a video or a picture of it, with rounded corners like its window. */

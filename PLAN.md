@@ -130,7 +130,7 @@ Nothing paid: no Apple Developer Program, no bought Windows certificate.
 - [x] **The terminal app's downloads,** built on a version tag. As built (`release.yml`, `scripts/package.sh`): macOS (Apple Silicon, Intel), Linux (x86-64, ARM64) and Windows (x86-64, which Windows 11 on ARM runs too), about 3 MB each. The Linux ones are built in Ubuntu 22.04, so they run on systems from 2022 or newer. Not with `dist`, the tool planned first: it writes a release workflow of its own beside ours, and two short install scripts did the rest.
 - [x] **Licence notices** and the data credits in each download. As built: `THIRD-PARTY-LICENSES.txt`, with the licences of the 265 crates in the programs, the fonts and Rust, and the README's credits. `scripts/licences.py` writes it from the crates' own files, and GitHub checks that it's up to date. Tried and left out: `cargo about`, which missed the licence files of about 30 crates, so their authors' names too.
 - [ ] **ffmpeg for Windows** in the downloader (a pinned build, checked by its SHA-256).
-- [x] **The commands.** They work once there's a release. The workflow tries each of them on a new machine first.
+- [x] **The commands.** The workflow tries each of them on a new machine first.
   - `brew install vasilgen/tap/termamp`: a formula in the tap that has InstantFocus. The release writes it (`scripts/formula.sh`), and `scripts/tap.sh` takes it to the tap after you publish. By its full name, Homebrew installs it without asking to trust the tap.
   - `curl -fsSL https://termamp.com/install.sh | sh`, for Linux and Macs: one file in `~/.local/bin`. It changes no settings: if the terminal doesn't look there, it shows the line to run.
   - `irm https://termamp.com/install.ps1 | iex`, for Windows: one file in a folder of its own, added to the PATH.
@@ -143,14 +143,14 @@ Nothing paid: no Apple Developer Program, no bought Windows certificate.
 ### 8. The launch
 
 - [x] **Videos and GIFs** (`web/media/`): a tour of the app (18 s), the globe, browsing, and the six themes. As built: the desktop app's own drawing, saved frame by frame with no window, so no frame is lost; real stations and songs. `scripts/videos.sh` makes them again. An MP4 and a still picture of the tour and of browsing, and a picture of each theme, for the site; GIFs, and a picture of all six themes, for the README.
-- [x] **A new home page,** for the finished app: what it is in one line, the tour, and downloads for Mac and Windows, with the visitor's own system first. As built: the headings are in Jersey 15, the pixel font of the app. The globe is drawn live, with the real day and night, and turns to six stations that play in the page (rock, alternative and ambient, all over https). The theme buttons, and `t`, change the whole page. A real QR code opens five of the stations on a phone. No cookies, no counting, and nothing from other sites until a station is played. It must not go online before the first release: the buttons would lead nowhere.
+- [x] **A new home page,** for the finished app: what it is in one line, the tour, and downloads for Mac and Windows, with the visitor's own system first. As built: the headings are in Jersey 15, the pixel font of the app. The globe is drawn live, with the real day and night, and turns to six stations that play in the page (rock, alternative and ambient, all over https). The theme buttons, and `t`, change the whole page. A real QR code opens five of the stations on a phone. No cookies, no counting, and nothing from other sites until a station is played.
 - [x] **How to use termamp,** a page of its own (`web/how-to/`): six steps with short silent videos, from opening it to the phone, then the settings and what to do when something's wrong. It scrolls and moves like the home page.
 - [ ] A newsletter sign-up on the site (Buttondown or Kit), linked from the README and the help. The app collects nothing.
 - [ ] **Counting users, from outside the app:** the app stays without telemetry. A cookieless counter on termamp.com (no cookies, no banner, nothing personal; it must ignore the part of the link after `#`, which holds the stations), so `/session` shows how often QR codes are opened. GitHub Pages gives no logs, so a counter script is the only way to count the site. The rest from the download numbers: GitHub's per release file, and crates.io's. The README's privacy section says what the site counts.
 - [x] **Stars.** The end of the help has it, under "Help termamp": `*` opens the GitHub page. In the app, only there: no popups. The site's footer and the README ask for a star too.
 - [ ] **Tips,** if termamp does well: look at it again in 2027. The links to Ko-fi were made and are hidden: `$` in the help, the page `termamp.com/coffee` they all went to (so the service can change and the app needn't), the site's footer, the README and GitHub's Sponsor button. To bring them back, undo the commit "Hide the coffee links".
 - [x] **Report a problem,** on GitHub only. `!` in the help opens a form there (`.github/ISSUE_TEMPLATE/problem.yml`) with the version and the system filled in. The site's footer and the README link to it too.
-- [ ] The first release.
+- [x] **The first release,** 0.1.0, on GitHub and Homebrew. For the next one: push a version tag, publish the draft GitHub makes, run `scripts/tap.sh`.
 - [ ] **The announcements,** once the downloads work: X, LinkedIn and Hacker News (a "Show HN").
 
 ## Decisions
@@ -175,7 +175,6 @@ Nothing paid: no Apple Developer Program, no bought Windows certificate.
 - Free signing for Windows: the SignPath Foundation signs open-source projects at no cost, which would take away SmartScreen's warning. To ask. Apple has no free way to notarize.
 - To check: whether winget and a Homebrew cask from our own tap open the apps without the warnings.
 
-- The Homebrew tap: `vasilgen/homebrew-tap` or a `termamp` organization.
 - The newsletter service.
 - The site counter, chosen at the launch: GoatCounter (open source) or Cloudflare Web Analytics.
 
