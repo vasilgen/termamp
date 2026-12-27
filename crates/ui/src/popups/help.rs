@@ -106,10 +106,8 @@ pub fn view(ui: &mut Ui, state: &State) {
         let keys = if cfg!(target_os = "macos") { "cmd + −" } else { "ctrl + −" };
         right.insert(right.len() - 1, (key(keys, "text size, 0: default".into()).0, ""));
     }
-    let count = state.index.as_ref().map_or_else(
-        || "Stations".to_string(),
-        |index| format!("{} stations", thousands(index.count(state.streams()))),
-    );
+    let count =
+        state.station_count().map_or_else(|| "Stations".into(), |count| format!("{} stations", thousands(count)));
     let ffmpeg = match &state.player.ffmpeg {
         Ffmpeg::Ready => "ffmpeg ✓".fg(t.dim),
         Ffmpeg::Downloading(percent) => format!("ffmpeg ↓ {percent}% (downloading)").fg(t.dim),

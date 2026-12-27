@@ -279,7 +279,7 @@ fn elapsed_label(elapsed: Duration) -> String {
     if hours > 0 { format!("{hours}:{minutes:02}:{seconds:02}") } else { format!("{minutes:02}:{seconds:02}") }
 }
 
-/// `66,964 stations · ffmpeg ✓ · 09:45`: the station count (or the list loading, or
+/// `63,343 stations · ffmpeg ✓ · 09:45`: the station count (or the list loading, or
 /// failing), ffmpeg, your clock. The weather is under the globe. In at most `room`
 /// columns: the least important parts make way first, and the clock always stays.
 fn status_line(state: &State, t: &Theme, room: usize) -> Line<'static> {
@@ -295,8 +295,8 @@ fn status_line(state: &State, t: &Theme, room: usize) -> Line<'static> {
             parts.push((1, vec![spinner(state.clock).fg(t.accent), " updating stations".fg(t.dim)]));
         }
         IndexStatus::Ready => {
-            if let Some(index) = &state.index {
-                parts.push((1, vec![format!("{} stations", thousands(index.count(state.streams()))).fg(t.dim)]));
+            if let Some(count) = state.station_count() {
+                parts.push((1, vec![format!("{} stations", thousands(count)).fg(t.dim)]));
             }
         }
         IndexStatus::Failed(_) => parts.push((3, vec!["station list unavailable".fg(t.warn)])),

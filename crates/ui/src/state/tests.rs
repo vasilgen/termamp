@@ -335,8 +335,10 @@ fn shows_the_best_stream_of_each_station() {
     let now = Instant::now();
     state.on_key(key(KeyCode::Char('s')), now); // by name: streams together, best first
     assert_eq!(names(&state.lists.columns[1]), ["Jazz (FLAC)", "Jazz (128k MP3)", "Jazz (64k AAC)"]);
+    assert_eq!(state.station_count(), Some(1), "one station, with three streams");
     assert_eq!(state.on_key(key(KeyCode::Char('b')), now), vec![Command::SaveSettings]);
     assert_eq!(names(&state.lists.columns[1]), ["Jazz (FLAC)"]);
+    assert_eq!(state.station_count(), Some(1), "the same, whatever the lists show");
     assert!(state.message.as_ref().unwrap().0.contains("2 extra streams hidden"));
     assert!(state.settings().best_streams);
 

@@ -112,6 +112,12 @@ impl State {
         }
     }
 
+    /// How many stations there are, once the list is here: each one once, however many
+    /// streams it has, and whatever the lists show.
+    pub fn station_count(&self) -> Option<usize> {
+        self.index.as_ref().map(|index| index.count(Streams::Best))
+    }
+
     /// True while something on screen moves, so the app keeps redrawing.
     pub fn is_animating(&self) -> bool {
         self.search.loading
@@ -143,7 +149,7 @@ impl State {
         match &self.index_status {
             IndexStatus::Loading => "Loading the station list…".into(),
             IndexStatus::Downloading(count) => {
-                format!("Downloading the station list (first run only)… {} stations so far.", thousands(*count))
+                format!("Downloading the station list (first run only)… {} so far.", thousands(*count))
             }
             IndexStatus::Failed(error) => format!("Couldn't download the station list. {error} Restart to try again."),
             IndexStatus::Ready | IndexStatus::Refreshing(_) => String::new(),

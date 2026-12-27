@@ -324,7 +324,7 @@ fn boot_lines(buffer: &mut Buffer, state: &State, progress: f32) {
         ("speakers", "ok".into()), // the app doesn't start without them
         ("ffmpeg", if state.player.ffmpeg == Ffmpeg::Ready { "ok" } else { "not here yet" }.into()),
         ("playlist", stations(state.library.favorites.len())),
-        ("directory", state.index.as_ref().map_or("loading".into(), |index| stations(index.count(state.streams())))),
+        ("directory", state.station_count().map_or("loading".into(), stations)),
     ];
     let shown = progress * lines.len() as f32;
     for (i, (what, how)) in lines.into_iter().enumerate() {
