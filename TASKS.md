@@ -19,7 +19,7 @@ One at a time. Details are in `PLAN.md`.
 - [x] Reset the settings and start over: `0` in the help
 - [x] A friendly how-to on the site
 - [x] First release, then Homebrew
-- [ ] 0.1.1: "Termamp" with a capital letter in Applications and the Start menu
+- [x] 0.1.1: "Termamp" with a capital letter in Applications and the Start menu
 - [ ] Friends try it, then 0.1.2 with what they find
 - [ ] Announce it: X, LinkedIn, Hacker News
 

@@ -151,7 +151,7 @@ Nothing paid: no Apple Developer Program, no bought Windows certificate.
 - [ ] **Tips,** if termamp does well: look at it again in 2027. The links to Ko-fi were made and are hidden: `$` in the help, the page `termamp.com/coffee` they all went to (so the service can change and the app needn't), the site's footer, the README and GitHub's Sponsor button. To bring them back, undo the commit "Hide the coffee links".
 - [x] **Report a problem,** on GitHub only. `!` in the help opens a form there (`.github/ISSUE_TEMPLATE/problem.yml`) with the version and the system filled in. The site's footer and the README link to it too.
 - [x] **The first release,** 0.1.0, on GitHub and Homebrew. For the next one: push a version tag, publish the draft GitHub makes, run `scripts/tap.sh`.
-- [ ] **0.1.1:** the name "Termamp" in Applications, the Dock and the Start menu ("termamp" everywhere else).
+- [x] **0.1.1:** the name "Termamp" in Applications, the Dock and the Start menu ("termamp" everywhere else).
 - [ ] **0.1.2,** around 4 January, with what the first people to try it find.
 - [ ] **The announcements,** once the downloads work: X, LinkedIn and Hacker News (a "Show HN").
 
