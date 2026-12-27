@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; media-src 'self' https:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#101018">
 <title>termamp: radio from everywhere</title>
-<meta name="description" content="A free internet radio app for Mac, Windows and Linux, drawn in text and pixels. Browse by genre and country, keep the stations you like, and watch the globe turn to where the music comes from.">
+<meta name="description" content="A free internet radio app for Mac, Windows and Linux, drawn in text and pixels. Browse by genre and country, and watch the globe turn to where the music is.">
 <link rel="canonical" href="https://termamp.com/">
 <meta property="og:title" content="termamp: radio from everywhere">
 <meta property="og:description" content="A free internet radio app for Mac, Windows and Linux, drawn in text and pixels.">
@@ -18,8 +18,10 @@
 <meta property="og:image:alt" content="termamp playing ROCK ANTENNE Alternative: the name in big pixel letters, an equalizer and the playlist.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/jersey-15.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jetbrains-mono-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="home.js" defer></script>
 <!-- termamp's home page. The look is in style.css, what moves and plays in home.js. -->
@@ -41,7 +43,7 @@
         <a data-system="windows" href="https://github.com/vasilgen/termamp/releases/latest/download/termamp-windows-setup.exe"><span>Download for</span> Windows</a>
         <a data-system="linux" href="#terminal"><span>Get it for</span> Linux</a>
       </p>
-      <p>The downloads come with the first release, soon. Until then, you can install it <a href="#terminal">with Rust</a>.</p><!-- until the first release -->
+      <p class="soon">The downloads come with the first release, soon. Until then, you can install it <a href="#terminal">with Rust</a>.</p><!-- until the first release -->
       <p class="after" role="status"></p>
     </div>
   </section>
@@ -75,7 +77,7 @@
   <section aria-labelledby="browse-title">
     <div class="intro">
       <h2 id="browse-title">By genre, by country</h2>
-      <p>This is Alternative, then Australia, then a station in Melbourne. It works the other way round too, country first. If you know the name, search for it. Typos are fine. Don't know where to start? Tick the music you like, and termamp begins your playlist with up to ten good stations, a different mix for everyone.</p>
+      <p>This is Alternative, then Australia, then a station in Melbourne. Country first works too, and so does typing a name, typos and all. Not sure where to start? Tick the music you like, and termamp picks up to ten stations for you.</p>
     </div>
     <figure class="app">
       <video muted loop playsinline controls preload="none" width="2000" height="540" poster="media/browse.webp" src="media/browse.mp4" aria-label="Browsing in termamp: the genre Alternative and Indie, then Australia, then playing a station in Melbourne"></video>
@@ -126,7 +128,7 @@
 
   <section class="download" id="download" aria-labelledby="download-title">
     <h2 id="download-title">Download</h2>
-    <p>The downloads come with the first release, soon. Until then, you can install it <a href="#terminal">with Rust</a>.</p><!-- until the first release -->
+    <p class="soon">The downloads come with the first release, soon. Until then, you can install it <a href="#terminal">with Rust</a>.</p><!-- until the first release -->
     <div class="ways">
       <section data-system="mac" aria-labelledby="mac">
         <h3 id="mac">Mac</h3>

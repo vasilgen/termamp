@@ -243,7 +243,7 @@ The whole website is the `web/` folder:
 - `session/index.html`: the phone player, termamp.com/session. HTML with its script inside.
 - `style.css`: the look of both pages: first what they share (termamp's six themes in the app's order, Classic, the default, first), then the home page's part, then the player's. A test in `theme.rs` checks that the themes' colours match the theme files.
 - `fonts/`: the home page's fonts, cut down to the letters it uses: Jersey 15, the pixel font of a station's name in the app, for the headings, and JetBrains Mono, the desktop app's font, for the text. A page that uses another letter needs them made again. Both are under the OFL, whose text is beside them.
-- `favicon.svg`: the icon in the browser tab.
+- `favicon.svg`: the icon in the browser tab. `apple-touch-icon.png`: the one on an iPhone's home screen, from `scripts/icon.py`.
 - `media/`: for the site, two videos of the app (MP4), a still picture of each (WebP) to show while it loads, the top of the app in each theme (`theme-*.webp`), and the picture people see when they share the link (`share.png`). For the README, GIFs and a picture of the six themes. `scripts/videos.sh` makes all but `share.png`.
 
 On every push to `main` that changes `web/`, GitHub Actions publishes the folder as it is on GitHub Pages (`.github/workflows/pages.yml`).

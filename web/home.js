@@ -279,15 +279,21 @@ for (const link of $$(".get a[data-system]")) {
   });
 }
 
-// The commands for a terminal: a button that copies each.
+// The commands for a terminal: a button that copies each, and says so to screen readers too.
+const copied = Object.assign(document.createElement("p"), { className: "unseen" });
+copied.setAttribute("role", "status");
+$(".commands").after(copied);
 for (const code of $$(".commands code")) {
   const button = Object.assign(document.createElement("button"), { textContent: "Copy" });
   button.setAttribute("aria-label", `Copy ${code.textContent}`);
   button.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(code.textContent);
-      button.textContent = "Copied";
-      setTimeout(() => (button.textContent = "Copy"), 1500);
+      button.textContent = copied.textContent = "Copied";
+      setTimeout(() => {
+        button.textContent = "Copy";
+        copied.textContent = "";
+      }, 1500);
     } catch {
       getSelection().selectAllChildren(code); // the browser won't: it's ready for Cmd or Ctrl + C
     }

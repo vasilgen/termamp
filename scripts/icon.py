@@ -2,7 +2,8 @@
 """Draws the desktop app's icon, assets/icon.png: the app's globe in pixels, half in the
 night, with a station on it. It's painted as the app paints it (crates/ui/src/globe/
 sphere.rs), from the same map, in the Classic theme's colours. And assets/icon.ico, the
-same for Windows: in its sizes, without the space around it that a Mac's has.
+same for Windows: in its sizes, without the space around it that a Mac's has. And
+web/apple-touch-icon.png, for an iPhone's home screen, which rounds the corners itself.
 
     pip install pillow
     scripts/icon.py
@@ -82,3 +83,6 @@ if __name__ == "__main__":
     icon.save(CRATES / "desktop/assets/icon.png", optimize=True)
     icon = icon.crop((EDGE, EDGE, SIZE - EDGE, SIZE - EDGE))
     icon.save(CRATES / "desktop/assets/icon.ico", sizes=[(side, side) for side in (16, 24, 32, 48, 64, 128, 256)])
+    square = Image.new("RGB", icon.size, PLATE)
+    square.paste(icon, mask=icon)
+    square.resize((180, 180), Image.Resampling.LANCZOS).save(CRATES.parent / "web/apple-touch-icon.png", optimize=True)

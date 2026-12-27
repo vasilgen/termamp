@@ -108,23 +108,25 @@ body {
   background: var(--page);
   color: var(--text);
   font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; /* an iPhone held sideways enlarges some of it */
 }
 main {
   max-width: 40rem;
   margin: 0 auto;
-  padding: 8px 16px calc(32px + env(safe-area-inset-bottom));
+  padding: 8px 16px 32px;
 }
 a { color: var(--accent); text-underline-offset: 3px; }
-a:hover { text-decoration: none; }
-button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button {
+  font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
 /* The top line, like termamp's header: ◉ termamp on the left. */
 .top { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--weak); }
-.brand { color: var(--text); font-weight: 700; text-decoration: none; }
+.brand { padding: 10px 0; color: var(--text); font-weight: 700; text-decoration: none; }
 .term { color: var(--accent); }
-.brand:hover { text-decoration: underline; }
 .top .end { margin-left: auto; }
 
 /* A box, like termamp's: a rounded border, its title in the top edge. */
@@ -161,11 +163,9 @@ footer strong { color: var(--text); }
 .home > .top { padding-top: 12px; }
 .home ::selection { background: var(--selection); color: var(--text); }
 .home a:not(.button) { text-decoration-thickness: 0.09em; text-underline-offset: 0.25em; }
-.home a:not(.button):hover { text-decoration: underline; text-decoration-thickness: 0.18em; }
 .home p { margin: 0 0 16px; max-width: 58ch; text-wrap: pretty; }
 .home p:last-child { margin-bottom: 0; }
 .home figure { margin: 0; }
-.home button { -webkit-tap-highlight-color: transparent; }
 .home [id] { scroll-margin-top: 48px; }
 .home .end { padding: 10px 0; }
 .home h1, .home h2, .home h3 { font-family: "Jersey 15", "JetBrains Mono", monospace; font-weight: 400; margin: 0; text-wrap: balance; }
@@ -182,7 +182,6 @@ footer strong { color: var(--text); }
 .button, .get a:first-child, .choose button { position: relative; padding: 0 1.5ch; line-height: 32px; font-weight: 700; white-space: nowrap; }
 .button::after, .get a:first-child::after, .choose button::after { content: ""; position: absolute; inset: -8px 0; }
 .button, .get a:first-child { display: inline-block; background: var(--accent); color: var(--on-accent); text-decoration: none; }
-.button:hover, .get a:first-child:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); text-decoration: none; }
 .button:active, .get a:first-child:active { background: color-mix(in srgb, var(--accent) 80%, var(--page)); }
 
 /* A section's opening: its heading, with the text beside it when there's room. */
@@ -190,14 +189,17 @@ footer strong { color: var(--text); }
 .intro { margin-bottom: 32px; }
 .hero h1 { margin-bottom: 28px; }
 .get { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; }
-.get a:not(:first-child) { padding: 10px 0; }
+.get a:not(:first-child) { margin: 0 -8px; padding: 10px 8px; }
 /* On a phone, the button has a line of its own. */
 .get a:first-child { order: -2; }
 .get::before { content: ""; order: -1; flex-basis: 100%; }
 /* Only the first is a button that says it all; the others say it to screen readers. */
-.get a:not(:first-child) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.get a:not(:first-child) span, .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .home .hero .get { margin: 28px 0 0; max-width: none; }
 .home .hero .after:empty { display: none; }
+/* Until the first release. */
+.home .hero .soon { margin: 16px 0 0; }
+.home .download > .soon { margin-bottom: 32px; }
 .home .hero .after { margin-top: 16px; color: var(--weak); }
 
 /* The app: a video or a picture of it, with rounded corners like its window. */
@@ -211,8 +213,8 @@ footer strong { color: var(--text); }
 .app [src*="browse"] { aspect-ratio: 1300 / 540; object-fit: cover; object-position: right; }
 #worn { aspect-ratio: 1240 / 690; object-fit: cover; object-position: left; }
 .app figcaption { color: var(--weak); font-size: 14px; padding-top: 6px; }
-.pause { grid-column: 2; margin-right: -12px; padding: 6px 12px; min-height: 40px; color: var(--weak); font-size: 14px; }
-.pause:hover { color: var(--text); }
+.pause { grid-column: 2; margin-right: -12px; padding: 6px 12px; min-height: 44px; color: var(--weak); font-size: 14px; }
+.pause:active { color: var(--accent); }
 
 /* Six stations and the globe. A block of the globe is 3, 5 or 6 pixels. */
 .listen { display: grid; gap: 48px var(--gap); align-items: center; }
@@ -223,8 +225,8 @@ footer strong { color: var(--text); }
   display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 14px; align-items: center;
 }
 .listen button::before { content: "▶"; color: var(--weak); }
-.listen button:active { background: var(--press); }
 .listen button[aria-pressed="true"] { background: var(--selection); box-shadow: inset 4px 0 var(--accent); }
+.listen button:active { background: var(--press); }
 .listen button[aria-pressed="true"]::before { content: "■"; color: var(--accent); }
 .listen button[aria-pressed="true"] .name { color: var(--accent); font-weight: 700; }
 .listen .name { white-space: normal; }
@@ -248,7 +250,7 @@ footer strong { color: var(--text); }
 .choose button {
   background: var(--page); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line);
 }
-.choose button:active { background: var(--selection); }
+.choose button:active { background: var(--line); }
 .choose button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 
 /* The code for a phone: 5 pixels a square, in the theme's text and box colours like the
@@ -271,7 +273,7 @@ footer strong { color: var(--text); }
 .commands button { min-width: 96px; padding: 0 16px; color: var(--accent); }
 .commands button:active { background: var(--press); }
 
-.home > footer { margin-top: var(--apart); padding-bottom: calc(40px + env(safe-area-inset-bottom)); border: 0; }
+.home > footer { margin-top: var(--apart); padding-bottom: 40px; border: 0; }
 .home footer p { max-width: 78ch; margin-bottom: 8px; }
 
 @media (max-width: 359px) {
@@ -308,12 +310,18 @@ footer strong { color: var(--text); }
 @media (min-width: 1360px) {
   .home h1 { font-size: 135px; }
 }
-/* Only with a mouse: on a touch screen these would stay after a tap. */
+/* Only with a mouse: on a touch screen these would stay after a tap. Not while it's
+   pressed: that has a look of its own. */
 @media (hover: hover) {
-  .listen button:not([aria-pressed="true"]):hover { background: var(--hover); }
+  .home a:not(.button):hover:not(:active) { text-decoration: underline; text-decoration-thickness: 0.18em; }
+  .button:hover:not(:active), .get a:first-child:hover:not(:active) {
+    background: color-mix(in srgb, var(--accent) 88%, var(--text)); text-decoration: none;
+  }
+  .pause:hover:not(:active) { color: var(--text); }
+  .listen button:not([aria-pressed="true"]):hover:not(:active) { background: var(--hover); }
   .listen button:hover::before { color: var(--accent); }
-  .choose button:not([aria-pressed="true"]):hover { background: var(--selection); }
-  .commands button:hover { background: var(--hover); }
+  .choose button:not([aria-pressed="true"]):hover:not(:active) { background: var(--selection); }
+  .commands button:hover:not(:active) { background: var(--hover); }
 }
 /* Rows a finger can hit. */
 @media (pointer: coarse) {
@@ -332,7 +340,7 @@ main.player {
   min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
   padding-bottom: 0;
 }
-.player footer { margin: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); border: 0; font-size: 12px; }
+.player footer { margin: 0; padding: 12px 0; border: 0; font-size: 12px; }
 #deck:not([hidden]) { flex: 1; display: flex; flex-direction: column; margin-top: 16px; }
 
 /* A station's logo, or its initials when there's none: flat, like a cell of the app. */
@@ -358,7 +366,6 @@ main.player {
   grid-column: 1 / -1; display: inline-flex; gap: 8px; align-items: center; justify-content: center;
   min-height: 56px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-weight: 700;
 }
-#toggle:hover { filter: brightness(1.1); }
 #toggle:active { filter: brightness(0.9); }
 #toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #now-note { grid-column: 1 / -1; margin: 0; color: var(--warn); font-size: 14px; overflow-wrap: anywhere; }
@@ -376,7 +383,6 @@ main.player {
   flex: 1; padding: 0 16px; text-align: left;
   display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 16px; align-items: center;
 }
-#list button:hover { background: var(--hover); }
 #list button:active { background: var(--press); }
 #list button[aria-current="true"] { background: var(--selection); box-shadow: inset 4px 0 var(--accent); }
 #list button[aria-current="true"] .name { font-weight: 700; }
@@ -407,4 +413,10 @@ main.player {
   #now .logo, #list .logo { width: 96px; height: 96px; font-size: 32px; }
   .name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-width: 100%; }
   .plain { position: absolute; top: 12px; right: 16px; }
+}
+@media (hover: hover) {
+  .player a:hover { text-decoration: none; }
+  .player .brand:hover { text-decoration: underline; }
+  #toggle:hover:not(:active) { filter: brightness(1.1); }
+  #list button:not([aria-current="true"]):hover:not(:active) { background: var(--hover); }
 }
