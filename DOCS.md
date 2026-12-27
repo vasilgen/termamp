@@ -307,7 +307,7 @@ People who like the terminal get the `termamp` command with one line. `scripts/p
 
 `scripts/formula.sh` writes the last two files, with the version and the SHA-256s in them.
 
-GitHub makes all of them (`.github/workflows/release.yml`) when a *version tag* is pushed: a name for a commit, such as `v0.1.1`, the same as the version in `Cargo.toml`. It installs each one on a new machine, in every way above, and checks that the app starts. Then it puts them in a draft of a release, which nobody sees until you publish it. To make them without a release: Actions > Release > Run workflow, on GitHub.
+GitHub makes all of them (`.github/workflows/release.yml`) when a *version tag* is pushed: a name for a commit, such as `v0.1.1`, the same as the version in `Cargo.toml`. It installs each one on a new machine, in every way above, and checks that the app starts. Then it puts them in a draft of a release, which nobody sees until you publish it. To make them without a release: Actions > Release > Run workflow, on GitHub. That works for any branch, so a change can be tried before it's on `main`, where a push also publishes the site. Name the branch `try-` and something, and the tests run on it as well.
 
 After you publish a release, run `scripts/tap.sh`: it takes the new formula to the Homebrew tap. The other ways find the new release by themselves.
 

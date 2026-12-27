@@ -1,10 +1,10 @@
 # Builds and tests termamp on macOS, Linux and Windows, checks the crates it uses, and
-# counts its lines of code.
+# counts its lines of code. A branch called try-something gets it too, without touching main.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "try-*"]
   pull_request:
 
 jobs:
