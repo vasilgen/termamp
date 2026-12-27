@@ -1931,7 +1931,7 @@ fn help_fits_narrow_windows() {
     assert!(find(&text, "Browse").1 > find(&text, "Mouse").1, "one column");
     assert!(text.contains("open-meteo.com") && !text.contains("Help termamp"));
     let tall = screen(&mut state, 60, 55);
-    assert!(tall.contains("Mouse") && tall.contains("$         buy me a coffee"), "{tall}");
+    assert!(tall.contains("Mouse") && tall.contains("*         star it on GitHub"), "{tall}");
     // Short too: the mouse notes make way, then the credits; every key stays.
     let short = screen(&mut state, 60, 40);
     println!("{short}");
@@ -1939,7 +1939,8 @@ fn help_fits_narrow_windows() {
     assert!(short.contains("esc close"));
     // In two columns, a terminal of 80 by 30 holds all of it.
     let wide = screen(&mut state, 80, 30);
-    for part in ["!         report a problem", "$         buy me a coffee", "OpenStreetMap contributors", "esc close"] {
+    for part in ["!         report a problem", "*         star it on GitHub", "OpenStreetMap contributors", "esc close"]
+    {
         assert!(wide.contains(part), "{part} in {wide}");
     }
 }

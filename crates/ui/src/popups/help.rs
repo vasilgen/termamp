@@ -31,17 +31,13 @@ static REPORT: LazyLock<String> = LazyLock::new(|| {
 });
 /// Where you can star termamp.
 const STAR: &str = "https://github.com/vasilgen/termamp";
-/// Where you can buy its author a coffee: a page of the website (`web/coffee/`) that goes
-/// on to a service for tips. The service can change; a program you have can't.
-const COFFEE: &str = "https://termamp.com/coffee/";
 
-/// esc, ⏎, q or ? close it, !, * and $ open a page; other keys do nothing while it's open.
+/// esc, ⏎, q or ? close it, ! and * open a page; other keys do nothing while it's open.
 pub fn action_for(code: KeyCode) -> Option<Action> {
     match code {
         KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | '?') => Some(Action::ClosePopup),
         KeyCode::Char('!') => Some(Action::OpenPage(&REPORT)),
         KeyCode::Char('*') => Some(Action::OpenPage(STAR)),
-        KeyCode::Char('$') => Some(Action::OpenPage(COFFEE)),
         _ => None,
     }
 }
@@ -138,13 +134,8 @@ pub fn view(ui: &mut Ui, state: &State) {
         let keys = if cfg!(target_os = "macos") { "cmd + −" } else { "ctrl + −" };
         right.insert(right.len() - 1, (key(keys, "text size, 0: default".into()).0, ""));
     }
-    let support = [
-        blank(),
-        heading("Help termamp"),
-        key("!", "report a problem".into()),
-        key("*", "star it on GitHub".into()),
-        key("$", "buy me a coffee".into()),
-    ];
+    let support =
+        [blank(), heading("Help termamp"), key("!", "report a problem".into()), key("*", "star it on GitHub".into())];
     let count =
         state.station_count().map_or_else(|| "Stations".into(), |count| format!("{} stations", thousands(count)));
     let ffmpeg = match &state.player.ffmpeg {

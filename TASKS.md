@@ -11,13 +11,12 @@ One at a time. Details are in `PLAN.md`.
 - [x] README with the GIFs
 - [x] Easy installs for the terminal app: Homebrew, a script for Linux, PowerShell and Scoop for Windows
 - [x] The station count: real stations, not streams
-- [x] "Star on GitHub" and "buy me a coffee" in the app's help
+- [x] "Star on GitHub" in the app's help
 - [x] Better first stations: about 400 chosen ones, a different mix for each new user
 - [x] Try all the installers on GitHub
-- [x] Ko-fi: the coffee links on the site, in the README and on GitHub
 - [x] "Report a problem": in the app's help, on the site and in the README (before the release)
 - [x] The licences of everything in the app, in every download
 - [ ] First release, then Homebrew (`scripts/tap.sh`), then take "the downloads come soon" off the site and the README
 - [ ] Announce it: X, LinkedIn, Hacker News
 
-Later: winget, the phone player's fixes, paste in the desktop app, a newsletter, a visitor counter.
+Later: the coffee links (2027, if termamp does well), winget, the phone player's fixes, paste in the desktop app, a newsletter, a visitor counter.

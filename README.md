@@ -154,7 +154,7 @@ cargo test --workspace    # run the tests
 
 ## Contributing
 
-Like termamp? Star it here, or [buy me a coffee](https://termamp.com/coffee/).
+Like termamp? Star it here.
 
 Something doesn't work? Press `?` and then `!` in termamp, or [report it on GitHub](https://github.com/vasilgen/termamp/issues/new?template=problem.yml), which needs an account there. The link in the app also fills in termamp's version and your system, nothing else.
 
