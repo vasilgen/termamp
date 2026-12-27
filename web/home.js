@@ -1,12 +1,74 @@
 "use strict";
-// The home page of termamp.com: the videos, the globe with its six stations, the themes and
-// the downloads. The page reads fine without it. The globe is the app's own drawing
-// (crates/ui/src/globe/), in JavaScript.
+// The home page of termamp.com: the sections, the videos, the globe with its six stations,
+// the themes and the downloads. The page reads fine without it. The globe is the app's own
+// drawing (crates/ui/src/globe/), in JavaScript.
 
 const root = document.documentElement;
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+/** Calls `then` once, when `element` comes on the screen. */
+function whenSeen(element, then, options) {
+  new IntersectionObserver((entries, observer) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    then();
+  }, options).observe(element);
+}
+
+// The sections: the one in the middle of the screen is marked in the top line.
+const sections = $(".sections");
+$(".sections [hidden]").hidden = false;
+const middle = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    const link = sections.querySelector(`[href="#${target.id}"]`);
+    if (isIntersecting) {
+      link.setAttribute("aria-current", "true");
+      sections.style.setProperty("--at", `${link.offsetLeft}px`);
+      sections.style.setProperty("--wide", link.offsetWidth);
+    } else link.removeAttribute("aria-current");
+  }
+}, { rootMargin: "-50% 0px" });
+for (const section of $$("main > [id]")) middle.observe(section);
+// Scrolling settles on a section (style.css). Not with a mouse's wheel, which turns in
+// notches (120 each to a browser): one is too short, and the page would go back every time.
+addEventListener("wheel", ({ wheelDeltaY }) => {
+  if (wheelDeltaY && wheelDeltaY % 120 === 0 && !/Mac/.test(navigator.userAgent)) root.classList.add("notches");
+}, { passive: true });
+
+/** How long the static on a heading lasts, in milliseconds, and in how many steps it clears. */
+const STATIC = 400;
+const STEPS = 8;
+
+/** A heading comes in through static, as a station's name does in the app: at first some of
+    its letters' blocks are out and some are dim, then fewer at each step. */
+function tune(heading) {
+  if (still.matches) return;
+  const size = parseFloat(getComputedStyle(heading).fontSize) / 27; // a pixel of its letters
+  const [width, height] = [Math.ceil(heading.offsetWidth / size), Math.ceil(heading.offsetHeight / size)];
+  const canvas = Object.assign(document.createElement("canvas"), { className: "static", width, height });
+  canvas.style.width = `${width * size}px`;
+  const over = canvas.getContext("2d");
+  over.fillStyle = getComputedStyle(document.body).backgroundColor;
+  // The step at which each block clears. Those with a half left over are dim until then.
+  const clears = Array.from({ length: width * height }, () => Math.random() * STEPS);
+  const since = performance.now();
+  const draw = () => {
+    const step = Math.floor(((performance.now() - since) / STATIC) * STEPS);
+    if (step >= STEPS) return canvas.remove();
+    over.clearRect(0, 0, width, height);
+    clears.forEach((at, i) => {
+      if (at < step) return;
+      over.globalAlpha = at % 1 < 0.5 ? 1 : 0.6;
+      over.fillRect(i % width, Math.floor(i / width), 1, 1);
+    });
+    requestAnimationFrame(draw);
+  };
+  heading.append(canvas);
+  draw();
+}
+for (const heading of $$("h1, h2")) whenSeen(heading, () => tune(heading), { threshold: 0.5 });
 
 // The videos: they play while they're on the screen, each with a Pause button. Someone who
 // asked their system for less motion starts them with it.
@@ -57,7 +119,9 @@ for (const station of stations) station.town = station.place.textContent;
 
 let land = null;
 let shown = stations[0];
-let turn = { from: shown, to: shown, since: -TURN };
+/** Where the globe faces until it's on the screen: then it turns to the first station. */
+const AWAY = { latitude: -20, longitude: 110 };
+let turn = { from: AWAY, to: AWAY, since: -TURN };
 
 /** A colour of the theme's, from the stylesheet, as red, green and blue. */
 function colour(name) {
@@ -157,7 +221,7 @@ function caption() {
 
 /** Turns the globe to a station. */
 function face(station) {
-  if (station === shown) return;
+  if (station === turn.to) return;
   const now = performance.now();
   turn = { from: facing(now), to: station, since: still.matches ? now - TURN : now };
   shown = station;
@@ -222,6 +286,7 @@ new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("de
   paint();
 });
 $("#listen").hidden = false;
+whenSeen($("#globe"), () => turn.to === AWAY && face(shown), { threshold: 0.6 });
 caption();
 // The time, and the night moving on.
 setInterval(() => (caption(), paint()), 10_000);
@@ -238,18 +303,22 @@ function wear(choice) {
   $("#worn").alt = `termamp's player, playlist and globe in the theme ${choice.textContent}`;
   paint();
 }
-for (const choice of choices) choice.addEventListener("click", () => wear(choice));
+// Pressed, the new colours fade in. With the key they're there at once.
+for (const choice of choices) {
+  choice.addEventListener("click", () => {
+    if (still.matches || !document.startViewTransition) wear(choice);
+    else document.startViewTransition(() => wear(choice));
+  });
+}
 document.addEventListener("keydown", (event) => {
   if (event.key !== "t" || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
   const worn = choices.findIndex((choice) => choice.getAttribute("aria-pressed") === "true");
   wear(choices[(worn + 1) % choices.length]);
 });
 // The other pictures, ready before they're needed.
-new IntersectionObserver(([entry], observer) => {
-  if (!entry.isIntersecting) return;
-  observer.disconnect();
+whenSeen($(".choose"), () => {
   for (const { dataset } of choices) new Image().src = `media/theme-${dataset.theme}.webp`;
-}, { rootMargin: "50%" }).observe($(".choose"));
+}, { rootMargin: "50%" });
 
 // The downloads and the commands: the visitor's own system first. The page has the Mac first.
 // A phone can't run termamp: the stations here.

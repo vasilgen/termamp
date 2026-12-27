@@ -161,6 +161,7 @@ footer strong { color: var(--text); }
 }
 .home > * { max-width: calc(1280px + 40px); margin: 0 auto; padding: 0 20px; }
 .home > .top { padding-top: 12px; }
+.sections { display: none; }
 .home ::selection { background: var(--selection); color: var(--text); }
 .home a:not(.button) { text-decoration-thickness: 0.09em; text-underline-offset: 0.25em; }
 .home p { margin: 0 0 16px; max-width: 58ch; text-wrap: pretty; }
@@ -216,7 +217,7 @@ footer strong { color: var(--text); }
 .pause { grid-column: 2; margin-right: -12px; padding: 6px 12px; min-height: 44px; color: var(--weak); font-size: 14px; }
 .pause:active { color: var(--accent); }
 
-/* Six stations and the globe. A block of the globe is 3, 5 or 6 pixels. */
+/* Six stations and the globe. A block of the globe is 3 pixels, or 4. */
 .listen { display: grid; gap: 48px var(--gap); align-items: center; }
 .listen ul { list-style: none; margin: 32px 0 0; padding: 0; }
 .listen li:nth-child(odd) { background: var(--box); }
@@ -289,26 +290,55 @@ footer strong { color: var(--text); }
 }
 @media (min-width: 960px) {
   .home { --apart: 176px; }
+  /* The top line stays, as wide as the window, with a link to each section. A marker
+     slides to the one you're at: home.js says where that is (--at, --wide). */
+  html:has(.home) { scroll-padding-top: 64px; }
+  .home main > [id] { scroll-margin-top: 0; }
+  .home > .top {
+    position: sticky; top: 0; z-index: 1; min-height: 64px; padding-top: 0; gap: 48px;
+    background: var(--page); box-shadow: 0 0 0 100vmax var(--page); clip-path: inset(0 -100vmax);
+  }
+  .sections { position: relative; display: flex; gap: 32px; }
+  .home .sections a { padding: 20px 0; line-height: 24px; color: var(--weak); text-decoration: none; }
+  .home .sections a[aria-current] { color: var(--text); }
+  .sections::after {
+    content: ""; position: absolute; left: 0; bottom: 0; width: 1px; height: 4px; background: var(--accent);
+    transform: translateX(var(--at, 0)) scaleX(var(--wide, 0)); transform-origin: 0 0; opacity: 0;
+  }
+  .sections:has([aria-current])::after { opacity: 1; }
   .home h2 { font-size: 81px; line-height: 0.85; }
   .home main > .hero { margin-top: 56px; }
   .intro { display: grid; grid-template-columns: 7fr 5fr; gap: var(--gap); align-items: end; margin-bottom: 40px; }
   .home .intro > * { margin-bottom: 0; }
   /* The headline as wide as its second line, the text in what's left. */
   .hero { grid-template-columns: min-content minmax(0, 1fr); gap: 40px; align-items: start; }
-  .listen, .phone { grid-template-columns: 5fr 7fr; }
-  #globe { width: 500px; height: 500px; }
+  .listen, .phone { grid-template-columns: 7fr 5fr; }
+  #globe { width: 400px; height: 400px; }
   .keys { grid-template-columns: 5fr 7fr; }
-  .phone { grid-template-columns: 7fr 5fr; }
   .code { justify-self: end; }
   .ways > section { grid-template-columns: 3fr 4fr 5fr; }
   .ways .wide { grid-column: 2 / -1; }
 }
 @media (min-width: 1180px) {
   .home h1 { font-size: 108px; line-height: 0.85; }
-  #globe { width: 600px; height: 600px; }
 }
 @media (min-width: 1360px) {
   .home h1 { font-size: 135px; }
+}
+/* A section a screen, and scrolling settles on one. In those higher than the screen it
+   doesn't. Not with a mouse's wheel (.notches, from home.js). */
+@media (min-width: 960px) and (min-height: 700px) {
+  /* As high as the window, the 64px under the top line too: Page Down goes to the next. */
+  .home main > section:not(.hero) {
+    min-height: 100svh; margin-top: 0; padding: 112px 0 48px; scroll-margin-top: -64px; align-content: center;
+  }
+}
+@media (min-width: 960px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
+  html:has(.home):not(.notches) { scroll-snap-type: y mandatory; }
+  .home main > *, #terminal { scroll-snap-align: start; }
+  .home main > .hero { scroll-margin-top: 56px; } /* the top of the page */
+  .home main > .app { scroll-margin-top: 24px; }
+  .home > footer { scroll-snap-align: end; }
 }
 /* Only with a mouse: on a touch screen these would stay after a tap. Not while it's
    pressed: that has a look of its own. */
@@ -317,7 +347,7 @@ footer strong { color: var(--text); }
   .button:hover:not(:active), .get a:first-child:hover:not(:active) {
     background: color-mix(in srgb, var(--accent) 88%, var(--text)); text-decoration: none;
   }
-  .pause:hover:not(:active) { color: var(--text); }
+  .pause:hover:not(:active), .home .sections a:hover { color: var(--text); }
   .listen button:not([aria-pressed="true"]):hover:not(:active) { background: var(--hover); }
   .listen button:hover::before { color: var(--accent); }
   .choose button:not([aria-pressed="true"]):hover:not(:active) { background: var(--selection); }
@@ -330,7 +360,17 @@ footer strong { color: var(--text); }
 }
 @media (prefers-reduced-motion: no-preference) {
   html:has(.home) { scroll-behavior: smooth; }
+  .sections::after { transition: transform 250ms cubic-bezier(0.645, 0.045, 0.355, 1), opacity 150ms ease; }
+  /* A button gives a little when it's pressed. */
+  .button, .get a:first-child, .choose button { transition: transform 150ms cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+  .button:active, .get a:first-child:active, .choose button:active { transform: scale(0.97); }
 }
+/* The static on a heading, from home.js. */
+.home h1, .home h2 { position: relative; }
+.static { position: absolute; top: 0; left: 0; image-rendering: pixelated; pointer-events: none; }
+/* Another theme fades in. The page can be pressed meanwhile. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }
 
 /* The phone player: the player, then the stations, on one screen. The stations fill the
    rest of it, edge to edge, flat, in rows of alternating colours like termamp's lists. On
