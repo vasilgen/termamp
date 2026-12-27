@@ -13,8 +13,8 @@ One at a time. Details are in `PLAN.md`.
 - [x] The station count: real stations, not streams
 - [x] "Star on GitHub" and "buy me a coffee" in the app's help
 - [x] Better first stations: about 400 chosen ones, a different mix for each new user
-- [ ] Try all the installers on GitHub (needs a push)
-- [ ] Ko-fi: you finish your page, then the coffee links on the site, in the README and on GitHub (before the release: the app's help links to it)
+- [x] Try all the installers on GitHub
+- [x] Ko-fi: the coffee links on the site, in the README and on GitHub
 - [x] "Report a problem": in the app's help, on the site and in the README (before the release)
 - [ ] First release, then Homebrew (`scripts/tap.sh`), then take "the downloads come soon" off the site and the README
 - [ ] Announce it: X, LinkedIn, Hacker News
