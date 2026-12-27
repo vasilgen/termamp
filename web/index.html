@@ -3,73 +3,161 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; media-src 'self' https:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#101018">
-<title>termamp: internet radio in your terminal</title>
-<meta name="description" content="About 60,000 internet radio stations in your terminal, with a Winamp-style player, a live equalizer and a globe. Free and open source.">
-<meta property="og:title" content="termamp: internet radio in your terminal">
-<meta property="og:description" content="About 60,000 stations from around the world, with a Winamp-style player, a live equalizer and a globe. Free and open source.">
+<title>termamp: a radio with 70,000 stations</title>
+<meta name="description" content="A free internet radio app for Mac and Windows, drawn in text and pixels. Browse by genre and country, keep the stations you like, and watch the globe turn to where the music comes from.">
+<link rel="canonical" href="https://termamp.com/">
+<meta property="og:title" content="termamp: a radio with 70,000 stations">
+<meta property="og:description" content="A free internet radio app for Mac and Windows, drawn in text and pixels.">
 <meta property="og:url" content="https://termamp.com/">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://termamp.com/media/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="termamp playing ROCK ANTENNE Alternative: the name in big pixel letters, an equalizer and the playlist.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/jersey-15.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<!-- termamp's home page. The look is in style.css, like the app's. -->
+<script src="home.js" defer></script>
+<!-- termamp's home page. The look is in style.css, what moves and plays in home.js. -->
 </head>
-<body>
-<main>
-  <header class="top">
-    <a class="brand" href="./"><span class="term">◉ term</span>amp</a>
-    <a class="end" href="https://github.com/vasilgen/termamp">GitHub</a>
-  </header>
+<body class="home">
+<header class="top">
+  <a class="brand" href="./"><span class="term">◉ term</span>amp</a>
+  <a class="end" href="https://github.com/vasilgen/termamp">GitHub</a>
+</header>
 
-  <section class="hero">
-<pre class="banner" aria-hidden="true"><span class="term">▀▀█▀▀ █▀▀▀▀ █▀▀▀▄ █▄ ▄█ </span>▄▀▀▀▄ █▄ ▄█ █▀▀▀▄
-<span class="term">  █   █▄▄▄  █▄▄▄▀ █ █ █ </span>█▄▄▄█ █ █ █ █▄▄▄▀
-<span class="term">  █   █     █ ▀▄  █   █ </span>█   █ █   █ █
-<span class="term">  ▀   ▀▀▀▀▀ ▀   ▀ ▀   ▀ </span>▀   ▀ ▀   ▀ ▀</pre>
-    <h1>Internet radio in your terminal</h1>
-    <p class="lead">About 60,000 stations from around the world, by genre and country. A Winamp-style player with a live equalizer, and a globe that turns to each station. Free and open source.</p>
-    <div class="actions">
-      <a class="button primary" href="#install">Install termamp</a>
-      <a class="button secondary" href="https://github.com/vasilgen/termamp">See the code on GitHub</a>
+<main>
+  <section class="intro hero">
+    <h1>A radio with 70,000&nbsp;stations</h1>
+    <div>
+      <p>termamp is a free radio app for Mac and Windows, drawn in text and pixels. Browse by genre and country, and keep what you like. The globe turns to wherever the music is coming from. If it reminds you of Winamp, that's on purpose.</p>
+      <!-- home.js moves the visitor's own system to the front. -->
+      <p class="get">
+        <a data-system="mac" href="https://github.com/vasilgen/termamp/releases/latest/download/termamp-macos.dmg"><span>Download for</span> Mac</a>
+        <a data-system="windows" href="https://github.com/vasilgen/termamp/releases/latest/download/termamp-windows-setup.exe"><span>Download for</span> Windows</a>
+        <a data-system="linux" href="#terminal"><span>Get it for</span> Linux</a>
+      </p>
+      <p class="after" role="status"></p>
     </div>
   </section>
 
-  <section class="box part" aria-labelledby="features">
-    <h2 id="features">What it does</h2>
-    <ul>
-      <li><strong>Your stations first.</strong> Add a station to your playlist with <kbd>f</kbd>. <kbd>n</kbd> and <kbd>p</kbd> go through it from anywhere, like a radio's tuning buttons.</li>
-      <li><strong>Browse or search.</strong> Genres and countries in columns, or search by name, typos forgiven.</li>
-      <li><strong>Now playing.</strong> The station's name in big letters, the song, a live equalizer, and a globe with the station's town, time and weather.</li>
-      <li><strong>Songs you've heard.</strong> Every song, newest first, or only the ones you liked. Look one up on Spotify, Apple Music, YouTube and others.</li>
-      <li><strong>Your way.</strong> Six themes or your own, the keyboard or the mouse, any window size.</li>
-      <li><strong>Plays nearly everything.</strong> MP3 and AAC in pure Rust, the rest through ffmpeg, which termamp fetches when a station needs it.</li>
-    </ul>
+  <figure class="app">
+    <video muted loop playsinline controls preload="none" width="2560" height="1680" poster="media/tour.webp" src="media/tour.mp4" aria-label="A tour of termamp: playing KEXP and Radio Robotic, liking a song, searching for grunge, and changing the theme"></video>
+    <figcaption>Two stations, a liked song, a search for <span class="key">#grunge</span>, and the themes.</figcaption>
+  </figure>
+
+  <!-- Needs home.js, which shows it. -->
+  <section class="listen" id="listen" aria-labelledby="listen-title" hidden>
+    <div>
+      <h2 id="listen-title">Try a station</h2>
+      <p>These six play right here, in your browser. The globe is the app's: it turns to the station, and its bright side is where it's day right now.</p>
+      <ul>
+        <li><button data-at="47.62,-122.36" data-zone="America/Los_Angeles" data-stream="https://kexp.streamguys1.com/kexp160.aac"><span class="name">KEXP</span><span class="place">Seattle, US</span></button></li>
+        <li><button data-at="40.0,-82.9" data-zone="America/New_York" data-stream="https://radio.stereoscenic.com/asp-h"><span class="name">Ambient Sleeping Pill</span><span class="place">Ohio, US</span></button></li>
+        <li><button data-at="53.34,-6.27" data-zone="Europe/Dublin" data-stream="https://stream.rcast.net/66127"><span class="name">8Radio</span><span class="place">Dublin, IE</span></button></li>
+        <li><button data-at="52.52,13.4" data-zone="Europe/Berlin" data-stream="https://streams.fluxfm.de/live/mp3-320/audio/"><span class="name">FluxFM</span><span class="place">Berlin, DE</span></button></li>
+        <li><button data-at="-33.45,-70.65" data-zone="America/Santiago" data-stream="https://www.silensclamor.com/live"><span class="name">Silens Clamor</span><span class="place">Santiago, CL</span></button></li>
+        <li><button data-at="-37.79,175.28" data-zone="Pacific/Auckland" data-stream="https://stream.zeno.fm/rhscse2a41zuv"><span class="name">Radio Robotic</span><span class="place">Waikato, NZ</span></button></li>
+      </ul>
+      <p class="note" role="status"></p>
+    </div>
+    <figure>
+      <canvas id="globe" width="100" height="100" role="img" aria-label="A pixel globe, turned to the station"></canvas>
+      <figcaption><span id="place"></span><br><span id="time"></span></figcaption>
+    </figure>
   </section>
 
-  <section class="box part" aria-labelledby="phone">
-    <h2 id="phone">Take your stations to your phone</h2>
-    <ol>
-      <li>In termamp, press <kbd>c</kbd> and tick up to five stations of your playlist.</li>
-      <li>Scan the code with your phone's camera.</li>
-      <li>They play right here, on termamp.com, in termamp's colours, with play and pause on the lock screen too.</li>
-    </ol>
-    <p class="weak">The link holds the stations, so you can bookmark it or send it to a friend.</p>
+  <section aria-labelledby="browse-title">
+    <div class="intro">
+      <h2 id="browse-title">48 genres, 236 countries</h2>
+      <p>This is Alternative, then Australia, then a station in Melbourne. It works the other way round too, country first. If you know the name, search for it. Typos are fine.</p>
+    </div>
+    <figure class="app">
+      <video muted loop playsinline controls preload="none" width="2000" height="540" poster="media/browse.webp" src="media/browse.mp4" aria-label="Browsing in termamp: the genre Alternative and Indie, then Australia, then playing a station in Melbourne"></video>
+    </figure>
   </section>
 
-  <section class="box part" aria-labelledby="install">
-    <h2 id="install">Install</h2>
-    <p>An early version: it runs on macOS, built from source with <a href="https://rustup.rs">Rust</a> 1.88 or newer. Builds for Linux and Windows are on the way.</p>
-<pre><code>git clone https://github.com/vasilgen/termamp
-cd termamp
-cargo install --path crates/ui
-termamp</code></pre>
-    <p>In termamp, <kbd>?</kbd> shows all the keys. For the options, see the <a href="https://github.com/vasilgen/termamp#readme">README on GitHub</a>.</p>
+  <section class="keys" aria-labelledby="keys-title">
+    <div>
+      <h2 id="keys-title">A key for everything</h2>
+      <p>Or use the mouse. Whatever you can click lights up under the pointer.</p>
+    </div>
+    <dl>
+      <div><dt>f</dt><dd>Puts the station in your playlist, and takes it out again. <b>1</b> to <b>9</b> play the first nine.</dd></div>
+      <div><dt>L</dt><dd>Likes the song that's on. termamp remembers every song it has played for you, so you can find it later.</dd></div>
+      <div><dt>o</dt><dd>Looks the song up on Spotify, Apple Music, YouTube, Bandcamp or SoundCloud.</dd></div>
+      <div><dt>r</dt><dd>Finds more stations like this one.</dd></div>
+      <div><dt>c</dt><dd>Sends five stations to your phone.</dd></div>
+      <div><dt>?</dt><dd>Shows the rest of the keys.</dd></div>
+    </dl>
   </section>
 
-  <footer>
-    <p>MIT licence · Stations from <a href="https://www.radio-browser.info">radio-browser.info</a> · <a href="https://github.com/vasilgen/termamp">Source on GitHub</a></p>
-  </footer>
+  <section class="themes" aria-labelledby="themes-title">
+    <div class="intro">
+      <h2 id="themes-title">Six themes</h2>
+      <p>Pick one, and this page wears it too. The key <span class="key">t</span> goes to the next one, here and in the app. You can also write your own.</p>
+    </div>
+    <div class="choose" role="group" aria-label="Theme" hidden>
+      <button data-theme="classic" aria-pressed="true">Classic</button>
+      <button data-theme="amber" aria-pressed="false">Amber</button>
+      <button data-theme="phosphor" aria-pressed="false">Phosphor</button>
+      <button data-theme="catppuccin" aria-pressed="false">Catppuccin</button>
+      <button data-theme="gruvbox" aria-pressed="false">Gruvbox</button>
+      <button data-theme="paper" aria-pressed="false">Paper</button>
+    </div>
+    <figure class="app">
+      <img id="worn" src="media/theme-classic.webp" width="2560" height="690" loading="lazy" alt="termamp's player, playlist and globe in the theme Classic">
+    </figure>
+  </section>
+
+  <section class="phone" aria-labelledby="phone-title">
+    <div>
+      <h2 id="phone-title">Take it with you</h2>
+      <p>Press <span class="key">c</span> in termamp and tick up to five stations of your playlist. Point your phone's camera at the code, and they play in its browser. Nothing to install there.</p>
+      <p>This code works. It has the first five stations from above, or <a href="session/#QsAwi5CNQkOS5QXWWOy3gZYfoogGARHorpdSVDvgTIFmULtXEqpB04rk7V3PCQnNlhWRxgYBEeiul1JUO-BMgepfzEUVRUHxiNBIVWewVuE">open the same player here</a>.</p>
+    </div>
+    <svg class="code" viewBox="-4 -4 53 53" role="img" aria-label="A QR code that opens five stations on your phone" shape-rendering="crispEdges"><path d="M0 0.5h7m1 0h3m1 0h1m1 0h1m3 0h3m2 0h8m1 0h2m2 0h1m1 0h7M0 1.5h1m5 0h1m1 0h1m2 0h2m1 0h2m2 0h1m1 0h1m1 0h3m4 0h1m1 0h2m2 0h1m2 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h3m1 0h1m2 0h5m2 0h1m1 0h2m1 0h4m2 0h1m1 0h1m2 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h1m2 0h3m2 0h1m2 0h1m1 0h2m2 0h1m2 0h4m3 0h2m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m4 0h1m1 0h3m2 0h1m1 0h5m1 0h1m1 0h3m1 0h5m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h1m2 0h2m2 0h2m1 0h3m3 0h1m1 0h1m1 0h6m4 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 7.5h1m2 0h1m1 0h1m1 0h2m1 0h2m3 0h2m2 0h2m1 0h1m3 0h1M0 8.5h2m2 0h3m2 0h1m8 0h7m1 0h2m1 0h1m2 0h2m5 0h1m1 0h4M7 9.5h3m2 0h5m1 0h3m1 0h1m1 0h1m1 0h5m4 0h2m1 0h1m1 0h1m1 0h1M2 10.5h2m2 0h1m3 0h1m3 0h2m1 0h2m2 0h1m3 0h1m3 0h1m3 0h1m2 0h1m1 0h4m1 0h1M0 11.5h1m1 0h3m2 0h2m2 0h3m3 0h1m1 0h1m2 0h4m5 0h3m2 0h1m2 0h3M2 12.5h1m1 0h1m1 0h6m2 0h1m1 0h3m1 0h2m1 0h1m2 0h2m1 0h4m2 0h2m2 0h1m1 0h1m2 0h1M1 13.5h2m1 0h2m4 0h2m1 0h3m4 0h1m1 0h1m3 0h1m1 0h6m1 0h2m1 0h1m3 0h1M2 14.5h1m1 0h1m1 0h1m2 0h1m2 0h1m2 0h1m2 0h1m3 0h1m2 0h1m2 0h2m1 0h3m2 0h2m1 0h3M0 15.5h1m1 0h1m2 0h1m1 0h2m1 0h4m2 0h4m2 0h1m1 0h1m2 0h3m2 0h1m4 0h2m5 0h1M1 16.5h1m1 0h1m1 0h4m2 0h1m1 0h3m1 0h1m3 0h1m2 0h1m1 0h2m1 0h6m3 0h2m1 0h1m1 0h2M1 17.5h1m2 0h1m3 0h5m1 0h1m3 0h1m1 0h1m1 0h1m1 0h1m1 0h6m1 0h1m1 0h2m1 0h2m1 0h2M2 18.5h8m1 0h3m2 0h1m1 0h3m1 0h1m2 0h1m1 0h1m2 0h3m3 0h1m1 0h1m1 0h2m1 0h1M10 19.5h1m1 0h1m1 0h3m1 0h2m2 0h1m2 0h1m1 0h1m2 0h1m1 0h1m1 0h2m4 0h1M0 20.5h2m2 0h7m3 0h12m1 0h1m1 0h1m2 0h10m2 0h1M1 21.5h1m1 0h2m3 0h3m1 0h2m1 0h1m1 0h1m2 0h1m3 0h1m1 0h1m3 0h1m1 0h2m2 0h1m3 0h1m1 0h3M0 22.5h2m1 0h2m1 0h1m1 0h2m1 0h7m1 0h2m1 0h1m1 0h2m1 0h5m2 0h1m1 0h1m1 0h1m1 0h1m1 0h2M0 23.5h5m3 0h1m5 0h1m1 0h1m3 0h1m3 0h1m1 0h2m4 0h5m3 0h2M1 24.5h1m1 0h10m5 0h10m1 0h1m2 0h3m1 0h6m1 0h2M1 25.5h1m3 0h1m6 0h8m2 0h1m3 0h2m1 0h2m2 0h1m2 0h1m1 0h2m2 0h1M1 26.5h2m3 0h1m2 0h1m3 0h3m1 0h1m2 0h1m1 0h1m1 0h2m1 0h7m3 0h1m3 0h3M0 27.5h1m7 0h2m1 0h1m1 0h1m3 0h5m1 0h1m6 0h4m2 0h1m1 0h3M0 28.5h1m1 0h3m1 0h2m2 0h1m1 0h1m1 0h1m2 0h3m1 0h1m1 0h3m1 0h1m1 0h2m1 0h2m2 0h3m1 0h1m2 0h1M0 29.5h1m1 0h2m1 0h1m2 0h1m2 0h2m1 0h2m1 0h1m1 0h1m1 0h1m4 0h2m1 0h2m1 0h2m1 0h1m2 0h2M1 30.5h1m2 0h1m1 0h2m1 0h1m1 0h1m3 0h1m2 0h1m1 0h1m1 0h4m2 0h2m2 0h3m2 0h1m1 0h5M1 31.5h2m1 0h1m3 0h6m2 0h6m3 0h1m2 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1M0 32.5h1m3 0h1m1 0h1m1 0h1m3 0h4m1 0h1m1 0h3m2 0h1m2 0h1m1 0h2m1 0h2m2 0h1m2 0h2m2 0h2M1 33.5h3m1 0h1m1 0h2m2 0h1m2 0h1m3 0h1m3 0h1m3 0h1m1 0h1m1 0h1m1 0h2m3 0h1m5 0h1M4 34.5h1m1 0h3m1 0h4m2 0h2m2 0h1m1 0h1m1 0h2m4 0h1m1 0h1m4 0h1m1 0h1m2 0h2M1 35.5h4m4 0h1m2 0h2m1 0h3m1 0h2m4 0h1m1 0h1m1 0h1m2 0h3m5 0h2m1 0h2M0 36.5h1m2 0h2m1 0h3m2 0h2m1 0h2m1 0h2m1 0h5m1 0h2m4 0h1m1 0h1m1 0h6m2 0h1M8 37.5h2m1 0h5m4 0h1m3 0h1m1 0h5m1 0h2m2 0h1m3 0h2M0 38.5h7m4 0h1m1 0h2m2 0h1m1 0h2m1 0h1m1 0h1m3 0h2m1 0h1m1 0h4m1 0h1m1 0h1m1 0h2M0 39.5h1m5 0h1m1 0h3m3 0h3m2 0h2m3 0h2m1 0h2m3 0h5m3 0h2m1 0h1M0 40.5h1m1 0h3m1 0h1m1 0h1m1 0h3m5 0h7m2 0h1m1 0h2m1 0h3m1 0h5m3 0h1M0 41.5h1m1 0h3m1 0h1m3 0h1m1 0h7m1 0h2m1 0h1m2 0h5m2 0h1m5 0h6M0 42.5h1m1 0h3m1 0h1m6 0h3m3 0h1m1 0h1m2 0h1m2 0h3m7 0h1m2 0h1m1 0h1m1 0h1M0 43.5h1m5 0h1m1 0h1m2 0h1m5 0h1m2 0h1m3 0h1m1 0h2m2 0h1m1 0h1m1 0h4M0 44.5h7m1 0h2m1 0h1m2 0h2m1 0h2m1 0h8m1 0h2m1 0h2m1 0h1m3 0h4m1 0h1"/></svg>
+  </section>
+
+  <section class="download" id="download" aria-labelledby="download-title">
+    <h2 id="download-title">Download</h2>
+    <div class="ways">
+      <section aria-labelledby="mac">
+        <h3 id="mac">Mac</h3>
+        <div>
+          <p><a class="button" data-system="mac" href="https://github.com/vasilgen/termamp/releases/latest/download/termamp-macos.dmg">Download for Mac</a></p>
+          <p class="weak">8&nbsp;MB. macOS 11 or newer, Apple silicon or Intel.</p>
+        </div>
+        <p>Open the file and drag termamp onto Applications. The first time you open it, macOS stops it, because termamp isn't signed with a paid Apple certificate. Go to System Settings, then Privacy &amp; Security, and press Open Anyway. That's once only.</p>
+      </section>
+      <section aria-labelledby="windows">
+        <h3 id="windows">Windows</h3>
+        <div>
+          <p><a class="button" data-system="windows" href="https://github.com/vasilgen/termamp/releases/latest/download/termamp-windows-setup.exe">Download for Windows</a></p>
+          <p class="weak">Windows 10 or newer, 64-bit.</p>
+        </div>
+        <p>Run the setup, and termamp is in your Start menu. There's no paid certificate here either, so if Windows says it protected your PC, press More info, then Run anyway.</p>
+      </section>
+      <section aria-labelledby="terminal">
+        <h3 id="terminal">In a terminal</h3>
+        <div class="wide">
+          <p>termamp started out as a terminal app, and it still is one, on Linux too. With <a href="https://rustup.rs">Rust</a> 1.88 or newer:</p>
+          <pre tabindex="0" role="group" aria-label="The command to install termamp"><code>cargo install --git https://github.com/vasilgen/termamp termamp</code></pre>
+          <p>Then run <span class="key">termamp</span>. In kitty, Ghostty, WezTerm, iTerm2 and Windows Terminal it looks like the pictures here. In others, the globe is drawn in dots.</p>
+        </div>
+      </section>
+    </div>
+  </section>
 </main>
+
+<footer>
+  <p>termamp is open source, under the MIT licence. <a href="https://github.com/vasilgen/termamp">The code is on GitHub.</a></p>
+  <p>Stations from <a href="https://www.radio-browser.info">radio-browser.info</a>, a directory anyone can add to. Weather in the app from <a href="https://open-meteo.com">Open-Meteo</a>. Typefaces: Jersey&nbsp;15 and JetBrains Mono.</p>
+  <p>This page has no cookies and counts nobody. It connects to a radio station only when you play one.</p>
+</footer>
 </body>
 </html>

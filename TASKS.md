@@ -7,7 +7,7 @@ One at a time. Details are in `PLAN.md`.
 - [x] Text size: Cmd + and −
 - [x] KEXP starts faster, London has its name
 - [x] The video recorder in the repo
-- [ ] New site, with download buttons
+- [x] New site, with download buttons
 - [ ] README with the GIFs
 - [ ] Buy me a coffee, and "Star on GitHub" in the app
 - [ ] Better first stations: you handpick the top ones by genre and country (rock, alternative, then pop)

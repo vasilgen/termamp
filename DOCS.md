@@ -237,13 +237,17 @@ Some limits come with the browser:
 
 The whole website is the `web/` folder:
 
-- `index.html`: the home page, termamp.com.
+- `index.html`: the home page, termamp.com: what the app is, videos of it, and the downloads.
+- `home.js`: what moves and plays on the home page. It draws the app's globe (the same sums as `sphere.rs`, in JavaScript) and turns it to one of six stations, which play right there in the browser. It changes the page's theme, plays the videos while they're on the screen, and puts the visitor's own system first in the downloads. The page reads fine without it.
 - `session/index.html`: the phone player, termamp.com/session. HTML with its script inside.
-- `style.css`: the look both pages share, like termamp's: one monospace font, boxes with their title in the top border, and termamp's six themes in the app's order, Classic, the default, first. A test in `theme.rs` checks that their colours match the theme files.
+- `style.css`: the look of both pages: first what they share (termamp's six themes in the app's order, Classic, the default, first), then the home page's part, then the player's. A test in `theme.rs` checks that the themes' colours match the theme files.
+- `fonts/`: the home page's fonts, cut down to the letters it uses: Jersey 15, the pixel font of a station's name in the app, for the headings, and JetBrains Mono, the desktop app's font, for the text. A page that uses another letter needs them made again. Both are under the OFL, whose text is beside them.
 - `favicon.svg`: the icon in the browser tab.
-- `media/`: videos of the app (MP4), a still picture of each (WebP) to show while it loads, and GIFs and a picture of the six themes for the README.
+- `media/`: for the site, two videos of the app (MP4), a still picture of each (WebP) to show while it loads, the top of the app in each theme (`theme-*.webp`), and the picture people see when they share the link (`share.png`). For the README, GIFs and a picture of the six themes. `scripts/videos.sh` makes all but `share.png`.
 
 On every push to `main` that changes `web/`, GitHub Actions publishes the folder as it is on GitHub Pages (`.github/workflows/pages.yml`).
+
+The download buttons point at the newest release on GitHub, so they work once there is one.
 
 To try the site on your computer, serve the folder with `python3 -m http.server -d web` and open `http://localhost:8000`. For the player, open `http://localhost:8000/session#` followed by the part after `#` of a link termamp shows.
 

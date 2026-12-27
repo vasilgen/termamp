@@ -526,6 +526,8 @@ mod tests {
                 ("line", p.border),
                 ("focus", p.border_focus),
                 ("selection", p.selection),
+                ("spot", p.matched),
+                ("land", Theme::new(&p, Depth::TrueColor).equalizer_rgb(0.4)),
                 ("warn", p.warn),
             ];
             for (name, rgb) in expected {

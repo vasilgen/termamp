@@ -1,12 +1,13 @@
-/* termamp.com: the home page (index.html) and the phone player (session/index.html).
-   It looks like termamp in a terminal: one monospace font, boxes with their title in the
-   top border, darker than the page, and termamp's colours. The accent marks what you can
-   press, and "term" in termamp's name, as in the app. Written for phones first: wider
-   screens get the @media (min-width: 640px) parts. */
+/* termamp.com: the home page (index.html) and the phone player (session/index.html), both
+   in termamp's colours. The accent marks what you can press, and "term" in termamp's
+   name, as in the app. Written for phones first: wider screens get the @media parts. */
 
 /* The colours: termamp's six themes, as in its theme files (crates/ui/assets/themes/; a
    test in crates/ui/src/theme.rs keeps them the same), in the app's order. Classic is
-   the default. The player's link can name another, which the page sets as data-theme. */
+   the default. The player's link can name another, and the home page has a button for
+   each: the page sets it as data-theme. --spot is the station on the globe, --land its
+   land. */
+[data-theme="classic"],
 :root {
   color-scheme: dark;
   --page: #101018;
@@ -18,6 +19,8 @@
   --line: #3e4054;
   --focus: #9698ac;
   --selection: #101c78;
+  --spot: #ffd600;
+  --land: #2ee820;
   --warn: #ffc800;
 }
 [data-theme="amber"] {
@@ -30,6 +33,8 @@
   --line: #543c16;
   --focus: #c48614;
   --selection: #3e2a08;
+  --spot: #fff0be;
+  --land: #be7e02;
   --warn: #ffd678;
 }
 [data-theme="phosphor"] {
@@ -42,6 +47,8 @@
   --line: #264e32;
   --focus: #28aa5a;
   --selection: #123a20;
+  --spot: #ffc42e;
+  --land: #25ab56;
   --warn: #f0c85a;
 }
 [data-theme="catppuccin"] {
@@ -54,6 +61,8 @@
   --line: #45475a;
   --focus: #94e2d5;
   --selection: #313244;
+  --spot: #fab387;
+  --land: #8eddda;
   --warn: #fab387;
 }
 [data-theme="gruvbox"] {
@@ -66,6 +75,8 @@
   --line: #504945;
   --focus: #9d9c25;
   --selection: #3c3836;
+  --spot: #fe8019;
+  --land: #a8b534;
   --warn: #fe8019;
 }
 [data-theme="paper"] {
@@ -79,6 +90,8 @@
   --line: #b4bab2;
   --focus: #356f47;
   --selection: #c4dcc9;
+  --spot: #864a00;
+  --land: #4ca36a;
   --warn: #7b5000;
 }
 
@@ -86,7 +99,6 @@
 :root {
   --stripe: color-mix(in srgb, var(--box) 96%, var(--text));
   --faint: color-mix(in srgb, var(--line), var(--page));
-  --control: color-mix(in srgb, var(--line), var(--weak));
   --hover: color-mix(in srgb, var(--accent) 8%, transparent);
   --press: color-mix(in srgb, var(--accent) 16%, transparent);
 }
@@ -132,42 +144,173 @@ footer { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line);
 footer p { margin: 0 0 8px; }
 footer strong { color: var(--text); }
 
-/* The home page. */
-.hero { padding: 32px 0 16px; }
-/* termamp in the app's big letters, scaled to fit: they're 41 columns wide. */
-.banner {
-  margin: 0 0 24px; padding: 0; border: 0; overflow: hidden;
-  font-size: min(20px, calc((100vw - 32px) / 25)); line-height: 1;
+/* The home page: headings in Jersey 15, the pixel letters termamp writes a station's name
+   in. A pixel of it is a 27th of the font's size, so its sizes are multiples of 27 (or of
+   13.5, for sharp screens). The rest is JetBrains Mono, the desktop app's font. */
+@font-face { font-family: "Jersey 15"; src: url("fonts/jersey-15.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+.home {
+  --gap: 32px;
+  --apart: 112px;
+  font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  line-height: 1.6; font-synthesis: none;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
 }
-.hero h1 { font-size: 32px; line-height: 1.2; letter-spacing: -0.5px; margin: 0 0 16px; }
-.lead { font-size: 18px; color: var(--weak); margin: 0 0 32px; }
-/* On a phone the buttons go across, one under the other; side by side when there's room. */
-.actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.button {
-  display: inline-flex; align-items: center; justify-content: center; flex: 1 1 100%;
-  min-height: 48px; padding: 0 20px; border-radius: 4px; font-weight: 700; text-decoration: none;
+.home > * { max-width: calc(1280px + 40px); margin: 0 auto; padding: 0 20px; }
+.home > .top { padding-top: 12px; }
+.home ::selection { background: var(--selection); color: var(--text); }
+.home a:not(.button) { text-decoration-thickness: 0.09em; text-underline-offset: 0.25em; }
+.home a:not(.button):hover { text-decoration: underline; text-decoration-thickness: 0.18em; }
+.home p { margin: 0 0 16px; max-width: 58ch; text-wrap: pretty; }
+.home p:last-child { margin-bottom: 0; }
+.home figure { margin: 0; }
+.home button { -webkit-tap-highlight-color: transparent; }
+.home [id] { scroll-margin-top: 48px; }
+.home .end { padding: 10px 0; }
+.home h1, .home h2, .home h3 { font-family: "Jersey 15", "JetBrains Mono", monospace; font-weight: 400; margin: 0; text-wrap: balance; }
+.home h1 { font-size: 54px; line-height: 0.9; }
+.home h2 { font-size: 54px; line-height: 0.9; margin-bottom: 20px; }
+.home h3 { font-size: 40.5px; line-height: 1; margin-bottom: 16px; }
+.home main > * { margin-top: var(--apart); }
+
+/* A key of termamp's, or something typed in it. */
+.key { color: var(--accent); }
+
+/* A button: a flat block, like the app's Pause. */
+.button, .get a:first-child {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 24px;
+  background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none; white-space: nowrap;
 }
-.primary { background: var(--accent); color: var(--on-accent); }
-.primary:hover { filter: brightness(1.1); }
-.primary:active { filter: brightness(0.9); }
-.secondary { border: 2px solid var(--accent); color: var(--accent); }
-.secondary:hover { background: var(--hover); }
-.secondary:active { background: var(--press); }
-.part { margin-top: 48px; }
-.part p { margin: 0 0 16px; }
-.part > :last-child { margin-bottom: 0; }
-.part ul, .part ol { margin: 0 0 16px; padding-left: 24px; }
-.part li + li { margin-top: 12px; }
-.part li::marker { color: var(--weak); }
-pre { border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 0 0 16px; overflow-x: auto; }
-code { font: inherit; }
-kbd { font: inherit; border: 1px solid var(--control); border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; }
+.button:hover, .get a:first-child:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); text-decoration: none; }
+.button:active, .get a:first-child:active { background: color-mix(in srgb, var(--accent) 80%, var(--page)); }
+
+/* A section's opening: its heading, with the text beside it when there's room. */
+.home main > .hero { margin-top: 40px; }
+.intro { margin-bottom: 32px; }
+.hero h1 { margin-bottom: 28px; }
+.get { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; }
+.get a:not(:first-child) { padding: 10px 0; }
+.get a:first-child { flex: 1 1 100%; }
+.get a:first-child span { margin-right: 1ch; }
+/* Only the first is a button that says it all; the others say it to screen readers. */
+.get a:not(:first-child) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.home .hero .get { margin: 28px 0 0; max-width: none; }
+.home .hero .after:empty { display: none; }
+.home .hero .after { margin-top: 16px; color: var(--weak); }
+
+/* The app: a video or a picture of it, with rounded corners like its window. */
+.app { display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; align-items: start; }
+.app video, .app img {
+  grid-column: 1 / -1; display: block; width: 100%; height: auto; background: var(--box);
+  border-radius: 10px; box-shadow: 0 0 0 1px var(--line);
+}
+.home main > .app { margin-top: 48px; }
+/* On a phone, a close-up of the long ones: the stations, and the player. */
+.app [src*="browse"] { aspect-ratio: 1300 / 540; object-fit: cover; object-position: right; }
+#worn { aspect-ratio: 1240 / 690; object-fit: cover; object-position: left; }
+.app figcaption { color: var(--weak); font-size: 14px; padding-top: 6px; }
+.pause { grid-column: 2; margin-right: -12px; padding: 6px 12px; min-height: 40px; color: var(--weak); font-size: 14px; }
+.pause:hover { color: var(--text); }
+
+/* Six stations and the globe. A block of the globe is 3, 5 or 6 pixels. */
+.listen { display: grid; gap: 48px var(--gap); align-items: center; }
+.listen ul { list-style: none; margin: 32px 0 0; padding: 0; }
+.listen li:nth-child(odd) { background: var(--box); }
+.listen button {
+  width: 100%; min-height: 52px; padding: 0 16px; text-align: left;
+  display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 14px; align-items: center;
+}
+.listen button::before { content: "▶"; color: var(--weak); }
+.listen button:active { background: var(--press); }
+.listen button[aria-pressed="true"] { background: var(--selection); box-shadow: inset 4px 0 var(--accent); }
+.listen button[aria-pressed="true"]::before { content: "■"; color: var(--accent); }
+.listen button[aria-pressed="true"] .name { color: var(--accent); font-weight: 700; }
+.listen .name { white-space: normal; }
+.listen .place { color: var(--weak); }
+.listen button[aria-pressed="true"] .place { color: var(--text); }
+.home .listen .note { min-height: 1.6em; margin: 12px 16px 0; font-size: 14px; color: var(--weak); }
+.listen figure { text-align: center; }
+.listen figcaption { margin-top: 24px; font-size: 18px; font-variant-numeric: tabular-nums; }
+#globe { display: block; width: 300px; height: 300px; margin: 0 auto; image-rendering: pixelated; }
+
+/* The keys, each with what it does. */
+.keys { display: grid; gap: 24px var(--gap); }
+.keys dl { margin: 0; }
+.keys dl > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; padding: 14px 0; }
+.keys dt { font: 54px/40px "Jersey 15", monospace; color: var(--accent); }
+.keys dd { margin: 0; max-width: 54ch; text-wrap: pretty; }
+.keys b { color: var(--accent); font-weight: 400; }
+
+/* The themes: each button in its own theme's colours. */
+.choose { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
+.choose button {
+  min-height: 56px; background: var(--page); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line);
+  font: 27px/1 "Jersey 15", monospace;
+}
+.choose button:active { background: var(--selection); }
+.choose button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+
+/* The code for a phone: 5 pixels a square, in the theme's text and box colours like the
+   app's, which are the other way round in Paper. */
+.phone { display: grid; gap: 40px var(--gap); align-items: center; }
+.code { display: block; width: 265px; height: 265px; background: var(--text); }
+.code path { stroke: var(--box); fill: none; }
+[data-theme="paper"] .code { background: var(--box); }
+[data-theme="paper"] .code path { stroke: var(--text); }
+
+.ways > section { display: grid; gap: 20px var(--gap); padding: 32px 0; border-top: 1px solid var(--line); }
+.ways > section:last-child { padding-bottom: 0; }
+.home .ways h3 { margin: 0; }
+.ways > section > * { min-width: 0; }
+.home pre { margin: 0 0 16px; padding: 16px; background: var(--box); overflow-x: auto; font: inherit; }
+.home code { font: inherit; user-select: all; }
+
+.home > footer { margin-top: var(--apart); padding-bottom: calc(40px + env(safe-area-inset-bottom)); border: 0; }
+.home footer p { max-width: 78ch; margin-bottom: 8px; }
+
+@media (max-width: 359px) {
+  .home h1 { font-size: 40.5px; }
+}
 @media (min-width: 640px) {
-  .hero { padding-top: 48px; }
-  .hero h1 { font-size: 44px; }
-  .button { flex: 0 0 auto; }
-  .box { padding: 32px 24px 24px; }
-  .part { margin-top: 80px; }
+  .home > * { padding: 0 32px; max-width: calc(1280px + 64px); }
+  .home h1 { font-size: 81px; }
+  .get a:first-child { flex: none; }
+  .choose { grid-template-columns: repeat(3, 1fr); }
+  .app [src*="browse"], #worn { aspect-ratio: auto; }
+}
+@media (min-width: 960px) {
+  .home { --apart: 176px; }
+  .home h2 { font-size: 81px; line-height: 0.85; }
+  .home main > .hero { margin-top: 56px; }
+  .intro { display: grid; grid-template-columns: 7fr 5fr; gap: var(--gap); align-items: end; margin-bottom: 40px; }
+  .home .intro > * { margin-bottom: 0; }
+  /* The headline as wide as its second line, the text in what's left. */
+  .hero { grid-template-columns: min-content minmax(0, 1fr); gap: 40px; align-items: start; }
+  .listen, .phone { grid-template-columns: 5fr 7fr; }
+  #globe { width: 500px; height: 500px; }
+  .keys { grid-template-columns: 5fr 7fr; }
+  .choose { grid-template-columns: repeat(6, 1fr); }
+  .phone { grid-template-columns: 7fr 5fr; }
+  .code { justify-self: end; }
+  .ways > section { grid-template-columns: 3fr 4fr 5fr; }
+  .ways .wide { grid-column: 2 / -1; }
+}
+@media (min-width: 1180px) {
+  .home h1 { font-size: 108px; line-height: 0.85; }
+  #globe { width: 600px; height: 600px; }
+}
+@media (min-width: 1360px) {
+  .home h1 { font-size: 135px; }
+}
+/* Only with a mouse: on a touch screen these would stay after a tap. */
+@media (hover: hover) {
+  .listen button:not([aria-pressed="true"]):hover { background: var(--hover); }
+  .listen button:hover::before { color: var(--accent); }
+  .choose button:not([aria-pressed="true"]):hover { background: var(--selection); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.home) { scroll-behavior: smooth; }
 }
 
 /* The phone player: the player, then the stations, on one screen. The stations fill the
@@ -234,6 +377,7 @@ main.player {
 
 @media (min-width: 640px) {
   main.player { max-width: none; padding: 8px 24px 0; }
+  .box { padding: 32px 24px 24px; }
   #deck:not([hidden]) {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
     margin: 16px -24px 0;
