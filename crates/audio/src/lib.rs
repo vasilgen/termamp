@@ -1,13 +1,15 @@
 //! Turning a station's stream into sound.
 //!
 //! Two decoders produce the same thing, chunks of interleaved `f32` samples:
-//! - [`native`]: symphonia, pure Rust. MP3, AAC-LC, Ogg Vorbis and FLAC.
+//! - [`native`]: symphonia, pure Rust. MP3, AAC-LC, Ogg Vorbis and FLAC. [`adts`] helps it
+//!   with AAC.
 //! - [`ffmpeg`]: an `ffmpeg` child process, for everything else (AAC+, HLS, Opus, FLV).
 //!
 //! [`engine`] picks the decoder, plays one station at a time in the background and
 //! reports what happens. [`output`] opens the speakers. [`spectrum`] feeds the equalizer.
 //! [`download`] gets ffmpeg for people who don't have it.
 
+pub mod adts;
 pub mod download;
 pub mod engine;
 pub mod ffmpeg;

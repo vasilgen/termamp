@@ -71,6 +71,7 @@ The first three know nothing about the screen: they never use ratatui. That keep
 
 - `engine.rs`: the `Engine` plays one station at a time on a background thread. It reports what happens as `Event`s: connecting, playing, a new song title, buffering, failed. The app reads them with `engine.poll()`. When a station that was playing drops, it connects again, up to three times: after 1, 2 and 4 seconds.
 - `native.rs`: decoding with symphonia.
+- `adts.rs`: makes AAC streams readable for symphonia. It starts at the first whole piece of sound (we join a live stream anywhere), and renames the older kind of AAC, MPEG-2, which symphonia doesn't look for although it can play it.
 - `ffmpeg.rs`: decoding with an `ffmpeg` process, for the formats symphonia can't handle.
 - `download.rs`: downloads ffmpeg for people who don't have it, and checks the file before using it.
 - `output.rs`: the speakers.

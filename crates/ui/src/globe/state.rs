@@ -49,10 +49,10 @@ pub struct Painted {
 /// Where the station playing is, or before anything plays your city; the time and the
 /// weather there; and the dots the globe shows.
 pub struct Spot {
-    /// What the caption calls it: its town or region, and its country's code (`Munich`
-    /// and `DE`); without a town or region, its country (`UK`) and no code. None before
-    /// anything plays, if your city isn't known.
-    pub place: Option<(Option<String>, String)>,
+    /// What the caption can call it, the best first: its town or region with its
+    /// country's code (`Munich, DE`), its country (`Germany`), and the code alone. Empty
+    /// before anything plays, if your city isn't known.
+    pub place: Vec<String>,
     /// The time there (`12:01`) and the weather (`1° cloudy`). They come together: the
     /// weather knows the time zone. None with the weather off, or until it comes.
     pub time: Option<String>,
@@ -97,18 +97,14 @@ impl State {
 
     /// Where the station playing is, with the time and the weather there.
     pub fn spot(&self) -> Spot {
-        let place = match &self.player.now {
-            Some(now) => {
-                let (code, country) = (now.station.countrycode.trim().to_uppercase(), now.station.short_country_name());
-                Some(match self.playing_place_name() {
-                    None if !country.is_empty() => (Some(country.to_string()), String::new()),
-                    name => (name, code),
-                })
-            }
-            None => {
-                self.places.home.as_ref().map(|home| (Some(home.name.clone()), home.country_code.trim().to_uppercase()))
-            }
+        let (town, country, code) = match (&self.player.now, &self.places.home) {
+            (Some(now), _) => (self.playing_place_name(), now.station.short_country_name(), &*now.station.countrycode),
+            (None, Some(home)) => (Some(home.name.clone()), "", &*home.country_code),
+            (None, None) => (None, "", ""),
         };
+        let code = code.trim().to_uppercase();
+        let town = town.map(|town| if code.is_empty() { town } else { format!("{town}, {code}") });
+        let place = town.into_iter().chain([country.to_string(), code]).filter(|name| !name.is_empty()).collect();
         let mut spot = Spot {
             place,
             time: None,

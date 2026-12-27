@@ -27,20 +27,12 @@ pub enum Caption {
     Time,
 }
 
-/// `Munich, DE · 12:01 · 1° cloudy`: where the station playing is (its town, or its
-/// region, and its country's code; its country when that's all there is), the time there and the weather; before anything
-/// plays, your city. In at most `room` columns: the weather's words go first, then the
-/// weather, the time and the town. `…` while the weather is on its way.
+/// `Munich, DE · 12:01 · 1° cloudy`: where the station playing is, the time there and the
+/// weather; before anything plays, your city. In at most `room` columns: the weather's
+/// words go first, then the weather, then the town makes way for the country, then the
+/// time goes. `…` while the weather is on its way.
 pub fn place_line(spot: &Spot, t: &Theme, room: usize, caption: Caption) -> Option<Line<'static>> {
-    let (name, code) = spot.place.as_ref()?;
-    let place = |with_name: bool| {
-        let text = match (name.as_deref().filter(|_| with_name), code.is_empty()) {
-            (Some(name), false) => format!("{name}, {code}"),
-            (Some(name), true) => name.to_string(),
-            (None, _) => code.clone(),
-        };
-        (!text.is_empty()).then(|| text.fg(t.text))
-    };
+    let places: Vec<_> = spot.place.iter().map(|name| Some(name.clone().fg(t.text))).collect();
     let time = match &spot.time {
         Some(time) => Some(time.clone().fg(t.text)),
         None => spot.waiting.then(|| "…".fg(t.dim)),
@@ -48,16 +40,15 @@ pub fn place_line(spot: &Spot, t: &Theme, room: usize, caption: Caption) -> Opti
     let weather = spot.weather.clone().map(|weather| weather.fg(t.text));
     let degrees =
         spot.weather.as_ref().and_then(|weather| weather.split(' ').next()).map(|text| text.to_string().fg(t.text));
-    let variants = match caption {
-        Caption::All => vec![
-            [place(true), time.clone(), weather],
-            [place(true), time.clone(), degrees],
-            [place(true), time.clone(), None],
-            [place(false), time, None],
-            [place(true), None, None],
-            [place(false), None, None],
-        ],
-        Caption::Place => vec![[place(true), None, None], [place(false), None, None]],
+    let alone = places.iter().map(|place| [place.clone(), None, None]);
+    let variants: Vec<_> = match caption {
+        Caption::All => {
+            let best = places.first().cloned().flatten();
+            let full = [[best.clone(), time.clone(), weather], [best, time.clone(), degrees]];
+            let timed = places.iter().map(|place| [place.clone(), time.clone(), None]);
+            full.into_iter().chain(timed).chain(alone).collect()
+        }
+        Caption::Place => alone.collect(),
         Caption::Time => vec![[None, time, None]],
     };
     variants

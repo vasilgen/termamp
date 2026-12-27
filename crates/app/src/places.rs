@@ -172,9 +172,11 @@ impl Places {
         self.weather.get(&weather_key(latitude, longitude)).is_some_and(|entry| entry.failed && entry.weather.is_none())
     }
 
-    /// The town at a place, if it's exactly known and the town has been found.
+    /// The town at a place, if it's exactly known and the town has been found. Its short
+    /// name: `Westminster`, not `City of Westminster`.
     pub fn town_at(&self, place: Location) -> Option<String> {
         let place = Some(place).filter(|place| place.exact)?;
-        self.towns.get(&town_key(place.latitude, place.longitude)).cloned().flatten()
+        let town = self.towns.get(&town_key(place.latitude, place.longitude))?.as_deref()?;
+        Some(town.strip_prefix("City of ").unwrap_or(town).to_string())
     }
 }

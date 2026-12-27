@@ -14,11 +14,12 @@ use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{CODEC_TYPE_NULL, Decoder, DecoderOptions};
 use symphonia::core::errors::Error;
 use symphonia::core::formats::{FormatOptions, FormatReader, Packet};
-use symphonia::core::io::{MediaSourceStream, ReadOnlySource};
+use symphonia::core::io::{MediaSource, MediaSourceStream, ReadOnlySource};
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
 use crate::PcmFormat;
+use crate::adts::AdtsReader;
 
 /// Give up when this much input goes by without producing any audio. A live stream
 /// never ends, so without this an unrecognised or undecodable stream would keep
@@ -42,6 +43,8 @@ pub struct NativeDecoder {
     decoder: Box<dyn Decoder>,
     track_id: u32,
     bytes_since_audio: Arc<AtomicU64>,
+    /// Some audio has come out.
+    works: bool,
     /// symphonia's short codec name, e.g. `"mp3"` or `"aac"`.
     pub codec: &'static str,
 }
@@ -51,11 +54,12 @@ impl NativeDecoder {
     /// `termamp_core::media::codec_hint`. It saves symphonia from guessing.
     pub fn new(reader: Box<dyn Read + Send>, hint: Option<&str>) -> Result<Self> {
         let bytes_since_audio = Arc::new(AtomicU64::new(0));
-        let source = ReadOnlySource::new(SyncReader {
-            inner: Mutex::new(reader),
-            bytes_since_audio: Arc::clone(&bytes_since_audio),
-        });
-        let stream = MediaSourceStream::new(Box::new(source), Default::default());
+        let reader = SyncReader { inner: Mutex::new(reader), bytes_since_audio: Arc::clone(&bytes_since_audio) };
+        let source: Box<dyn MediaSource> = match hint {
+            Some("aac") | None => Box::new(ReadOnlySource::new(AdtsReader::new(reader))),
+            _ => Box::new(ReadOnlySource::new(reader)),
+        };
+        let stream = MediaSourceStream::new(source, Default::default());
         let mut format_hint = Hint::new();
         if let Some(extension) = hint {
             format_hint.with_extension(extension);
@@ -73,7 +77,7 @@ impl NativeDecoder {
             })?;
         let format = probed.format;
         let (track_id, decoder, codec) = open_track(format.as_ref())?;
-        Ok(Self { format, decoder, track_id, bytes_since_audio, codec })
+        Ok(Self { format, decoder, track_id, bytes_since_audio, works: false, codec })
     }
 
     /// Decodes the next chunk of audio: interleaved samples (left, right, left, right…
@@ -86,8 +90,10 @@ impl NativeDecoder {
             }
             let decoded = match self.decoder.decode(&packet) {
                 Ok(decoded) => decoded,
+                // Nothing has come out yet: it's the format.
+                Err(Error::Unsupported(what)) if !self.works => return Err(anyhow!(Unsupported(what.into()))),
                 // One damaged packet: skip it, the next one is likely fine.
-                Err(Error::DecodeError(_)) => continue,
+                Err(Error::DecodeError(_) | Error::Unsupported(_)) => continue,
                 Err(error) => return Err(anyhow!(error).context("could not decode the stream")),
             };
             if decoded.frames() == 0 {
@@ -97,6 +103,7 @@ impl NativeDecoder {
             let mut samples = SampleBuffer::<f32>::new(decoded.capacity() as u64, spec);
             samples.copy_interleaved_ref(decoded);
             self.bytes_since_audio.store(0, Ordering::Relaxed);
+            self.works = true;
             let format = PcmFormat { sample_rate: spec.rate, channels: spec.channels.count() as u16 };
             return Ok(Some((format, samples.samples().to_vec())));
         }

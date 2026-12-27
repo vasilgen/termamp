@@ -1104,6 +1104,12 @@ fn the_globe_turns_to_the_station() {
     let night = ["Tokyo, JP", "21:00", "⢠⣾⠁    11°", "⠈⠻⠷⠖   clear"];
     assert_eq!(caption(&text), night);
     assert_eq!(state.hits.map, map, "the globe stays where it was");
+    // A town's short name; one that's still too long makes way for the country.
+    for (town, name) in [("City of Tokyo", "Tokyo, JP"), ("Higashimurayama-shi Honcho", "Japan")] {
+        state.places.on_town(tokyo, Ok(Some(town.into())), now);
+        assert_eq!(caption(&screen(&mut state, 132, 44))[0], name);
+    }
+    state.places.on_town(tokyo, Ok(Some("Tokyo".into())), now);
     state.now_unix -= 9 * 3600; // noon in Tokyo
     assert_eq!(caption(&screen(&mut state, 132, 44)), ["Tokyo, JP", "12:00", "⠐⣠⣭⣄⠂  11°", "⠠⠙⣛⠋⠄  clear"]);
     state.now_unix += 9 * 3600;

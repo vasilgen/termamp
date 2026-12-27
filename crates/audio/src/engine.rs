@@ -391,7 +391,13 @@ impl Worker {
         let mut chunk = Vec::new();
         let mut chunk_format = None;
         let mut checked_quality = false;
-        while let Some((format, samples)) = decoder.next_chunk()? {
+        loop {
+            let (format, samples) = match decoder.next_chunk() {
+                Ok(Some(chunk)) => chunk,
+                Ok(None) => break,
+                Err(error) if error.is::<Unsupported>() => return Ok(Native::TryFfmpeg(label)),
+                Err(error) => return Err(error),
+            };
             let codec = decoder.codec;
             if !checked_quality {
                 checked_quality = true;
