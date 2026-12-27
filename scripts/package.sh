@@ -1,33 +1,44 @@
 #!/bin/sh
-# Builds termamp and packs it for Mac users without Rust: on an Apple Silicon Mac,
-# dist/termamp-macos-arm64.tar.gz, and its SHA-256 beside it. Upload both to the GitHub
-# release.
+# Builds the terminal app and packs it for people without Rust:
 #
-# The archive holds a folder, termamp, with the program and the licence.
+#     scripts/package.sh                          for this computer
+#     scripts/package.sh x86_64-apple-darwin      for another system
+#
+# It makes dist/termamp-<system>.tar.gz (a .zip for Windows) and its SHA-256 beside it. The
+# archive holds a folder, termamp, with the program and the licence. The install scripts
+# (web/install.sh, web/install.ps1), Homebrew and Scoop download these by name.
 set -eu
 cd "$(dirname "$0")/.."
 
-if [ "$(uname -s)" != Darwin ]; then
-    echo "This packs the macOS version: run it on a Mac." >&2
-    exit 1
-fi
-name="termamp-macos-$(uname -m)"
+target=${1:-$(rustc -vV | sed -n 's/^host: //p')}
+name="termamp-$target"
+export MACOSX_DEPLOYMENT_TARGET=11.0 # the oldest macOS it runs on
 
-cargo build --profile dist --locked -p termamp
+cargo build --profile dist --locked -p termamp --target "$target"
 
 # Put the files together in a scratch folder, then pack that.
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-mkdir "$stage/termamp"
-cp target/dist/termamp "$stage/termamp/"
-if [ -f LICENSE ]; then
-    cp LICENSE "$stage/termamp/"
-fi
+mkdir -p dist "$stage/termamp"
+cp LICENSE "$stage/termamp/"
+case $target in
+*windows*)
+    cp "target/$target/dist/termamp.exe" "$stage/termamp/"
+    archive=$name.zip
+    rm -f "dist/$archive"
+    dist=$(pwd)/dist
+    (cd "$stage" && 7z a -bso0 "$dist/$archive" termamp)
+    ;;
+*)
+    cp "target/$target/dist/termamp" "$stage/termamp/"
+    archive=$name.tar.gz
+    # Without macOS's hidden file attributes: they mean nothing on other people's Macs.
+    case $target in *apple*) plain="--no-xattrs --no-mac-metadata" ;; *) plain= ;; esac
+    # shellcheck disable=SC2086 # two options, or none
+    tar $plain -czf "dist/$archive" -C "$stage" termamp
+    ;;
+esac
 
-mkdir -p dist
-# Without macOS's hidden file attributes: they mean nothing on other people's Macs.
-tar --no-xattrs --no-mac-metadata -czf "dist/$name.tar.gz" -C "$stage" termamp
-(cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
-
-echo "$(target/dist/termamp --version): dist/$name.tar.gz"
-cat "dist/$name.tar.gz.sha256"
+cd dist
+if command -v sha256sum >/dev/null; then sha256sum "$archive"; else shasum -a 256 "$archive"; fi >"$archive.sha256"
+cat "$archive.sha256"

@@ -274,3 +274,19 @@ for (const link of $$(".get a[data-system]")) {
     $(".after").replaceChildren(text, how, ".");
   });
 }
+
+// The commands for a terminal: a button that copies each.
+for (const code of $$(".commands code")) {
+  const button = Object.assign(document.createElement("button"), { textContent: "Copy" });
+  button.setAttribute("aria-label", `Copy ${code.textContent}`);
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = "Copied";
+      setTimeout(() => (button.textContent = "Copy"), 1500);
+    } catch {
+      getSelection().selectAllChildren(code); // the browser won't: it's ready for Cmd or Ctrl + C
+    }
+  });
+  code.after(button);
+}

@@ -238,6 +238,7 @@ Some limits come with the browser:
 The whole website is the `web/` folder:
 
 - `index.html`: the home page, termamp.com: what the app is, videos of it, and the downloads.
+- `install.sh` and `install.ps1`: the scripts that install the terminal app (see [Installers](#installers)).
 - `home.js`: what moves and plays on the home page. It draws the app's globe (the same sums as `sphere.rs`, in JavaScript) and turns it to one of six stations, which play right there in the browser. It changes the page's theme, plays the videos while they're on the screen, and puts the visitor's own system first in the downloads. The page reads fine without it.
 - `session/index.html`: the phone player, termamp.com/session. HTML with its script inside.
 - `style.css`: the look of both pages: first what they share (termamp's six themes in the app's order, Classic, the default, first), then the home page's part, then the player's. A test in `theme.rs` checks that the themes' colours match the theme files.
@@ -273,6 +274,7 @@ cargo deny check                     # the crates we use: security notices and l
 cargo machete                        # crates we list but don't use
 scripts/app.sh                       # make termamp.app, the desktop app for a Mac
 scripts/app.sh dmg                   # make the disk image people download (see Installers)
+scripts/package.sh                   # pack the terminal app as people download it
 scripts/loc.sh                       # lines of code in each crate
 scripts/videos.sh                    # record the videos of the site and the README (mute the computer first)
 ```
@@ -296,7 +298,18 @@ People who never use a terminal get the desktop app as a file to download and op
 
 Neither is signed with a paid certificate, so macOS and Windows each warn about it once.
 
-GitHub makes both (`.github/workflows/release.yml`) when a *version tag* is pushed: a name for a commit, such as `v0.1.1`, the same as the version in `Cargo.toml`. It installs each one on a new machine, opens the app and checks that it stays open. Then it puts them in a draft of a release, which nobody sees until you publish it. To make the installers without a release: Actions > Release > Run workflow, on GitHub.
+People who like the terminal get the `termamp` command with one line. `scripts/package.sh` builds and packs the program for one system, with its *SHA-256* beside it: a number worked out from the file, which shows whether a download arrived whole. Then there are four ways to it:
+
+- **`web/install.sh`,** for Linux and Macs, downloads the newest one, checks it and puts it in `~/.local/bin`.
+- **`web/install.ps1`** does the same in PowerShell on Windows, and adds its folder to the PATH, the list of folders where a terminal looks for programs.
+- **Homebrew** reads a *formula*, a small file that says where the program is. Ours is in another repository, `vasilgen/homebrew-tap`.
+- **Scoop,** for Windows, reads a file like it, `termamp.json`, from the newest release.
+
+`scripts/formula.sh` writes the last two files, with the version and the SHA-256s in them.
+
+GitHub makes all of them (`.github/workflows/release.yml`) when a *version tag* is pushed: a name for a commit, such as `v0.1.1`, the same as the version in `Cargo.toml`. It installs each one on a new machine, in every way above, and checks that the app starts. Then it puts them in a draft of a release, which nobody sees until you publish it. To make them without a release: Actions > Release > Run workflow, on GitHub.
+
+After you publish a release, run `scripts/tap.sh`: it takes the new formula to the Homebrew tap. The other ways find the new release by themselves.
 
 ## Where to start
 

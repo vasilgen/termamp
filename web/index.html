@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; media-src 'self' https:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#101018">
-<title>termamp: a radio with 70,000 stations</title>
-<meta name="description" content="A free internet radio app for Mac and Windows, drawn in text and pixels. Browse by genre and country, keep the stations you like, and watch the globe turn to where the music comes from.">
+<title>termamp: radio from everywhere</title>
+<meta name="description" content="A free internet radio app for Mac, Windows and Linux, drawn in text and pixels. Browse by genre and country, keep the stations you like, and watch the globe turn to where the music comes from.">
 <link rel="canonical" href="https://termamp.com/">
-<meta property="og:title" content="termamp: a radio with 70,000 stations">
-<meta property="og:description" content="A free internet radio app for Mac and Windows, drawn in text and pixels.">
+<meta property="og:title" content="termamp: radio from everywhere">
+<meta property="og:description" content="A free internet radio app for Mac, Windows and Linux, drawn in text and pixels.">
 <meta property="og:url" content="https://termamp.com/">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://termamp.com/media/share.png">
@@ -32,9 +32,9 @@
 
 <main>
   <section class="intro hero">
-    <h1>A radio with 70,000&nbsp;stations</h1>
+    <h1>Radio from everywhere</h1>
     <div>
-      <p>termamp is a free radio app for Mac and Windows, drawn in text and pixels. Browse by genre and country, and keep what you like. The globe turns to wherever the music is coming from. If it reminds you of Winamp, that's on purpose.</p>
+      <p>termamp is a free radio app for Mac, Windows and Linux, drawn in text and pixels. Browse by genre and country, and keep what you like. The globe turns to wherever the music is coming from. If it reminds you of Winamp, that's on purpose.</p>
       <!-- home.js moves the visitor's own system to the front. -->
       <p class="get">
         <a data-system="mac" href="https://github.com/vasilgen/termamp/releases/latest/download/termamp-macos.dmg"><span>Download for</span> Mac</a>
@@ -73,7 +73,7 @@
 
   <section aria-labelledby="browse-title">
     <div class="intro">
-      <h2 id="browse-title">48 genres, 236 countries</h2>
+      <h2 id="browse-title">By genre, by country</h2>
       <p>This is Alternative, then Australia, then a station in Melbourne. It works the other way round too, country first. If you know the name, search for it. Typos are fine.</p>
     </div>
     <figure class="app">
@@ -145,8 +145,14 @@
       <section aria-labelledby="terminal">
         <h3 id="terminal">In a terminal</h3>
         <div class="wide">
-          <p>termamp started out as a terminal app, and it still is one, on Linux too. With <a href="https://rustup.rs">Rust</a> 1.88 or newer:</p>
-          <pre tabindex="0" role="group" aria-label="The command to install termamp"><code>cargo install --git https://github.com/vasilgen/termamp termamp</code></pre>
+          <p>termamp started out as a terminal app, and it still is one. On Linux, this is the one to get. One line installs it:</p>
+          <dl class="commands">
+            <div><dt>Mac, with Homebrew</dt><dd><code>brew install vasilgen/tap/termamp</code></dd></div>
+            <div><dt>Linux, or a Mac without Homebrew</dt><dd><code>curl -fsSL https://termamp.com/install.sh | sh</code></dd></div>
+            <div><dt>Windows, in PowerShell</dt><dd><code>irm https://termamp.com/install.ps1 | iex</code></dd></div>
+            <div><dt>Windows, with Scoop</dt><dd><code>scoop install https://github.com/vasilgen/termamp/releases/latest/download/termamp.json</code></dd></div>
+            <div><dt>Any of them, with <a href="https://rustup.rs">Rust</a> 1.88 or newer</dt><dd><code>cargo install --git https://github.com/vasilgen/termamp termamp</code></dd></div>
+          </dl>
           <p>Then run <span class="key">termamp</span>. In kitty, Ghostty, WezTerm, iTerm2 and Windows Terminal it looks like the pictures here. In others, the globe is drawn in dots.</p>
         </div>
       </section>

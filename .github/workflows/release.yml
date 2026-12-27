@@ -1,9 +1,12 @@
-# Makes the desktop app's installers, on a Mac and on Windows, and tries them there: each
-# is installed, and the app has to open and stay open.
+# Makes everything people download, and tries it on new machines. The desktop app's
+# installers, for a Mac and for Windows: each is installed, and the app has to open and stay
+# open. The terminal app, for a Mac, Linux and Windows: each way to install it that the site
+# names has to end with a termamp that starts.
 #
 # On a version tag (v0.1.1), they go into a new release on GitHub, as a draft: nobody
-# sees it until it's published by hand. Started by hand (Actions > Release > Run
-# workflow), there's no release: the installers are at the bottom of the run's page.
+# sees it until it's published by hand. After that, scripts/tap.sh tells Homebrew. Started
+# by hand (Actions > Release > Run workflow), there's no release: the files are at the
+# bottom of the run's page.
 name: Release
 
 on:
@@ -76,9 +79,132 @@ jobs:
           path: dist/termamp-windows-setup.exe
           if-no-files-found: error
 
+  terminal:
+    name: The terminal app (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          # In an older Ubuntu: a program built there runs on that one and on newer systems.
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-latest, container: "ubuntu:22.04" }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-24.04-arm, container: "ubuntu:22.04" }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    steps:
+      - name: Install what the build needs
+        if: matrix.container
+        run: apt-get update && apt-get install -y build-essential ca-certificates curl git libasound2-dev pkg-config
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - run: scripts/package.sh ${{ matrix.target }}
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: termamp-${{ matrix.target }}
+          path: dist/termamp-*
+          if-no-files-found: error
+
+  formula:
+    name: The files for Homebrew and Scoop
+    needs: terminal
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - run: scripts/formula.sh "$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: termamp-formula
+          path: |
+            dist/termamp.rb
+            dist/termamp.json
+          if-no-files-found: error
+
+  # There's no release yet, so these get the files from this machine: `here` serves them.
+  try-terminal:
+    name: Try the terminal app (${{ matrix.os }})
+    needs: formula
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    env:
+      here: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: termamp-*
+          merge-multiple: true
+      - name: Install the sound library
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: Serve the files
+        run: |
+          python3 -m http.server 8000 -d dist &
+          sleep 2
+      - name: The install script
+        run: |
+          TERMAMP_FROM=$here sh web/install.sh
+          ~/.local/bin/termamp --version
+      - name: Homebrew
+        if: runner.os == 'macOS'
+        run: |
+          brew tap-new --no-git local/try
+          sed "s#https://github.com/.*/v[^/]*#$here#" dist/termamp.rb > "$(brew --repository local/try)/Formula/termamp.rb"
+          brew install local/try/termamp
+          brew test local/try/termamp
+
+  try-terminal-windows:
+    name: Try the terminal app (Windows)
+    needs: formula
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: termamp-*
+          merge-multiple: true
+      - name: Serve the files
+        shell: powershell
+        run: |
+          Start-Process python '-m http.server 8000 -d dist'
+          Start-Sleep 3
+      - name: The install script, in the PowerShell that Windows has
+        shell: powershell
+        run: |
+          $env:TERMAMP_FROM = 'http://127.0.0.1:8000'
+          Get-Content -Raw web\install.ps1 | Invoke-Expression
+          termamp --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Scoop
+        shell: powershell
+        run: |
+          Invoke-RestMethod get.scoop.sh -OutFile scoop.ps1
+          .\scoop.ps1 -RunAsAdmin
+          $env:Path = "$env:USERPROFILE\scoop\shims;$env:Path"
+          (Get-Content -Raw dist\termamp.json) -replace 'https://github.com/.*/v[^/]*', 'http://127.0.0.1:8000' | Set-Content (New-Item -Force dist\try\termamp.json)
+          scoop install http://127.0.0.1:8000/try/termamp.json
+          & "$env:USERPROFILE\scoop\shims\termamp.exe" --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
   release:
     name: A draft of the release
-    needs: [mac, try-mac, windows]
+    needs: [mac, try-mac, windows, try-terminal, try-terminal-windows]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:

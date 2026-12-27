@@ -126,12 +126,18 @@ Nothing paid: no Apple Developer Program, no bought Windows certificate.
 - [ ] **The desktop app's installers,** built on a version tag. Made; to tick when they have run once on GitHub. As built (`.github/workflows/release.yml`): GitHub makes both, installs each on a new machine, checks that the app opens and stays open, and puts them in a draft of the release. Their names have no version, so the site's buttons can always point to the newest. No packaging tool: `cargo-packager` would add one and replace only `scripts/app.sh`, and `dist` is for command-line programs.
   - **macOS:** `termamp.app` in a `.dmg`, to drag into Applications (`scripts/app.sh dmg`, 7.8 MB): one file for Apple Silicon and Intel, so nobody has to know which they have. Signed ad hoc (free, and Apple Silicon needs a signature), not notarized (that takes the paid programme). Downloaded in a browser, macOS blocks it the first time: System Settings → Privacy & Security → Open Anyway, once (from macOS 15, Control-click → Open no longer does it). The site shows how, with pictures. The install script gets around it: files `curl` downloads aren't marked as from the internet.
   - **Windows:** a setup program (`scripts/windows.iss`, with Inno Setup, which GitHub's Windows machines have) with a Start-menu entry and an uninstall in Settings, for one person, so without an administrator. For 64-bit Intel and AMD; Windows 11 on ARM runs it too. Unsigned, a browser download gets SmartScreen's "Windows protected your PC": More info → Run anyway, once. Scoop and the PowerShell script get around it.
-- [ ] **`dist`** builds the terminal app on a version tag: macOS (Apple Silicon, Intel), Linux (x86-64, ARM64; an older Ubuntu; ALSA), Windows (x86-64, ARM64). `scripts/package.sh` goes.
+- [ ] **The terminal app's downloads,** built on a version tag. Made; to tick when they have run once on GitHub. As built (`release.yml`, `scripts/package.sh`): macOS (Apple Silicon, Intel), Linux (x86-64, ARM64) and Windows (x86-64, which Windows 11 on ARM runs too), about 3 MB each. The Linux ones are built in Ubuntu 22.04, so they run on systems from 2022 or newer. Not with `dist`, the tool planned first: it writes a release workflow of its own beside ours, and two short install scripts did the rest.
 - [ ] **Licence notices** (`cargo about`) and the data credits in each download.
 - [ ] **ffmpeg for Windows** in the downloader (a pinned build, checked by its SHA-256).
-- [ ] **The commands:** `curl -fsSL https://termamp.com/install.sh | sh`, `brew install vasilgen/tap/termamp`, `irm https://termamp.com/install.ps1 | iex`, winget, Scoop, `cargo install termamp`.
+- [ ] **The commands.** Made; they work once there's a release. The workflow tries each of them on a new machine first.
+  - `brew install vasilgen/tap/termamp`: a formula in the tap that has InstantFocus. The release writes it (`scripts/formula.sh`), and `scripts/tap.sh` takes it to the tap after you publish. By its full name, Homebrew installs it without asking to trust the tap.
+  - `curl -fsSL https://termamp.com/install.sh | sh`, for Linux and Macs: one file in `~/.local/bin`. It changes no settings: if the terminal doesn't look there, it shows the line to run.
+  - `irm https://termamp.com/install.ps1 | iex`, for Windows: one file in a folder of its own, added to the PATH.
+  - `scoop install https://github.com/vasilgen/termamp/releases/latest/download/termamp.json`: no bucket needed, and `scoop update termamp` reads the same link again.
+  - Both scripts check the SHA-256, and install nothing when it's wrong.
+- [ ] **winget and `cargo install termamp`,** after the first release: winget takes a request to Microsoft's list, cargo an account at crates.io.
 - [ ] **A trial release** (`v0.1.1`) on a clean Mac, a Windows virtual machine and Linux.
-- [ ] **The README, the site and DOCS.md** with the commands, and the site's download buttons for the desktop app.
+- [x] **The README, the site and DOCS.md** with the commands, and the site's download buttons for the desktop app.
 
 ### 8. The launch
 

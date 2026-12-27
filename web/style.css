@@ -263,8 +263,13 @@ footer strong { color: var(--text); }
 .ways > section:last-child { padding-bottom: 0; }
 .home .ways h3 { margin: 0; }
 .ways > section > * { min-width: 0; }
-.home pre { margin: 0 0 16px; padding: 16px; background: var(--box); overflow-x: auto; font: inherit; }
-.home code { font: inherit; user-select: all; }
+/* The commands: a click selects one whole, and home.js adds a button that copies it. */
+.commands { margin: 0 0 24px; }
+.commands dt { margin-top: 20px; font-size: 14px; color: var(--weak); }
+.commands dd { display: flex; margin: 6px 0 0; background: var(--box); }
+.commands code { flex: 1; min-width: 0; padding: 14px 16px; overflow-x: auto; white-space: nowrap; font: inherit; font-size: 15px; user-select: all; }
+.commands button { min-width: 96px; padding: 0 16px; color: var(--accent); }
+.commands button:active { background: var(--press); }
 
 .home > footer { margin-top: var(--apart); padding-bottom: calc(40px + env(safe-area-inset-bottom)); border: 0; }
 .home footer p { max-width: 78ch; margin-bottom: 8px; }
@@ -308,6 +313,7 @@ footer strong { color: var(--text); }
   .listen button:not([aria-pressed="true"]):hover { background: var(--hover); }
   .listen button:hover::before { color: var(--accent); }
   .choose button:not([aria-pressed="true"]):hover { background: var(--selection); }
+  .commands button:hover { background: var(--hover); }
 }
 @media (prefers-reduced-motion: no-preference) {
   html:has(.home) { scroll-behavior: smooth; }
