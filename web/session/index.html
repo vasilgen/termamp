@@ -46,6 +46,10 @@
   </div>
 
   <div id="message" role="status"></div>
+  <template id="no-stations">
+    <p>No stations in this link.</p>
+    <p>In <span class="brand"><span class="term">term</span>amp</span>, press c and tick up to five stations of your playlist, then scan the code with your phone's camera.</p>
+  </template>
 
   <footer>Stations from <a href="https://www.radio-browser.info" target="_blank" rel="noopener">radio-browser.info</a></footer>
 </main>
@@ -348,7 +352,7 @@ async function start() {
   const { theme, ids } = parse(location.hash);
   wear(theme);
   if (!ids.length) {
-    message("No stations in this link.", "In termamp, press c and tick up to five stations of your playlist, then scan the code with your phone's camera.");
+    $("message").replaceChildren($("no-stations").content.cloneNode(true));
     return;
   }
   message("Looking up the stations…");

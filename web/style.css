@@ -123,10 +123,14 @@ button {
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
+/* termamp's name, wherever the text says it: "term" in the accent, "amp" in the text's
+   colour. Not where it's a command to type. */
+.brand { color: var(--text); font-weight: 700; }
+.term { color: var(--accent); }
+
 /* The top line, like termamp's header: ◉ termamp on the left. */
 .top { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--weak); }
-.brand { padding: 10px 0; color: var(--text); font-weight: 700; text-decoration: none; }
-.term { color: var(--accent); }
+.top .brand { padding: 10px 0; text-decoration: none; }
 .top .end { margin-left: auto; }
 
 /* A box, like termamp's: a rounded border, its title in the top edge. */
@@ -476,7 +480,7 @@ main.player {
 }
 @media (hover: hover) {
   .player a:hover { text-decoration: none; }
-  .player .brand:hover { text-decoration: underline; }
+  .player .top .brand:hover { text-decoration: underline; }
   #toggle:hover:not(:active) { filter: brightness(1.1); }
   #list button:not([aria-current="true"]):hover:not(:active) { background: var(--hover); }
 }
