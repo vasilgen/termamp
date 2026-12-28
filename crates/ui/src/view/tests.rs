@@ -1725,7 +1725,7 @@ fn the_mouse_does_everything_the_keys_do() {
         let again = click(&mut state, find(&text, "r try again"), later);
         assert_eq!(again, vec![Command::Run(Job::GetFfmpeg)]);
     } else {
-        // No ffmpeg to download for this computer (Windows): where to get it instead.
+        // No ffmpeg to download for this computer: where to get it instead.
         assert!(text.contains("Install it from"), "{text}");
     }
     click(&mut state, find(&text, "esc close"), later);

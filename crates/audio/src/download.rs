@@ -1,14 +1,17 @@
 //! Gets ffmpeg for people who don't have it, so that every station plays without
 //! anyone having to install anything.
 //!
-//! The builds come from Martin Riedl's build server (ffmpeg.martin-riedl.de): a zip with
-//! one program in it, for Macs and Linux. The Mac builds are signed with his Apple
-//! Developer ID. The app downloads a fixed version and checks it against the SHA-256
-//! written below, so a file that was changed on the server is refused. Moving to a newer
-//! ffmpeg means changing the addresses and the checksums here.
+//! For Macs and Linux the builds come from Martin Riedl's build server
+//! (ffmpeg.martin-riedl.de): a zip with one program in it. The Mac builds are signed with
+//! his Apple Developer ID. He has none for Windows: that one comes from the Shaka Player
+//! project, which builds it on GitHub for everyone to see
+//! (github.com/shaka-project/static-ffmpeg-binaries). It's the program itself, not a zip.
+//! The builds most people use on Windows are two to four times as big.
 //!
-//! There's no Windows build here yet: on Windows, and anywhere else without a build,
-//! [`ffmpeg`] says so and people install ffmpeg themselves.
+//! The app downloads a fixed version and checks it against the SHA-256 written below, so a
+//! file that was changed on the server is refused. Moving to a newer ffmpeg means changing
+//! the addresses and the checksums here. On a computer without a build, [`ffmpeg`] says so
+//! and people install ffmpeg themselves.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -18,13 +21,16 @@ use anyhow::{Context, Result, bail};
 use sha2::{Digest, Sha256};
 use termamp_core::stream;
 
-/// One download: where it is, and the SHA-256 of the zip, as the build server publishes it.
+use crate::ffmpeg::NAME;
+
+/// One download: where it is, a zip or the program itself, and its SHA-256, as the build
+/// server publishes it.
 struct Build {
     url: &'static str,
     sha256: &'static str,
 }
 
-/// ffmpeg 9.1 for this computer, if there's a build for it.
+/// ffmpeg 9.1 (8.1.2 on Windows) for this computer, if there's a build for it.
 const BUILD: Option<Build> = if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
     Some(Build {
         url: "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffmpeg.zip",
@@ -45,12 +51,14 @@ const BUILD: Option<Build> = if cfg!(all(target_os = "macos", target_arch = "aar
         url: "https://ffmpeg.martin-riedl.de/download/linux/arm64/1795204341_9.1/ffmpeg.zip",
         sha256: "e42242dd20b01cf9fe6cff1902b6e5e72be07c2b551d95abc8f332cdb0ff7d86",
     })
+} else if cfg!(all(windows, target_arch = "x86_64")) {
+    Some(Build {
+        url: "https://github.com/shaka-project/static-ffmpeg-binaries/releases/download/n8.1.2-2/ffmpeg-win-x64.exe",
+        sha256: "e86f2793c73ae6ab4256428a7b5a75a3d323fcd743a7272a948e77f916a87da0",
+    })
 } else {
     None
 };
-
-/// The program's name, in the zip and in the folder it's unpacked into.
-const NAME: &str = "ffmpeg";
 
 /// Whether there's an ffmpeg to download for this computer.
 pub fn available() -> bool {
@@ -64,22 +72,24 @@ pub fn ffmpeg_in(folder: &Path) -> Option<PathBuf> {
 }
 
 /// Downloads ffmpeg into `folder` and returns where it is. `progress` hears how far it
-/// got, in percent. It's about 30 MB: call it on a thread of its own.
+/// got, in percent. It's about 30 MB, or 50 on Windows: call it on a thread of its own.
 pub fn ffmpeg(folder: &Path, mut progress: impl FnMut(u8)) -> Result<PathBuf> {
     let build = BUILD.context("there's no ffmpeg to download for this computer")?;
     fs::create_dir_all(folder).with_context(|| format!("could not create {}", folder.display()))?;
-    let zip = folder.join("ffmpeg.zip.part");
-    let result = download(&build, &zip, &mut progress).and_then(|()| unpack(&zip, folder));
-    let _ = fs::remove_file(&zip); // only needed until it's unpacked
+    let file = folder.join("ffmpeg.download");
+    let result = download(&build, &file, &mut progress)
+        .and_then(|()| if build.url.ends_with(".zip") { unpack(&file, folder) } else { put_in_place(&file, folder) });
+    let _ = fs::remove_file(&file); // a zip is only needed until it's unpacked
     result
 }
 
-/// Downloads the zip into the file `to`, and makes sure it's the file it should be.
+/// Downloads the build into the file `to`, and makes sure it's the file it should be.
 fn download(build: &Build, to: &Path, progress: &mut impl FnMut(u8)) -> Result<()> {
     // The streams' client: no limit on the whole download, but it gives up when the
     // server goes quiet.
     let agent = stream::stream_agent();
-    let mut response = agent.get(build.url).call().context("could not reach ffmpeg.martin-riedl.de")?;
+    let server = build.url.split('/').nth(2).unwrap_or_default();
+    let mut response = agent.get(build.url).call().with_context(|| format!("could not reach {server}"))?;
     let size = response.body().content_length();
     let mut body = response.body_mut().as_reader();
     let mut file = File::create(to).with_context(|| format!("could not write {}", to.display()))?;
@@ -111,7 +121,7 @@ fn download(build: &Build, to: &Path, progress: &mut impl FnMut(u8)) -> Result<(
     Ok(())
 }
 
-/// Takes ffmpeg out of the zip, into `folder`, and lets it run.
+/// Takes ffmpeg out of the zip, into `folder`.
 fn unpack(zip: &Path, folder: &Path) -> Result<PathBuf> {
     let file = File::open(zip).with_context(|| format!("could not read {}", zip.display()))?;
     let mut archive = zip::ZipArchive::new(file).context("the download isn't a zip")?;
@@ -121,9 +131,14 @@ fn unpack(zip: &Path, folder: &Path) -> Result<PathBuf> {
     let mut out = File::create(&part).with_context(|| format!("could not write {}", part.display()))?;
     io::copy(&mut program, &mut out).context("could not unpack ffmpeg")?;
     drop(out);
-    make_runnable(&part)?;
+    put_in_place(&part, folder)
+}
+
+/// Gives the program, whole now, its name in `folder`, and lets it run.
+fn put_in_place(program: &Path, folder: &Path) -> Result<PathBuf> {
+    make_runnable(program)?;
     let path = folder.join(NAME);
-    fs::rename(&part, &path).with_context(|| format!("could not write {}", path.display()))?;
+    fs::rename(program, &path).with_context(|| format!("could not write {}", path.display()))?;
     Ok(path)
 }
 
@@ -156,7 +171,7 @@ mod tests {
     #[test]
     fn unpacks_ffmpeg_and_lets_it_run() {
         let folder = scratch("unpack");
-        let zip = folder.join("ffmpeg.zip.part");
+        let zip = folder.join("ffmpeg.download");
         let mut writer = zip::ZipWriter::new(File::create(&zip).unwrap());
         writer.start_file(NAME, SimpleFileOptions::default()).unwrap();
         writer.write_all(b"not really ffmpeg").unwrap();
@@ -174,10 +189,23 @@ mod tests {
         fs::remove_dir_all(&folder).unwrap();
     }
 
+    /// On Windows the download is the program itself.
+    #[test]
+    fn puts_a_program_in_its_place() {
+        let folder = scratch("program");
+        let download = folder.join("ffmpeg.download");
+        fs::write(&download, b"not really ffmpeg").unwrap();
+        let path = put_in_place(&download, &folder).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"not really ffmpeg");
+        assert_eq!(ffmpeg_in(&folder), Some(path));
+        assert!(!download.exists());
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
     #[test]
     fn refuses_a_zip_without_ffmpeg() {
         let folder = scratch("no-ffmpeg");
-        let zip = folder.join("ffmpeg.zip.part");
+        let zip = folder.join("ffmpeg.download");
         let mut writer = zip::ZipWriter::new(File::create(&zip).unwrap());
         writer.start_file("something-else", SimpleFileOptions::default()).unwrap();
         writer.finish().unwrap();
@@ -187,16 +215,14 @@ mod tests {
     }
 
     #[test]
-    fn has_builds_for_macs_and_linux() {
-        if cfg!(any(target_os = "macos", target_os = "linux"))
-            && cfg!(any(target_arch = "aarch64", target_arch = "x86_64"))
-        {
+    fn has_a_build_for_each_system() {
+        if cfg!(any(target_arch = "x86_64", all(unix, target_arch = "aarch64"))) {
             let build = BUILD.unwrap();
             assert!(build.url.starts_with("https://") && build.sha256.len() == 64);
         }
     }
 
-    /// Downloads the real thing (about 30 MB) and checks it. It doesn't run it.
+    /// Downloads the real thing (30 to 50 MB) and checks it. It doesn't run it.
     #[test]
     #[ignore = "downloads ffmpeg"]
     fn downloads_ffmpeg() {
@@ -218,7 +244,7 @@ mod tests {
             url: BUILD.unwrap().url,
             sha256: "0000000000000000000000000000000000000000000000000000000000000000",
         };
-        let error = download(&build, &folder.join("ffmpeg.zip.part"), &mut |_| {}).unwrap_err();
+        let error = download(&build, &folder.join("ffmpeg.download"), &mut |_| {}).unwrap_err();
         assert!(error.to_string().contains("wasn't the file it should be"), "{error}");
         fs::remove_dir_all(&folder).unwrap();
     }

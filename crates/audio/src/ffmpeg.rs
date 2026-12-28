@@ -24,15 +24,17 @@ pub const OUTPUT: PcmFormat = PcmFormat { sample_rate: 48_000, channels: 2 };
 /// About 0.1 s of output per chunk.
 const CHUNK_BYTES: usize = (OUTPUT.sample_rate as usize / 10) * OUTPUT.channels as usize * 4;
 
+/// The program's file.
+pub const NAME: &str = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
+
 /// Finds `ffmpeg` on the PATH, or in Homebrew's folders (a terminal started from
 /// a GUI launcher may not have them on its PATH).
 pub fn find() -> Option<PathBuf> {
-    let name = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
     let mut dirs: Vec<PathBuf> = env::var_os("PATH").map(|p| env::split_paths(&p).collect()).unwrap_or_default();
     if cfg!(target_os = "macos") {
         dirs.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
     }
-    dirs.into_iter().map(|dir| dir.join(name)).find(|path| path.is_file())
+    dirs.into_iter().map(|dir| dir.join(NAME)).find(|path| path.is_file())
 }
 
 /// This computer's trusted certificate authorities, in one file: where macOS keeps

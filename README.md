@@ -54,7 +54,7 @@ To update, use `brew upgrade termamp` or `scoop update termamp`, or run the same
 - **Your stations on your phone.** `c` shows a QR code, and up to five stations play in the phone's browser.
 - **The mouse for everything.** Whatever you can click lights up under the pointer.
 - **A friendly start.** Tick the music you like, and get up to ten stations to begin with: good ones chosen by hand, a different mix for everyone, and local radio if you want it.
-- **Nearly every format.** MP3 and AAC by itself, the rest with ffmpeg. If you don't have ffmpeg, termamp downloads it when a station needs it (not on Windows yet).
+- **Nearly every format.** MP3 and AAC by itself, the rest with ffmpeg. If you don't have ffmpeg, termamp downloads it when a station needs it (on Windows from version 0.1.2).
 
 ![Browsing: Alternative, then Australia, then a station in Melbourne](web/media/browse.gif)
 
@@ -170,7 +170,6 @@ Two rules keep the code small: `core`, `audio` and `app` never import anything a
 
 - Only about a third of stations have coordinates. The others are placed in their region or country, so the town and local time can be off.
 - HLS stations show no song title.
-- On Windows, termamp can't download ffmpeg yet: stations that need it (AAC+, HLS, Ogg) play once you install it, with `winget install ffmpeg` or `scoop install ffmpeg`.
 - To select text with the mouse, hold Option (macOS) or Shift (most Linux terminals), or start with `--no-mouse`.
 - Keep one termamp open at a time, the desktop app or the terminal app: two would save their playlists over each other's.
 - The desktop app is used on macOS only so far. In its window, typing Chinese, Japanese or Korean in the search doesn't work yet.

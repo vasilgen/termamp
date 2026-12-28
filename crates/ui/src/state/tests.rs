@@ -399,7 +399,7 @@ fn gets_ffmpeg_and_plays_once_it_is_there() {
     let needs = state.on_engine(Event::NeedsFfmpeg { format: "HLS".into() });
     assert!(state.popup.is_some());
     if !termamp_audio::download::available() {
-        // No ffmpeg to download for this computer (Windows): the popup says where to get it.
+        // No ffmpeg to download for this computer: the popup says where to get it.
         assert!(needs.is_empty());
         assert_eq!(state.player.ffmpeg, Ffmpeg::Missing("offline".into()));
         return;

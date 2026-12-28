@@ -73,7 +73,7 @@ The first three know nothing about the screen: they never use ratatui. That keep
 - `native.rs`: decoding with symphonia.
 - `adts.rs`: makes AAC streams readable for symphonia. It starts at the first whole piece of sound (we join a live stream anywhere), and renames the older kind of AAC, MPEG-2, which symphonia doesn't look for although it can play it.
 - `ffmpeg.rs`: decoding with an `ffmpeg` process, for the formats symphonia can't handle.
-- `download.rs`: downloads ffmpeg for people who don't have it, and checks the file before using it.
+- `download.rs`: downloads ffmpeg for people who don't have it, and checks the file before using it. Macs and Linux get it as a zip, Windows as the program itself, from another place: the file says where from, and why.
 - `output.rs`: the speakers.
 - `spectrum.rs`: a copy of the sound as it reaches the speakers, and the math (an FFT) that turns it into equalizer bars.
 
