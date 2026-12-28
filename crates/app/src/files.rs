@@ -174,10 +174,16 @@ pub fn save_home(path: &Path, query: &str, place: &Place) -> Result<()> {
 /// up once (OpenStreetMap asks for that). `None`: there's no town there.
 pub type Towns = std::collections::HashMap<(i32, i32), Option<String>>;
 
-/// Reads the towns found so far. Anything wrong with the file: start over.
+/// The towns of the stations a new user is offered, made by `scripts/towns.py`: the app
+/// comes with them, as OpenStreetMap's one lookup a second is for all its users together.
+const TOWNS: &str = include_str!("../assets/towns.json");
+
+/// Reads the towns found so far, and adds the ones that come with the app. Anything wrong
+/// with the file: only those.
 pub fn load_towns(path: &Path) -> Towns {
-    let saved: std::collections::BTreeMap<String, Option<String>> = load_json(path);
-    saved
+    let mut towns: std::collections::BTreeMap<String, Option<String>> = load_json(path);
+    towns.append(&mut serde_json::from_str(TOWNS).expect("towns.json is JSON"));
+    towns
         .into_iter()
         .filter_map(|(key, town)| {
             let (latitude, longitude) = key.split_once(',')?;
@@ -212,12 +218,15 @@ mod tests {
     fn keeps_towns_and_liked_songs() {
         let dir = std::env::temp_dir().join(format!("termamp-files-towns-{}", std::process::id()));
         let path = dir.join("towns.json");
-        assert!(load_towns(&path).is_empty());
-        let towns = Towns::from([((4814, 1158), Some("Munich".to_string())), ((-3300, -14000), None)]);
+        let ours = load_towns(&path);
+        assert!(!ours.is_empty(), "some come with the app");
+        assert_eq!(ours.len(), TOWNS.lines().count() - 2, "a line for each, between the brackets");
+        let mut towns = ours.clone();
+        towns.extend([((1, 2), Some("Munich".to_string())), ((-3300, -14000), None)]);
         save_towns(&path, &towns).unwrap();
         assert_eq!(load_towns(&path), towns);
         fs::write(&path, "not json").unwrap();
-        assert!(load_towns(&path).is_empty(), "a damaged file starts over");
+        assert_eq!(load_towns(&path), ours, "a damaged file starts over");
 
         let liked = dir.join("liked.json");
         assert!(load_list::<Song>(&liked).unwrap().is_empty());

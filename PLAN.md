@@ -153,7 +153,7 @@ Nothing paid: no Apple Developer Program, no bought Windows certificate.
 - [x] **The first release,** 0.1.0, on GitHub and Homebrew. For the next one: push a version tag, publish the draft GitHub makes, run `scripts/tap.sh`.
 - [x] **0.1.1:** the name "Termamp" in Applications, the Dock and the Start menu ("termamp" everywhere else).
 - [ ] **0.1.2,** around 4 January, with what the first people to try it find, and ffmpeg for Windows. With it, the how-to's "It needs ffmpeg" has to change.
-  - [ ] **Town names in the app** for the chosen first stations, before the announcements. OpenStreetMap's limit of one lookup a second is for all of termamp's users together, not for each, and it can block an app that goes over. 116 of the 396 stations have coordinates, in 95 places, so it's a small data file, made once by a script and read together with the towns already found. Other stations are still looked up, once each, as now.
+  - [x] **Town names in the app** for the chosen first stations. OpenStreetMap's limit of one lookup a second is for all of termamp's users together, not for each, and it can block an app that goes over. As built: 116 of the 396 stations have coordinates, in 95 places, and none of them asks any more (`crates/app/assets/towns.json`, made by `scripts/towns.py`). About 20 names are put right by hand: a district became its city, and a place that's only the middle of a country has none. Other stations are still looked up, once each. With `weather = false`, no town shows, as `config.toml` says.
 - [ ] **The announcements,** once the downloads work: X, LinkedIn and Hacker News (a "Show HN").
 
 ## Decisions

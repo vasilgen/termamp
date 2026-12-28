@@ -52,8 +52,9 @@ pub struct Places {
     home_query: Option<(String, bool)>,
     home_retry: Option<Instant>,
     weather: HashMap<WeatherKey, WeatherEntry>,
-    /// Towns found so far (kept on disk), the ones being looked up, the ones that
-    /// couldn't be (and when), and when the last request went out.
+    /// Towns known so far (some come with the app, the ones found are kept on disk), the
+    /// ones being looked up, the ones that couldn't be (and when), and when the last
+    /// request went out.
     pub towns: Towns,
     towns_pending: HashSet<TownKey>,
     towns_failed: HashMap<TownKey, Instant>,
@@ -173,9 +174,9 @@ impl Places {
     }
 
     /// The town at a place, if it's exactly known and the town has been found. Its short
-    /// name: `Westminster`, not `City of Westminster`.
+    /// name: `Westminster`, not `City of Westminster`. None with `weather = false`.
     pub fn town_at(&self, place: Location) -> Option<String> {
-        let place = Some(place).filter(|place| place.exact)?;
+        let place = Some(place).filter(|place| place.exact && self.enabled)?;
         let town = self.towns.get(&town_key(place.latitude, place.longitude))?.as_deref()?;
         Some(town.strip_prefix("City of ").unwrap_or(town).to_string())
     }

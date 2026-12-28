@@ -81,7 +81,7 @@ The first three know nothing about the screen: they never use ratatui. That keep
 
 - `files.rs`: where your files are (`Paths`), and reading and writing them: the playlist, Recent, liked songs, the songs played, settings, and caches.
 - `library.rs`: your `Library`: the playlist in your order, the stations played lately, liked songs and the songs you've heard. It keeps the lists right (no duplicates, limits, undo) but doesn't save them itself.
-- `places.rs`: `Places`: where you are, the weather there and where the station is, and the station's town. It decides what to fetch and when (weather stays fresh for 15 minutes; OpenStreetMap gets at most one request a second), and keeps the answers.
+- `places.rs`: `Places`: where you are, the weather there and where the station is, and the station's town. It decides what to fetch and when (weather stays fresh for 15 minutes; OpenStreetMap gets at most one request a second), and keeps the answers. The towns of the stations a new user is offered come with the app (`assets/towns.json`), so those aren't looked up.
 - `jobs.rs`: `Jobs` runs slow work on threads: searches, downloading the station list and ffmpeg, the weather, towns, opening a song on Spotify or YouTube. `Job` is the work to do; `Done` is what comes back.
 - `config.rs`: `config.toml`, the settings you write by hand (your city, units, 12- or 24-hour clock, the weather, `autoplay`).
 - `share.rs`: the links that take stations to your phone (see [The website and the phone page](#the-website-and-the-phone-page)).
@@ -321,7 +321,7 @@ After you publish a release, run `scripts/tap.sh`: it takes the new formula to t
 
 - **Change what a key does:** `keys.rs`, or a popup's file in `popups/` for its keys.
 - **Change how something looks:** the matching component, in the `view.rs` of its folder (`player/`, `lists/`, `globe/`, `search/`), or in its popup's file; where the boxes go is in `view.rs` and `view/top.rs`; the colours are in `theme.rs`.
-- **Change the stations a new user is offered:** a line for each in `crates/core/assets/first-stations.txt`: the genre, the station's id in the directory, and its name. Take one that plays without ffmpeg.
+- **Change the stations a new user is offered:** a line for each in `crates/core/assets/first-stations.txt`: the genre, the station's id in the directory, and its name. Take one that plays without ffmpeg. Then run `scripts/towns.py`, which finds the new ones' towns.
 - **Add a theme:** a TOML file. Copy one from `crates/ui/assets/themes/` (`phosphor.toml` says what each colour is for). To build it in, add it to `BUILT_IN` in `theme.rs`, in the order `t` goes through them (the light one last). Classic is the one you start with (`default_index`); a theme file without a `base` starts from Phosphor, whose file sets every colour.
 - **Change what gets saved:** `crates/app/src/files.rs`.
 - **Change how the desktop app draws text, lines or pictures:** `crates/desktop/src/canvas.rs`. What's on the screen is `crates/ui`'s, for both apps.

@@ -4,6 +4,7 @@ use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
 use termamp_app::places::{WEATHER_FOR, WEATHER_RETRY};
 use termamp_audio::Event;
 use termamp_core::genres::Genres;
+use termamp_core::index::Location;
 use termamp_core::weather::{Place, Units, Weather};
 
 use super::*;
@@ -604,6 +605,11 @@ fn fetches_weather_for_you_and_the_station() {
     let mut quiet = State::new(0.6, true, Vec::new(), Vec::new());
     quiet.apply_config(off, Some("Sofia".into()));
     assert!(!quiet.start().iter().any(|c| matches!(c, Command::Run(Job::Locate(_)))), "weather = false: no requests");
+    let munich = Location { latitude: 48.14, longitude: 11.58, exact: true };
+    for (state, town) in [(&mut state, Some("Munich".to_string())), (&mut quiet, None)] {
+        state.places.on_town((4814, 1158), Ok(Some("Munich".into())), start);
+        assert_eq!(state.places.town_at(munich), town, "weather = false: no town names either");
+    }
 }
 
 #[test]
