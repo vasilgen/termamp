@@ -54,7 +54,7 @@ To update, use `brew upgrade termamp` or `scoop update termamp`, or run the same
 - **Your stations on your phone.** `c` shows a QR code, and up to five stations play in the phone's browser.
 - **The mouse for everything.** Whatever you can click lights up under the pointer.
 - **A friendly start.** Tick the music you like, and get up to ten stations to begin with: good ones chosen by hand, a different mix for everyone, and local radio if you want it.
-- **Nearly every format.** MP3 and AAC by itself, the rest with ffmpeg. If you don't have ffmpeg, termamp downloads it when a station needs it (on Windows from version 0.1.2).
+- **Nearly every format.** MP3 and AAC by itself, the rest with ffmpeg. If you don't have ffmpeg, termamp downloads it when a station needs it.
 
 ![Browsing: Alternative, then Australia, then a station in Melbourne](web/media/browse.gif)
 
