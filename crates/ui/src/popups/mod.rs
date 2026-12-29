@@ -1,13 +1,12 @@
 //! The popups over the screen: the introduction on the first start, the help, the menu
-//! that looks a song up, the QR picker that takes stations to your phone, and ffmpeg's.
-//! One at a time; under it the rest is drawn faded (see [`Theme::faded`]). Each has its
-//! file: what opens it, its keys and what they do, and its drawing. Here is what they
-//! share: [`Popup`], the mouse while one is open, and the frame.
+//! that looks a song up, and ffmpeg's. One at a time; under it the rest is drawn faded
+//! (see [`Theme::faded`]). Each has its file: what opens it, its keys and what they do, and
+//! its drawing. Here is what they share: [`Popup`], the mouse while one is open, and the
+//! frame.
 
 pub(crate) mod ffmpeg;
 pub(crate) mod help;
 pub(crate) mod intro;
-pub(crate) mod qr;
 pub(crate) mod song_menu;
 
 use std::time::Instant;
@@ -24,7 +23,6 @@ use crate::state::{Command, State};
 use crate::theme::Theme;
 use ffmpeg::FfmpegPopup;
 use intro::{Intro, Step};
-use qr::Picker;
 
 /// Room inside a popup's frame, left and right.
 const POPUP_PADDING: u16 = 2;
@@ -36,7 +34,6 @@ pub enum Popup {
     Intro(Intro),
     Help,
     SongMenu(String),
-    Qr(Picker),
     Ffmpeg(FfmpegPopup),
 }
 
@@ -48,7 +45,6 @@ impl Popup {
             Self::Intro(_) => Some(intro::action_for(code)),
             Self::Help => help::action_for(code),
             Self::SongMenu(_) => song_menu::action_for(code),
-            Self::Qr(_) => Some(qr::action_for(code)),
             Self::Ffmpeg(_) => ffmpeg::action_for(code),
         }
     }
@@ -70,11 +66,9 @@ impl State {
     /// The mouse while a popup is open: a click on one of its keys does what the key does.
     pub(crate) fn on_popup_mouse(&mut self, kind: MouseEventKind, at: Position, now: Instant) -> Vec<Command> {
         let key = self.hits.overlay_keys.iter().find(|(area, _)| area.contains(at)).map(|&(_, code)| code);
-        // Rows to tick: the QR picker's, and the introduction's until its last step.
-        if matches!(&self.popup, Some(Popup::Qr(_)))
-            || matches!(&self.popup, Some(Popup::Intro(intro)) if intro.step != Step::Keys)
-        {
-            return self.on_picker_mouse(kind, at, key, now);
+        // The introduction has rows to tick until its last step.
+        if matches!(&self.popup, Some(Popup::Intro(intro)) if intro.step != Step::Keys) {
+            return self.on_intro_mouse(kind, at, key, now);
         }
         if !matches!(kind, MouseEventKind::Down(_)) {
             return Vec::new();
@@ -89,7 +83,7 @@ impl State {
                 None => self.close_popup(),
             },
             Some(Popup::Help) => self.on_help_click(key, now),
-            Some(Popup::Qr(_)) | None => Vec::new(),
+            None => Vec::new(),
         }
     }
 }
@@ -101,10 +95,6 @@ pub fn popup(ui: &mut Ui, state: &State) {
         Popup::Intro(intro) => intro::view(ui, state, intro),
         Popup::Help => help::view(ui, state),
         Popup::SongMenu(title) => song_menu::view(ui, title),
-        Popup::Qr(picker) => {
-            let message = state.message.as_ref().map(|(text, _)| text.as_str());
-            ui.hits.picker = Some(qr::view(ui, picker, &state.library.favorites, message));
-        }
         Popup::Ffmpeg(popup) => ffmpeg::view(ui, popup, &state.player.ffmpeg),
     }
 }

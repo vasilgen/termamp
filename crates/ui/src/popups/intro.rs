@@ -3,8 +3,10 @@
 //! playlist already, only the last one, unless you start over (see [`State::start_over`]).
 //! Closing it is remembered (see [`State::close_popup`]).
 
-use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::{Constraint, Layout, Rect};
+use std::time::Instant;
+
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
+use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::widgets::{Paragraph, TableState, Wrap};
@@ -213,6 +215,25 @@ impl State {
             }
         }
         Vec::new()
+    }
+
+    /// The mouse, until the last step: a click on a row ticks it or takes it for an answer,
+    /// on a `key` does what the key does; the wheel moves the cursor.
+    pub(crate) fn on_intro_mouse(
+        &mut self,
+        kind: MouseEventKind,
+        at: Position,
+        key: Option<KeyCode>,
+        now: Instant,
+    ) -> Vec<Command> {
+        let row = self.hits.picks.iter().find(|(area, _)| area.contains(at)).map(|&(_, row)| row);
+        match (kind, row, key) {
+            (MouseEventKind::ScrollDown, ..) => self.on_hint(KeyCode::Down, now),
+            (MouseEventKind::ScrollUp, ..) => self.on_hint(KeyCode::Up, now),
+            (MouseEventKind::Down(_), Some(row), _) => self.update(Action::PickInIntro(row)),
+            (MouseEventKind::Down(_), None, Some(code)) => self.on_hint(code, now),
+            _ => Vec::new(),
+        }
     }
 
     /// Space, ⏎ or a click on a row: ticks it or unticks it, or takes it for an answer.
@@ -425,7 +446,7 @@ fn step(
     let down = rows.len().div_ceil(across);
     let mut table = TableState::default().with_offset(intro.offset).with_selected(intro.cursor / across);
     let shown = if list.is_empty() { 0..0 } else { window(&mut table, down, usize::from(list.height)) };
-    ui.hits.picker = Some(shown.start);
+    ui.hits.intro_scrolled = Some(shown.start);
     let column = list.width / across as u16;
     for (i, (ticked, what)) in rows.into_iter().enumerate().filter(|(i, _)| shown.contains(&(i / across))) {
         let (x, y) = (list.x + (i % across) as u16 * column, list.y + (i / across - shown.start) as u16);

@@ -64,7 +64,6 @@ impl State {
             KeyCode::Left | KeyCode::Char('h') | KeyCode::Backspace => Action::GoLeft,
             KeyCode::Char(' ') => Action::PlayPause,
             KeyCode::Char('f') => Action::ToggleFavorite,
-            KeyCode::Char('c') => Action::Share,
             KeyCode::Char('u') => Action::Undo,
             KeyCode::Char('L') => Action::Like,
             KeyCode::Char('o') => Action::OpenSongMenu,

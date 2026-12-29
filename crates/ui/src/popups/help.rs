@@ -98,7 +98,6 @@ pub fn view(ui: &mut Ui, state: &State) {
         key("L", "like the song / unlike".into()),
         key("o", "open in Spotify, YouTube…".into()),
         key("u", "undo a removal".into()),
-        key("c", "QR code, for your phone".into()),
     ];
     let mouse = vec![
         blank(),

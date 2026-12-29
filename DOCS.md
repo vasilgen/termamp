@@ -29,14 +29,12 @@ When it starts, termamp loads a copy of the whole station list that it saved bef
 | [serde](https://serde.rs), serde_json, toml, csv | Reading and writing JSON, TOML and CSV. |
 | [nucleo-matcher](https://github.com/helix-editor/nucleo) | Fuzzy search by name, forgiving typos. |
 | [jiff](https://github.com/BurntSushi/jiff) | Your time zone and local time. |
-| [qrcode](https://github.com/kennytm/qrcode-rust) | The QR code that takes stations to your phone (`c`), drawn as text. |
 | [ratatui-image](https://github.com/ratatui/ratatui-image), with [image](https://github.com/image-rs/image) | Pictures in the terminal, for the globe and the station's name in pixels: it asks the terminal what it can show, and sends a picture its way (kitty's, iTerm2's or sixel). `image` holds the pixels. |
 | [winit](https://github.com/rust-windowing/winit) | The desktop app's window: opening it, and its keys and mouse, on every system. |
 | [softbuffer](https://github.com/rust-windowing/softbuffer) | Showing pixels in that window. |
 | [cosmic-text](https://github.com/pop-os/cosmic-text) | Drawing letters in it, and finding a font on the computer for the ones the app's font hasn't. |
 | [dirs](https://github.com/dirs-dev/dirs-rs) | Where each system keeps app data and caches. |
 | [open](https://github.com/Byron/open-rs), with percent-encoding | Opening a song's search in your browser, and writing its title so it's safe in a link. |
-| base64 | The stations' IDs in the QR code's link. |
 | unicode-width, unicode-truncate | How many columns a text takes (`日` takes two), and cutting it to fit. |
 | anyhow | Errors with a readable message. |
 
@@ -84,7 +82,6 @@ The first three know nothing about the screen: they never use ratatui. That keep
 - `places.rs`: `Places`: where you are, the weather there and where the station is, and the station's town. It decides what to fetch and when (weather stays fresh for 15 minutes; OpenStreetMap gets at most one request a second), and keeps the answers. The towns of the stations a new user is offered come with the app (`assets/towns.json`), so those aren't looked up.
 - `jobs.rs`: `Jobs` runs slow work on threads: searches, downloading the station list and ffmpeg, the weather, towns, opening a song on Spotify or YouTube. `Job` is the work to do; `Done` is what comes back.
 - `config.rs`: `config.toml`, the settings you write by hand (your city, units, 12- or 24-hour clock, the weather, `autoplay`).
-- `share.rs`: the links that take stations to your phone (see [The website and the phone page](#the-website-and-the-phone-page)).
 
 ### `crates/ui`: the terminal app
 
@@ -125,7 +122,7 @@ It's a library as well as a program: `lib.rs` lists its files, and what the desk
   - `state.rs`: `Globe`: where it faces and the weather's picture, which the clock's tick moves (not drawing). `Spot`: where the station playing is, with the time and the weather there, and whether it's night, which the globe's and the player's components get. `twinkle`: which star twinkles now, from the clock: one every nine seconds, for a second and a half.
   - `view.rs`: the globe's box: at the bottom, where the station is and the time there, and under a faint line the weather; the globe in the middle of what's left. At night there, stars around it: a braille dot in some of the empty cells, always the same ones (a number made from each cell's place picks them).
   - `weather.rs`: the weather's little pictures under the globe, in braille dots. A picture moves for a few seconds when a station starts or the weather changes, then rests; the screen is drawn again only when its next frame is due.
-- `popups/`: one popup at a time (`Popup`, in `mod.rs`); a new one replaces the old one. A file for each, with what opens it, its keys and what they do, and its drawing: `intro.rs`, `help.rs`, `song_menu.rs`, `qr.rs` (the QR picker for your phone) and `ffmpeg.rs`. Behind a popup the screen is drawn in faded colours (`Theme::faded`): a terminal can't make things see-through, so the colours go most of the way to the background's. The introduction has four steps: what you like, local radio if you want some, up to ten stations to begin the playlist with, and how the app works. The city for local radio comes from your computer's time zone, looked up online, so it can be missing or wrong: the second step also offers the whole country, any other country (you type a part of its name), and no local radio. `Index::recommend` picks the stations: some of each genre you ticked and of the local ones, in turn, with a local one second. It says which of these each station is for (`Suggestion`), so `s` swaps the one under the cursor for another of its kind: a local one for a local one. In a genre, the stations chosen by hand come first: about 400 good ones from around the world, in a data file, `crates/core/assets/first-stations.txt`. Their order is mixed by the moment the station list was downloaded, so each new user gets different ones, but going back a step doesn't change them. After them come the genre's most played, where a station with many tags counts for less, because it isn't really about any of them. With nothing ticked, you get any of the chosen ones. In local radio, the stations near your city come first (within 50 km, or in a region named after it, as most stations have no coordinates), then the rest of the country. In both, the chosen ones for the genres you ticked come before the others. Only stations that play without ffmpeg, so the first one plays right away. With a playlist already, only the last step opens, once in each build: `app::build_stamp` names the build by when the program file was written, and the `intro` setting keeps the one whose introduction you closed. `0` in the help starts over (`State::start_over`): the settings go back to what they were at first, and all four steps open. The playlist, the songs and the volume stay.
+- `popups/`: one popup at a time (`Popup`, in `mod.rs`); a new one replaces the old one. A file for each, with what opens it, its keys and what they do, and its drawing: `intro.rs`, `help.rs`, `song_menu.rs` and `ffmpeg.rs`. Behind a popup the screen is drawn in faded colours (`Theme::faded`): a terminal can't make things see-through, so the colours go most of the way to the background's. The introduction has four steps: what you like, local radio if you want some, up to ten stations to begin the playlist with, and how the app works. The city for local radio comes from your computer's time zone, looked up online, so it can be missing or wrong: the second step also offers the whole country, any other country (you type a part of its name), and no local radio. `Index::recommend` picks the stations: some of each genre you ticked and of the local ones, in turn, with a local one second. It says which of these each station is for (`Suggestion`), so `s` swaps the one under the cursor for another of its kind: a local one for a local one. In a genre, the stations chosen by hand come first: about 400 good ones from around the world, in a data file, `crates/core/assets/first-stations.txt`. Their order is mixed by the moment the station list was downloaded, so each new user gets different ones, but going back a step doesn't change them. After them come the genre's most played, where a station with many tags counts for less, because it isn't really about any of them. With nothing ticked, you get any of the chosen ones. In local radio, the stations near your city come first (within 50 km, or in a region named after it, as most stations have no coordinates), then the rest of the country. In both, the chosen ones for the genres you ticked come before the others. Only stations that play without ffmpeg, so the first one plays right away. With a playlist already, only the last step opens, once in each build: `app::build_stamp` names the build by when the program file was written, and the `intro` setting keeps the one whose introduction you closed. `0` in the help starts over (`State::start_over`): the settings go back to what they were at first, and all four steps open. The playlist, the songs and the volume stay.
 
 ### `crates/desktop`: the desktop app
 
@@ -216,36 +213,17 @@ ratatui redraws the whole screen each frame, from scratch, as text cells with co
 
 Drawing also notes where the clickable things ended up (`Hits`: buttons, list rows, keys in the hint line), and `State` keeps that. When you click, `State` looks the position up in `Hits` to know what you clicked.
 
-## The website and the phone page
-
-Press `c` and termamp shows a QR code beside your playlist. The first five stations are ticked; tick and untick with space or a click, up to five, and the code changes at once. Scanning it opens a small player on the phone that looks like termamp, in your theme's colours: the station's logo (or its initials) and name, play and pause, and the stations under it, all on one screen. On a phone they're one column; on a computer, a grid of six boxes, the player first. The title in the player's top border says what's happening, with termamp's spinner while it connects. A line shows under the button only when something's wrong.
-
-The code is drawn in the theme's colours: the box colour and the text colour, the darker one for the dark squares. If they're less than 7:1 apart (a contrast a phone's camera reads at a glance), or a theme of yours uses the terminal's own colours, it's black on white. A station marked ↗ streams over plain http only (see below).
-
-Here's how it works:
-
-1. **The link carries the stations.** `share.rs` writes your theme's name and a dot after a `#` (none for Classic, the default), then each station's radio-browser ID (16 bytes) one after the other, in base64url: `https://termamp.com/session#amber.0aVNLmI-SXCrETX3tWxeww`. That's 22 characters a station. A theme of your own sends the built-in theme it starts from.
-2. **The server never sees them.** Browsers keep the part after `#` to themselves. So termamp.com only hands out one fixed file, `web/session/index.html`, the same for everyone.
-3. **The page does the rest, on the phone.** Its script reads the theme and the IDs after the `#` (the first five), looks the stations up on radio-browser.info (which allows web pages to ask), and plays them with the browser's own audio player. The logos come from the stations' own sites, over https only.
-
-Some limits come with the browser:
-
-- A secure (https) page can't play a plain `http://` stream (marked ↗). The page tries the stream over https and, if that fails, offers to open it in a new tab, which takes a tap: browsers open tabs only when you tap. (https often fails because the station's certificate is made out to another name: the stream works over https only at that other address, which the directory doesn't list.)
-- The lock screen gets play and pause only. The page tells it live radio can't skip, but an iPhone may still show ±10 s buttons: that's up to iOS.
-- HLS streams play only where the browser supports HLS (Safari does).
-- The link holds the stations as they were when you scanned it. Add a station later, and scan again.
+## The website
 
 The whole website is the `web/` folder:
 
 - `index.html`: the home page, termamp.com: what the app is, videos of it, and the downloads.
 - `install.sh` and `install.ps1`: the scripts that install the terminal app (see [Installers](#installers)).
-- `home.js`: what moves and plays on the home page, and the headings, videos and top line of the how-to. It draws the app's globe (the same sums as `sphere.rs`, in JavaScript) and turns it to one of six stations, which play right there in the browser. It changes the page's theme, plays the videos while they're on the screen, and puts the visitor's own system first in the downloads. A heading comes in through static the first time you see it, like a station's name in the app (`tune`). On a wide screen each section fills the window, scrolling settles on one (scroll snapping, in `style.css`), and the line at the top marks which one you're at. For people who ask their system for less motion, none of this moves. The page reads fine without it.
-- `how-to/index.html`: how to use termamp, step by step, termamp.com/how-to. It uses the home page's stylesheet and script. When a key or a step of the introduction changes, change it here too.
-- `session/index.html`: the phone player, termamp.com/session. HTML with its script inside.
-- `style.css`: the look of all three pages: first what they share (termamp's six themes in the app's order, Classic, the default, first), then the home page's part, with the how-to's in it, then the player's. A test in `theme.rs` checks that the themes' colours match the theme files.
+- `home.js`: what moves and plays on the home page. It draws the app's globe (the same sums as `sphere.rs`, in JavaScript) and turns it to one of six stations, which play right there in the browser. It changes the page's theme, plays the videos while they're on the screen, and puts the visitor's own system first in the downloads. A heading comes in through static the first time you see it, like a station's name in the app (`tune`). On a wide screen each section fills the window, scrolling settles on one (scroll snapping, in `style.css`), and the line at the top marks which one you're at. For people who ask their system for less motion, none of this moves. The page reads fine without it.
+- `style.css`: its look: first termamp's six themes in the app's order (Classic, the default, first), then the rest. A test in `theme.rs` checks that the themes' colours match the theme files.
 - `fonts/`: the home page's fonts, cut down to the letters it uses: Jersey 15, the pixel font of a station's name in the app, for the headings, and JetBrains Mono, the desktop app's font, for the text. A page that uses another letter needs them made again. Both are under the OFL, whose text is beside them.
 - `favicon.svg`: the icon in the browser tab. `apple-touch-icon.png`: the one on an iPhone's home screen, from `scripts/icon.py`.
-- `media/`: for the site, two videos of the app (MP4), a still picture of each (WebP) to show while it loads, the top of the app in each theme (`theme-*.webp`), the how-to's videos, each with its picture (`how-*`), and the picture people see when they share the link (`share.png`). For the README, GIFs and a picture of the six themes. `scripts/videos.sh` makes all but `share.png`.
+- `media/`: for the site, two videos of the app (MP4), a still picture of each (WebP) to show while it loads, the top of the app in each theme (`theme-*.webp`), and the picture people see when they share the link (`share.png`). For the README, GIFs and a picture of the six themes. `scripts/videos.sh` makes all but `share.png`.
 
 On every push to `main` that changes `web/`, GitHub Actions publishes the folder as it is on GitHub Pages (`.github/workflows/pages.yml`).
 
@@ -253,7 +231,7 @@ The download buttons point at the newest release on GitHub, so they work once th
 
 "Report a problem", in the footer, the README and the app's help, opens a form on GitHub. What it asks is in `.github/ISSUE_TEMPLATE/problem.yml`. The app adds its version and your system to the link (`REPORT` in `help.rs`), and GitHub fills them in.
 
-To try the site on your computer, serve the folder with `python3 -m http.server -d web` and open `http://localhost:8000`. For the player, open `http://localhost:8000/session#` followed by the part after `#` of a link termamp shows.
+To try the site on your computer, serve the folder with `python3 -m http.server -d web` and open `http://localhost:8000`.
 
 ## Your files
 

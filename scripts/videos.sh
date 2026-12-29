@@ -2,7 +2,7 @@
 # Records the videos of the website and the README, in web/media/:
 #
 #     scripts/videos.sh                 all of them (about 5 minutes)
-#     scripts/videos.sh tour globe      only these: tour, globe, browse, themes, howto
+#     scripts/videos.sh tour globe      only these: tour, globe, browse, themes
 #
 # The app plays real stations while it records, aloud: mute the computer. It needs ffmpeg.
 # What it does is in the steps below; what each step means is in
@@ -106,33 +106,10 @@ themes() {
     done
 }
 
-# "How to use termamp" (web/how-to/), a video for each step but the first: what someone new
-# is asked; the player; the playlist and the globe; a search; the code for a phone.
-howto() {
-    rm -rf $work/fresh && mkdir $work/fresh && cp $work/home/stations.json $work/home/home.json $work/fresh/
-    record $work/fresh text:42 size:2700x1950 crop:462,494,1774,998 see:ffmpeg wait:1 rec:$work/how-pick.mkv wait:0.5 \
-        to:Rock click wait:0.3 to:Alternative click wait:0.3 to:Jazz click wait:0.8 key:enter wait:1.3 key:esc wait:1.2 \
-        key:down wait:0.2 key:down wait:0.5 key:s wait:0.9 key:s wait:1.2 cut
-    take how-listen text:42 size:3240x3240 crop:60,250,1550,984 $ready key:2 song key:1 song wait:3 \
-        rec:$work/how-listen.mkv wait:1.2 to:›› click wait:3.2 to:Pause click wait:1.2 click wait:2
-    take how-keep text:42 size:3240x3240 crop:1640,225,1540,1000 $ready key:5 song key:1 song wait:3 \
-        rec:$work/how-keep.mkv wait:0.6 to:★#3 click wait:1.4 key:u wait:1.2 off key:5 wait:3.4
-    take how-find text:42 size:1680x2100 crop:0,856,1680,740 see:ffmpeg wait:1 key:esc key:1 song wait:2 \
-        rec:$work/how-find.mkv wait:0.4 to:search_stations click off wait:0.2 type:radio_paradse wait:2 \
-        key:esc key:esc wait:0.4 key:/ type:#jazz wait:2
-    take how-phone text:28 size:1800x1300 crop:76,56,1664,1176 $ready key:1 song wait:2 key:c wait:0.8 \
-        rec:$work/how-phone.mkv wait:1.2 to:ESKA_ROCK click wait:1.2 to:KINK click wait:1.6 off wait:0.6
-    video how-pick 3
-    video how-listen
-    video how-keep
-    video how-find 3.5
-    video how-phone
-}
-
 for name in "${@:-all}"; do
     case $name in
-    all) tour && globe && browse && themes && howto ;;
-    tour | globe | browse | themes | howto) $name ;;
+    all) tour && globe && browse && themes ;;
+    tour | globe | browse | themes) $name ;;
     *) echo "No such video: $name" >&2 && exit 1 ;;
     esac
 done

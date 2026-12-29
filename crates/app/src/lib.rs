@@ -6,4 +6,3 @@ pub mod files;
 pub mod jobs;
 pub mod library;
 pub mod places;
-pub mod share;

@@ -34,13 +34,10 @@ fn press(state: &mut State, code: KeyCode) -> Vec<Command> {
 fn popups_are_just_there() {
     let (mut state, start) = ready();
     press(&mut state, KeyCode::Char('f'));
-    for code in ['?', 'c'] {
-        press(&mut state, KeyCode::Char(code));
-        let first = at(&mut state, start, 0);
-        assert!(!state.effects.is_running());
-        assert_eq!(first, at(&mut state, start, 500), "all of it, at once");
-        press(&mut state, KeyCode::Esc);
-    }
+    press(&mut state, KeyCode::Char('?'));
+    let first = at(&mut state, start, 0);
+    assert!(!state.effects.is_running());
+    assert_eq!(first, at(&mut state, start, 500), "all of it, at once");
 }
 
 #[test]

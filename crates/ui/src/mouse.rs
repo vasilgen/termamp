@@ -33,7 +33,6 @@ impl State {
         if self.modal() {
             let key = smallest(self.hits.overlay_keys.iter().map(|&(area, _)| area).collect()).map(Hover::Button);
             let cursor = match &self.popup {
-                Some(Popup::Qr(picker)) => picker.table.selected(),
                 Some(Popup::Intro(intro)) => Some(intro.cursor),
                 _ => None,
             };

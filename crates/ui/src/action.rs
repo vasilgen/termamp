@@ -31,10 +31,8 @@ pub enum Action {
     OpenSongMenu,
     OpenPlayingSong,
     LookupSong(Service),
-    Share,
-    TogglePick(usize),
-    MovePicker(KeyCode),
     IntroKey(KeyCode),
+    PickInIntro(usize),
 
     // Search and browsing.
     StartSearch,

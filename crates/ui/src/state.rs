@@ -106,15 +106,14 @@ pub struct Hits {
     pub keys: Vec<(Rect, KeyCode)>,
     /// The same in the help or the ffmpeg popup, which take the clicks while open.
     pub overlay_keys: Vec<(Rect, KeyCode)>,
-    /// The rows to tick in the QR picker and the introduction, and the number of each: in
-    /// the QR picker, the station's place in the playlist.
+    /// The rows to tick or choose in the introduction, and the number of each.
     pub picks: Vec<(Rect, usize)>,
     /// Column titles, and the path to the columns scrolled out of view on the left: a
     /// click goes to that column (they're the back buttons).
     pub titles: Vec<(Rect, Pane)>,
-    /// How far each list on screen is scrolled, and the QR picker's or the introduction's.
+    /// How far each list on screen is scrolled, and the introduction's.
     pub scrolled: Vec<(Pane, usize)>,
-    pub picker: Option<usize>,
+    pub intro_scrolled: Option<usize>,
     /// How many bars of the equalizer fit.
     pub eq_bars: Option<usize>,
     /// The star by the globe that twinkled, if one did.
@@ -170,8 +169,7 @@ pub struct State {
 
     /// What's playing, the volume, the equalizer and ffmpeg.
     pub player: Player,
-    /// The popup on screen, if any: the introduction, help, a song menu, the QR picker
-    /// or ffmpeg's.
+    /// The popup on screen, if any: the introduction, help, a song menu or ffmpeg's.
     pub popup: Option<Popup>,
     pub message: Option<(String, Instant)>,
     /// For animations (spinner, scrolling titles).
@@ -273,10 +271,8 @@ impl State {
             Action::OpenSongMenu => return self.open_song_menu(),
             Action::OpenPlayingSong => return self.open_playing_song(),
             Action::LookupSong(service) => return self.lookup_song(service),
-            Action::Share => self.share(),
-            Action::TogglePick(row) => self.tick(row),
-            Action::MovePicker(code) => self.on_picker_key(code),
             Action::IntroKey(code) => return self.on_intro_key(code),
+            Action::PickInIntro(row) => self.pick_in_intro(row),
             Action::StartSearch => self.search.active = true,
             Action::CloseSearch => self.search.active = false,
             Action::FinishSearch(now) => {
@@ -339,10 +335,8 @@ impl State {
                 *column.table.offset_mut() = offset;
             }
         }
-        match (hits.picker, &mut self.popup) {
-            (Some(offset), Some(Popup::Qr(picker))) => *picker.table.offset_mut() = offset,
-            (Some(offset), Some(Popup::Intro(intro))) => intro.offset = offset,
-            _ => {}
+        if let (Some(offset), Some(Popup::Intro(intro))) = (hits.intro_scrolled, &mut self.popup) {
+            intro.offset = offset;
         }
         if let Some(bars) = hits.eq_bars {
             self.player.eq_bars = bars;

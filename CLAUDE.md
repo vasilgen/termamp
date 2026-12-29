@@ -36,9 +36,8 @@ result ("The Elm architecture").
   stream), `app` (everything but the screen: library, settings, places, background
   jobs), `ui` (the screen, and the
   terminal app: package and command `termamp`), `desktop` (the same app in a window of
-  its own: `termamp-desktop`). `web/` is the website, termamp.com: the home page, the
-  player phones open (`session/`), and one shared stylesheet. Static files, no build
-  step, no server. The player's link format must match `crates/app/src/share.rs`.
+  its own: `termamp-desktop`). `web/` is the website, termamp.com: static
+  files, no build step, no server.
 - **The brain has no UI.** `core`, `audio` and `app` never import ratatui. `ui` holds
   only what's on screen (cursor, scroll, hover, popups), `desktop` only the window.
 - **`State` is pure:** keys, clicks and events go in, `Command`s come out, and `App`

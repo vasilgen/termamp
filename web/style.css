@@ -1,12 +1,11 @@
-/* termamp.com: the home page (index.html), how to use termamp (how-to/index.html) and the
-   phone player (session/index.html), all in termamp's colours. The accent marks what you can press, and "term" in termamp's
-   name, as in the app. Written for phones first: wider screens get the @media parts. */
+/* termamp.com, in termamp's colours. The accent marks what you can press, and "term" in
+   termamp's name, as in the app. Written for phones first: wider screens get the @media
+   parts. */
 
 /* The colours: termamp's six themes, as in its theme files (crates/ui/assets/themes/; a
    test in crates/ui/src/theme.rs keeps them the same), in the app's order. Classic is
-   the default. The player's link can name another, and the home page has a button for
-   each: the page sets it as data-theme. --spot is the station on the globe, --land its
-   land. */
+   the default. The page has a button for each, and sets it as data-theme. --spot is the
+   station on the globe, --land its land. */
 [data-theme="classic"],
 :root {
   color-scheme: dark;
@@ -97,8 +96,6 @@
 
 /* Worked out from those, as termamp does. */
 :root {
-  --stripe: color-mix(in srgb, var(--box) 96%, var(--text));
-  --faint: color-mix(in srgb, var(--line), var(--page));
   --hover: color-mix(in srgb, var(--accent) 8%, transparent);
   --press: color-mix(in srgb, var(--accent) 16%, transparent);
 }
@@ -109,11 +106,6 @@ body {
   color: var(--text);
   font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   -webkit-text-size-adjust: 100%; text-size-adjust: 100%; /* an iPhone held sideways enlarges some of it */
-}
-main {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 8px 16px 32px;
 }
 a { color: var(--accent); text-underline-offset: 3px; }
 button {
@@ -133,22 +125,10 @@ button {
 .top .brand { padding: 10px 0; text-decoration: none; }
 .top .end { margin-left: auto; }
 
-/* A box, like termamp's: a rounded border, its title in the top edge. */
-.box {
-  position: relative; border: 1px solid var(--line); border-radius: 12px; padding: 24px 16px 16px;
-  background: var(--box);
-}
-.box > h2 {
-  position: absolute; top: 0; left: 12px; transform: translateY(-50%);
-  margin: 0; padding: 0 8px; background: var(--box);
-  font-size: 16px; line-height: 24px; font-weight: 700;
-}
-.count { font-weight: 400; color: var(--weak); }
 .weak { color: var(--weak); }
 
 footer { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--weak); font-size: 14px; }
 footer p { margin: 0 0 8px; }
-footer strong { color: var(--text); }
 
 /* The home page: headings in Jersey 15, the pixel letters termamp writes a station's name
    in. A pixel of it is a 27th of the font's size, so its sizes are multiples of 27 (or of
@@ -255,14 +235,6 @@ footer strong { color: var(--text); }
 .choose button:active { background: var(--line); }
 .choose button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 
-/* The code for a phone: 5 pixels a square, in the theme's text and box colours like the
-   app's, which are the other way round in Paper. */
-.phone { display: grid; gap: 40px var(--gap); align-items: center; }
-.code { display: block; width: 265px; height: 265px; background: var(--text); }
-.code path { stroke: var(--box); fill: none; }
-[data-theme="paper"] .code { background: var(--box); }
-[data-theme="paper"] .code path { stroke: var(--text); }
-
 .ways > section { display: grid; gap: 20px var(--gap); padding: 32px 0; border-top: 1px solid var(--line); }
 .ways > section:last-child { padding-bottom: 0; }
 .home .ways h3 { margin: 0; }
@@ -274,17 +246,6 @@ footer strong { color: var(--text); }
 .commands code { flex: 1; min-width: 0; padding: 7px 16px; overflow-x: auto; white-space: nowrap; font: inherit; font-size: 15px; user-select: all; }
 .commands button { min-width: 96px; padding: 0 16px; color: var(--accent); }
 .commands button:active { background: var(--press); }
-
-/* How to use termamp: a step is its text, and a video beside it when there's room. */
-.guide { --apart: 72px; }
-.step { display: grid; gap: 28px var(--gap); align-items: center; }
-.step > * { min-width: 0; }
-.home .step h2 { font-size: 54px; line-height: 0.9; }
-/* What to do when, or what a key does: the question, then the answer. */
-.answers { margin: 0; }
-.answers > div { padding: 14px 0; border-top: 1px solid var(--line); }
-.answers dt { font-weight: 700; }
-.answers dd { margin: 0; max-width: 58ch; text-wrap: pretty; }
 
 .home > footer { margin-top: var(--apart); padding-bottom: 40px; border: 0; }
 .home footer p { max-width: 78ch; margin-bottom: 8px; }
@@ -324,43 +285,30 @@ footer strong { color: var(--text); }
   .home .intro > * { margin-bottom: 0; }
   /* The headline as wide as its second line, the text in what's left. */
   .hero { grid-template-columns: min-content minmax(0, 1fr); gap: 40px; align-items: start; }
-  .listen, .phone { grid-template-columns: 7fr 5fr; }
+  .listen { grid-template-columns: 7fr 5fr; }
   #globe { width: 400px; height: 400px; }
   .keys { grid-template-columns: 5fr 7fr; }
-  .code { justify-self: end; }
   .ways > section { grid-template-columns: 3fr 4fr 5fr; }
   .ways .wide { grid-column: 2 / -1; }
-  /* The headline and the steps in the same two columns. */
-  .guide { --apart: 96px; }
-  .guide .sections { gap: 24px; }
-  .guide .hero, .step { grid-template-columns: 5fr 7fr; gap: 64px; }
-  .guide .hero { align-items: last baseline; margin-bottom: 0; }
-  .guide .hero h1 { font-size: 81px; }
-  .step:has(.answers) { align-items: start; }
-  .answers > div { display: grid; grid-template-columns: 2fr 5fr; gap: 24px; }
 }
 @media (min-width: 1180px) {
   .home h1 { font-size: 108px; line-height: 0.85; }
 }
 @media (min-width: 1360px) {
   .home h1 { font-size: 135px; }
-  .guide .hero h1 { font-size: 108px; }
 }
 /* A section a screen, and scrolling settles on one. In those higher than the screen it
    doesn't. Not with a mouse's wheel (.notches, from home.js). */
 @media (min-width: 960px) and (min-height: 700px) {
   /* As high as the window, the 64px under the top line too: Page Down goes to the next. */
-  .home main > section:not(.hero, #open) {
+  .home main > section:not(.hero) {
     min-height: 100svh; margin-top: 0; padding: 112px 0 48px; scroll-margin-top: -64px; align-content: center;
   }
-  /* The how-to's first step shares a screen with the headline, and fills it. */
-  #open { min-height: calc(100svh - 420px); }
 }
 @media (min-width: 960px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
   html:has(.home):not(.notches) { scroll-snap-type: y mandatory; }
   .home main > *, #terminal { scroll-snap-align: start; }
   .home main > .hero { scroll-margin-top: 56px; } /* the top of the page */
-  .home #open { scroll-snap-align: none; }
   .home main > .app { scroll-margin-top: 24px; }
   .home > footer { scroll-snap-align: end; }
 }
@@ -395,92 +343,3 @@ footer strong { color: var(--text); }
 /* Another theme fades in. The page can be pressed meanwhile. */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }
-
-/* The phone player: the player, then the stations, on one screen. The stations fill the
-   rest of it, edge to edge, flat, in rows of alternating colours like termamp's lists. On
-   a computer, a 3 × 2 grid filling the window: the player first, then a place for each
-   station, the colours alternating like a chessboard. */
-main.player {
-  min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
-  padding-bottom: 0;
-}
-.player footer { margin: 0; padding: 12px 0; border: 0; font-size: 12px; }
-#deck:not([hidden]) { flex: 1; display: flex; flex-direction: column; margin-top: 16px; }
-
-/* A station's logo, or its initials when there's none: flat, like a cell of the app. */
-.logo {
-  display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden;
-  width: 48px; height: 48px; background: var(--faint); color: var(--weak); font-size: 16px; font-weight: 700;
-}
-.logo img { width: 100%; height: 100%; object-fit: contain; }
-/* A logo shows on the row or the player's own colour: the cell's shade is for initials. */
-.logo:has(img) { background: none; }
-
-/* The player: the logo, the name, play or pause, and a line only when something's wrong.
-   Its title, in the top border, says what's happening, with a spinner while it connects. */
-#now { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; align-items: center; }
-#now .logo { width: 64px; height: 64px; font-size: 24px; }
-#now > h2 { font-weight: 400; color: var(--weak); }
-#now.playing > h2 { color: var(--accent); }
-#now-name {
-  margin: 0; font-size: 20px; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-#toggle {
-  grid-column: 1 / -1; display: inline-flex; gap: 8px; align-items: center; justify-content: center;
-  min-height: 56px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-weight: 700;
-}
-#toggle:active { filter: brightness(0.9); }
-#toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#now-note { grid-column: 1 / -1; margin: 0; color: var(--warn); font-size: 14px; overflow-wrap: anywhere; }
-
-/* The stations, like termamp's playlist: flat rows sharing the height; ▶ and a bar on the
-   left mark the one in the player; ↗ one that streams over plain http, which a secure page
-   may not play. Five places always, the empty ones blank. */
-#stations { flex: 1; display: flex; flex-direction: column; margin: 16px -16px 0; }
-/* No border to put it in: there for screen readers only. */
-#stations-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#list { flex: 1; display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; }
-#list li { flex: 1 1 0; display: flex; min-height: 56px; background: var(--box); }
-#list li:nth-child(even) { background: var(--stripe); }
-#list button {
-  flex: 1; padding: 0 16px; text-align: left;
-  display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 16px; align-items: center;
-}
-#list button:active { background: var(--press); }
-#list button[aria-current="true"] { background: var(--selection); box-shadow: inset 4px 0 var(--accent); }
-#list button[aria-current="true"] .name { font-weight: 700; }
-.name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mark { color: var(--accent); }
-.plain { color: var(--weak); }
-#message { color: var(--weak); margin-top: 16px; }
-#message p { margin: 0 0 16px; }
-
-@media (min-width: 640px) {
-  main.player { max-width: none; padding: 8px 24px 0; }
-  .box { padding: 32px 24px 24px; }
-  #deck:not([hidden]) {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
-    margin: 16px -24px 0;
-  }
-  /* The stations' list steps aside: each station is a place in the grid. */
-  #stations, #list { display: contents; }
-  #now { margin: 24px; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; text-align: center; }
-  #toggle { width: 100%; }
-  #list li, #list li:nth-child(even) { min-height: 0; background: var(--box); }
-  #list li:nth-child(odd) { background: var(--stripe); }
-  #list button {
-    padding: 24px 16px; text-align: center;
-    grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 16px;
-  }
-  #list li { position: relative; }
-  #now .logo, #list .logo { width: 96px; height: 96px; font-size: 32px; }
-  .name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-width: 100%; }
-  .plain { position: absolute; top: 12px; right: 16px; }
-}
-@media (hover: hover) {
-  .player a:hover { text-decoration: none; }
-  .player .top .brand:hover { text-decoration: underline; }
-  #toggle:hover:not(:active) { filter: brightness(1.1); }
-  #list button:not([aria-current="true"]):hover:not(:active) { background: var(--hover); }
-}

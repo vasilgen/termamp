@@ -28,7 +28,7 @@
 //! │  ★ Playlist     3  ││▌ ★ 1 ▶ Onda Libera FM                                                   IT MP3 128   │
 //! │  ◷ Recent      12  ││  ★ 2 Radio Paradise Main Mix                                            US AAC 320   │
 //! ╰────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────╯
-//!    ⏎ play   ←→ station   f remove   c share   …                                                   ♥ Liked “Song Title”…
+//!    ⏎ play   ←→ station   f remove   J/K reorder   …                                               ♥ Liked “Song Title”…
 //! ```
 //!
 //! A six-column grid. At the top (see [`Top`]) the player takes three columns, the playlist
@@ -335,7 +335,7 @@ fn hint_keys(state: &State) -> &'static [(&'static str, &'static str)] {
     } else if state.search.results.is_some() && state.pane() == Pane::Box(MINE) {
         &[("⏎", "play"), ("f", "add"), ("s", "sort"), ("esc", "clear")]
     } else if focused.is_some_and(|column| column.source.is_favorites()) {
-        &[("⏎", "play"), ("←→", "station"), ("f", "remove"), ("c", "share"), ("J/K", "reorder"), ("u", "undo")]
+        &[("⏎", "play"), ("←→", "station"), ("f", "remove"), ("J/K", "reorder"), ("u", "undo")]
     } else if focused.is_some_and(|column| column.source == Source::Played) {
         &[("⏎", "open the song"), ("L", "like"), ("v", "liked only"), ("tab", "next"), ("esc", "back")]
     } else if state.pane() == Pane::Box(RECENT) {

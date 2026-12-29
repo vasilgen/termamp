@@ -4,7 +4,7 @@ Radio from everywhere: a free, open source app for Mac, Windows and Linux, drawn
 
 ![A tour of termamp: playing two stations, liking a song, searching for grunge, and changing the theme](web/media/tour.gif)
 
-More pictures, and six stations to try in your browser: [termamp.com](https://termamp.com). New to it? [How to use termamp](https://termamp.com/how-to/), step by step.
+More pictures, and six stations to try in your browser: [termamp.com](https://termamp.com).
 
 ## Install
 
@@ -42,6 +42,16 @@ cargo install --git https://github.com/vasilgen/termamp termamp
 
 To update, use `brew upgrade termamp` or `scoop update termamp`, or run the same line again.
 
+## First steps
+
+The first time, termamp asks what you like and puts up to ten stations in your playlist. Then:
+
+1. **Listen.** Click a station twice, or go to it with ↑ ↓ and press Enter. Space pauses, and `n` plays the next one.
+2. **Find more.** Press `/` and type a name, or browse the genres and countries at the bottom.
+3. **Keep it.** `f` puts the station in your playlist, and `L` likes the song that's on.
+
+The dot at the top left turns red when a station won't play. They go off the air now and then: try another. `?` shows every key.
+
 ## What it does
 
 <img src="web/media/globe.gif" width="220" align="right" alt="The globe turning from Seattle to other stations, with each place's name, time and weather">
@@ -51,7 +61,6 @@ To update, use `brew upgrade termamp` or `scoop update termamp`, or run the same
 - **A globe** that turns to each station, with its town, time and weather. The bright side is where it's day.
 - **Every song you've heard,** newest first. `L` likes one, `o` looks it up on Spotify, Apple Music, YouTube, Bandcamp or SoundCloud.
 - **More like this:** stations that share the playing one's genres and tags.
-- **Your stations on your phone.** `c` shows a QR code, and up to five stations play in the phone's browser.
 - **The mouse for everything.** Whatever you can click lights up under the pointer.
 - **A friendly start.** Tick the music you like, and get up to ten stations to begin with: good ones chosen by hand, a different mix for everyone, and local radio if you want it.
 - **Nearly every format.** MP3 and AAC by itself, the rest with ffmpeg. If you don't have ffmpeg, termamp downloads it when a station needs it.
@@ -78,7 +87,6 @@ Six themes, and your own if you write one. `t` goes to the next:
 | a y i d r             | To the Library, Playlist, Recent, Played songs, More like this (the underlined letters) |
 | L, o                  | Like the song; look it up                |
 | v                     | Played songs: only the songs you liked, or all |
-| c                     | QR code: up to five stations of the playlist, on your phone |
 | Tab                   | From box to box, top to bottom           |
 | s, b                  | Sort; only the best stream of each station |
 | + −                   | Volume                                   |
@@ -126,7 +134,7 @@ Your stations, songs and settings stay in the files above, on your computer. ter
 - **Open-Meteo and OpenStreetMap,** for the weather and the town under the globe, and to find your city (from your time zone's name) for local radio. `weather = false` in `config.toml` turns both off.
 - **ffmpeg's download,** once, if a station needs ffmpeg and it isn't installed.
 
-Looking a song up opens the service you pick in your browser (or the Spotify app, if you have it). The QR code's link holds the stations' IDs and your theme's name. The phone's page looks the stations up on radio-browser.info and loads their logos from the stations' own sites.
+Looking a song up opens the service you pick in your browser (or the Spotify app, if you have it).
 
 ## How it works
 
@@ -137,7 +145,7 @@ termamp is written in Rust, with [ratatui](https://ratatui.rs).
 - **`crates/app`:** everything but the screen: your stations and songs, settings, the weather and towns, and the work done in the background.
 - **`crates/ui`:** the terminal app: what's on screen, and how keys and clicks change it.
 - **`crates/desktop`:** the same app in a window of its own: the window, and drawing the screen's cells in it.
-- **`web/`:** the website, [termamp.com](https://termamp.com): the home page, how to use termamp, and the player phones open from the QR codes. Static files, published on GitHub Pages.
+- **`web/`:** the website, [termamp.com](https://termamp.com): static files, published on GitHub Pages.
 
 From a clone of this repository:
 
